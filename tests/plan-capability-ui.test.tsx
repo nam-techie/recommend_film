@@ -10,6 +10,7 @@ vi.mock('@/hooks/useEntitlement', () => ({ useEntitlement: () => ({
   entitlement: { uid: 'u', plan: state.plan, source: 'default', status: 'active' },
   capabilities: PLAN_CAPABILITIES[state.plan], loading: false, error: state.error, refresh: vi.fn(),
 }) }))
+vi.mock('@/hooks/useMonetizationSignal', () => ({ useMonetizationSignal: () => vi.fn() }))
 vi.mock('@/hooks/usePlanCatalog', () => ({ usePlanCatalog: () => ({
   plans: Object.fromEntries(Object.entries(PLAN_DEFINITIONS).map(([id, plan]) => [id, { ...plan, monthlyPrice: id === 'premium' ? 48000 : plan.monthlyPrice, saleEnabled: true }])),
   loading: false, error: null,

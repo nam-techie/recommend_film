@@ -22,7 +22,7 @@ describe('Movie DNA tier projections', () => {
     expect(result).not.toHaveProperty('advanced')
   })
   it('Ultra compares recent rankings with long-term rankings, not incompatible score deltas', () => {
-    const result = buildMovieDna({ level: 'advanced', features: features(), recent: { Horror: 1, Action: 0.6 } })
+    const result = buildMovieDna({ level: 'advanced', features: features(), recent: { Horror: 1, Action: 0.6 }, recentSample: { titles: 3, activeSeconds: 3600 } })
     expect(result.advanced?.recentGenres).toEqual([{ name: 'Horror', affinity: 100, longTermRank: 4 }, { name: 'Action', affinity: 60, longTermRank: 1 }])
   })
   it.each(['disabled', 'collecting'] as const)('returns no taste details for %s', state => {

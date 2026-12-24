@@ -103,7 +103,7 @@ describe('recommendation feedback and reset', () => {
     expect(await resetPersonalization('u', true)).toMatchObject({ enabled: true })
     expect(state.update).toHaveBeenCalledWith({
       'users/u/settings/personalizationEnabled': true, 'personalization/userFeatures/u': null,
-      'personalization/dismissedMovies/u': null, 'personalization/recommendationEvents/u': null,
+      'analytics/monetizationSignals/u': null, 'personalization/dismissedMovies/u': null, 'personalization/recommendationEvents/u': null,
     })
   })
   it('rejects malformed events and path injection, and caps batch size', async () => {
