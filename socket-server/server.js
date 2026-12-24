@@ -3,6 +3,8 @@ import { CinemaCharacterStore, registerCharacterHandler } from './cinema-charact
 import { CinemaThemeStore, registerThemeHandlers } from './cinema-themes.js'
 import { RoomGovernanceStore, activeGuestPass, isRoomRestricted, mayControlPlayback, registerGovernanceHandlers } from './room-governance.js'
 import http from 'node:http'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { registerKaraoke } from './karaoke.js'
 import crypto from 'node:crypto'
 import { getPlanCapabilities } from './plan-capabilities.mjs'
@@ -589,7 +591,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/media/proxy') {
       const sourceUrl = url.searchParams.get('url') || ''
       if (!mediaAllowed(sourceUrl)) return json(res, 403, { code: 'MEDIA_HOST_DENIED', error: 'Nguồn media không được cho phép.' })
+      // Generous: one viewer needs a segment every few seconds, this only stops bulk abuse.
+      if (!(await store.allow(`proxy:${ip}`, 600, 60_000))) return json(res, 429, { code: 'RATE_LIMITED', error: 'Bạn tải video quá nhanh.' })
       const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 20_000)
+      res.once('close', () => controller.abort())
       try {
         const headers = {}; if (req.headers.range) headers.Range = req.headers.range
         const { response: upstream, finalUrl } = await fetchAllowedMedia(sourceUrl, { headers, signal: controller.signal })
@@ -603,7 +608,13 @@ const server = http.createServer(async (req, res) => {
         const contentRange = upstream.headers.get('content-range'); if (contentRange) res.setHeader('Content-Range', contentRange)
         const acceptRanges = upstream.headers.get('accept-ranges'); if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges)
         if (isManifest) return res.end(rewriteHlsManifest(await upstream.text(), finalUrl))
-        return res.end(Buffer.from(await upstream.arrayBuffer()))
+        const length = upstream.headers.get('content-length')
+        // fetch() decompresses, so an encoded upstream length would be wrong here.
+        if (length && !upstream.headers.get('content-encoding')) res.setHeader('Content-Length', length)
+        if (!upstream.body) return res.end()
+        clearTimeout(timer) // the timeout covers the upstream response, not a slow viewer
+        await pipeline(Readable.fromWeb(upstream.body), res).catch((error) => log('media_proxy_interrupted', { error: error.code || error.message }))
+        return
       } finally { clearTimeout(timer) }
     }
     if (req.method === 'POST' && url.pathname === '/api/media/probe') {
