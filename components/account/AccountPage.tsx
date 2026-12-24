@@ -1,6 +1,7 @@
 
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -8,24 +9,14 @@ import { Activity, AlertTriangle, Bell, Bookmark, Check, ChevronRight, Clock3, E
 import { useAccount } from '@/hooks/useAccount'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AccountPlanCard } from '@/components/account/AccountPlanCard'
-import { MovieDnaPanel } from '@/components/account/MovieDnaPanel'
-import { MonthlyRecapPanel } from '@/components/account/MonthlyRecapPanel'
-import { ViewingAnalyticsPanel } from '@/components/account/ViewingAnalyticsPanel'
-import { MovieListsPanel } from '@/components/account/MovieListsPanel'
-import { PaymentHistoryPanel } from '@/components/account/PaymentHistoryPanel'
 import { MembershipBadge } from '@/components/monetization/MembershipBadge'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
-import { FriendSearchPanel } from '@/components/account/FriendSearchPanel'
 import { EmailNotificationSetting } from '@/components/account/EmailNotificationSetting'
-import { AccountActivityPanel } from '@/components/account/AccountActivityPanel'
 import { PresenceBadge } from '@/components/account/PresenceBadge'
 import { PersonalizationSetting } from '@/components/account/PersonalizationSetting'
-import { GithubStarClaimPanel } from '@/components/account/GithubStarClaimPanel'
-import { FeedbackHistoryPanel } from '@/components/account/FeedbackHistoryPanel'
 import { ProfileCoverPreview } from '@/components/account/ProfileCoverPreview'
 import { ProfileMediaControls } from '@/components/account/ProfileMediaControls'
-import { ShareCardBuilder } from '@/components/account/ShareCardBuilder'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,6 +27,17 @@ import { usernameAvailable } from '@/lib/account-service'
 import { auth } from '@/lib/firebase'
 import { cn } from '@/lib/utils'
 import { useEntitlement } from '@/hooks/useEntitlement'
+
+const MovieDnaPanel = dynamic(() => import('@/components/account/MovieDnaPanel').then((module) => module.MovieDnaPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const MonthlyRecapPanel = dynamic(() => import('@/components/account/MonthlyRecapPanel').then((module) => module.MonthlyRecapPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const ViewingAnalyticsPanel = dynamic(() => import('@/components/account/ViewingAnalyticsPanel').then((module) => module.ViewingAnalyticsPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const MovieListsPanel = dynamic(() => import('@/components/account/MovieListsPanel').then((module) => module.MovieListsPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const PaymentHistoryPanel = dynamic(() => import('@/components/account/PaymentHistoryPanel').then((module) => module.PaymentHistoryPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const ShareCardBuilder = dynamic(() => import('@/components/account/ShareCardBuilder').then((module) => module.ShareCardBuilder), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const FriendSearchPanel = dynamic(() => import('@/components/account/FriendSearchPanel').then((module) => module.FriendSearchPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const AccountActivityPanel = dynamic(() => import('@/components/account/AccountActivityPanel').then((module) => module.AccountActivityPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const GithubStarClaimPanel = dynamic(() => import('@/components/account/GithubStarClaimPanel').then((module) => module.GithubStarClaimPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const FeedbackHistoryPanel = dynamic(() => import('@/components/account/FeedbackHistoryPanel').then((module) => module.FeedbackHistoryPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
 
 type Tab = 'overview' | 'profile' | 'movies' | 'activity' | 'friends' | 'notifications' | 'privacy' | 'security'
 type MovieFilter = 'all' | 'watchLater' | 'favorite' | 'watching' | 'completed'
