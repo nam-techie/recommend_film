@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Play, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
 import { HoverPreview, type PreviewMovie } from '@/components/ui/HoverPreview'
 import { getImageUrl, type Movie } from '@/lib/api'
@@ -43,13 +43,6 @@ export function MovieCard({
               {rating.toFixed(1)}
             </span>
           )}
-
-          {/* Nút play chỉ là dấu hiệu thị giác — cả card đã là link. */}
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none">
-            <span className="play-ring">
-              <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden />
-            </span>
-          </span>
 
           <div className="absolute inset-x-2 bottom-2 flex flex-wrap items-end gap-1 text-xs font-semibold text-fg">
             {movie.episode_current && (

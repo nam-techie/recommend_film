@@ -27,6 +27,28 @@ export function useShowcase(kind: ShowcaseId) {
   return prefs.effects && capable && allowed.showcases.includes(kind)
 }
 
+let webgl2: boolean | null = null
+function hasWebGL2() {
+  if (webgl2 === null) {
+    try { webgl2 = Boolean(document.createElement('canvas').getContext('webgl2')) } catch { webgl2 = false }
+  }
+  return webgl2
+}
+
+const CAROUSEL_QUERY = '(min-width: 768px)'
+function subscribeCarousel(onChange: () => void) {
+  const media = window.matchMedia?.(CAROUSEL_QUERY)
+  media?.addEventListener('change', onChange)
+  return () => media?.removeEventListener('change', onChange)
+}
+
+/** The resume carousel is on every plan. It has its own calm mode, so "reduce motion" does not hide it. */
+export function useCarouselScreen() {
+  const { prefs } = useAppearance()
+  const capable = useSyncExternalStore(subscribeCarousel, () => Boolean(window.matchMedia?.(CAROUSEL_QUERY).matches) && hasWebGL2(), () => false)
+  return prefs.effects && capable
+}
+
 /** True while the element is on or near the screen, so heavy canvases exist only then. */
 export function useNearViewport() {
   const [element, setElement] = useState<HTMLElement | null>(null)
