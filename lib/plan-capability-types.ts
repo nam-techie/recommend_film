@@ -2,7 +2,11 @@ import type { CinemaThemeId } from './cinema-theme-types'
 export type AccountPlan = 'normal' | 'premium' | 'ultra'
 export type RoomAccessMode = 'public' | 'link_only' | 'password'
 export type RemoteCommand = 'play' | 'pause' | 'toggle' | 'seek' | 'seek_relative' | 'volume' | 'mute' | 'fullscreen' | 'resync' | 'episode_previous' | 'episode_next'
+export type ShowcaseId = 'accordion' | 'depth' | 'morph' | 'flex'
+export type TextEffectId = 'masked' | 'depth' | 'fuzzy' | 'rotating'
 export interface PlanCapabilities {
+  // Looks only, gated in the browser: nothing here protects data.
+  readonly appearance: { readonly showcases: readonly ShowcaseId[]; readonly textEffects: readonly TextEffectId[]; readonly tiltCard: boolean; readonly lanyard: 'none' | 'standard' | 'premiere'; readonly liquidGlass: boolean }
   readonly moviesPerDay: number | null
   readonly episodesPerMoviePerDay: number | null
   readonly canJoinRoom: boolean

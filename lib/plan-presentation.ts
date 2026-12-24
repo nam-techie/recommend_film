@@ -29,6 +29,7 @@ export function getPlanHighlights(plan: AccountPlan): string[] {
   ]
   benefits.push(c.personalization.smartLists ? 'Smart Lists: bộ lọc tự cập nhật trong thư viện' : 'Danh sách phim tự tạo, riêng tư')
   if (c.canUseVoice) benefits.push('Bật mic tại ghế VIP khi chủ phòng cho phép')
+  if (c.appearance.showcases.length) benefits.push(c.appearance.liquidGlass ? 'Giao diện VIP: mọi hiệu ứng trình diễn, kính lỏng, thẻ Premiere' : 'Giao diện Plus: trình diễn phim 3D, kiểu chữ, thẻ thành viên')
   const cadence = c.affiliate.everyEligibleSessions
   benefits.push(cadence === null ? 'Không có nội dung tài trợ CineMind' : cadence === 1 ? 'Nội dung tài trợ theo chính sách hiện tại' : `Giảm tài trợ: mỗi ${cadence} phiên đủ điều kiện`)
   return benefits
@@ -54,6 +55,7 @@ const partial = (name: string, values: CapabilityOverviewRow['values'], enforcem
 // Read-only operational view. Target tiers and verification evidence live in
 // TASK_MONETIZATION_TIER_MATRIX.md; these values describe current runtime only.
 export const CAPABILITY_OVERVIEW: CapabilityOverviewRow[] = [
+  existing('Hiệu ứng giao diện', runtime(c => c.appearance.showcases.length ? `${c.appearance.showcases.length} trình diễn · ${c.appearance.textEffects.length} kiểu chữ` : 'Tiêu chuẩn'), 'Trình duyệt; chỉ là trang trí'),
   ...['Catalog / Search', 'Movie Detail'].map(name => existing(name, all('Đầy đủ'), 'Public; không paywall')),
   ...['Watchlist / Favorite', 'Continue Watching', 'History', 'Profile', 'Community Feed', 'Follow / Friends', 'Reviews / Likes / Replies'].map(name => existing(name, all('Đầy đủ'), 'UID / Firebase rules / API social; không paywall')),
   existing('Join Watch Party', runtime(c => yes(c.canJoinRoom)), 'Socket HTTP: token, room access, quota'),

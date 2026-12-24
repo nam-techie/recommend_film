@@ -37,10 +37,10 @@ describe('capability presentation', () => {
     expect(screen.getByText(new RegExp('Share Card: ' + PLAN_CAPABILITIES[plan].identity.shareCardThemes.length))).toBeInTheDocument()
     if (plan === 'normal') expect(screen.getByText('3 phim/ngày · 5 tập/phim')).toBeInTheDocument()
   })
-  it('admin shows all 40 capability rows and is read-only', () => {
+  it('admin shows all 41 capability rows and is read-only', () => {
     render(<PlanCapabilityOverview />)
     const table = screen.getByRole('table')
-    expect(within(table).getAllByRole('row')).toHaveLength(41)
+    expect(within(table).getAllByRole('row')).toHaveLength(42)
     expect(within(table).queryByRole('button')).not.toBeInTheDocument()
     const remote = screen.getByRole('rowheader', { name: 'Remote Control' }).closest('tr')!
     expect(within(remote).getByText('Một phần')).toBeInTheDocument()

@@ -41,9 +41,9 @@ describe('single capability runtime', () => {
     expect(PLAN_CAPABILITIES.premium.personalization).toMatchObject({ level: 'personalized', profilePreferences: true, librarySignals: true, recentBehavior: false, diversify: false })
     expect(PLAN_CAPABILITIES.ultra.personalization).toMatchObject({ level: 'advanced', profilePreferences: true, librarySignals: true, recentBehavior: true, diversify: true })
   })
-  it('keeps roadmap disabled and exposes all 40 read-only admin rows', () => {
-    expect(CAPABILITY_OVERVIEW).toHaveLength(40)
-    expect(new Set(CAPABILITY_OVERVIEW.map(row => row.name)).size).toBe(40)
+  it('keeps roadmap disabled and exposes all 41 read-only admin rows', () => {
+    expect(CAPABILITY_OVERVIEW).toHaveLength(41)
+    expect(new Set(CAPABILITY_OVERVIEW.map(row => row.name)).size).toBe(41)
     for (const id of PLAN_IDS) {
       const c = getPlanCapabilities(id)
       expect(c.hosting).toEqual({ schedule: id === 'ultra', coHost: id === 'ultra', guestPasses: id === 'ultra' ? 2 : 0, moderation: id === 'ultra' ? 'advanced' : id === 'premium' ? 'basic' : 'none' })

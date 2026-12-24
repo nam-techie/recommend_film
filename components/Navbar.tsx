@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { ChevronDown, Crown, Film, Menu, MessageSquarePlus, Search, Sparkles, Tv, UserRound, Users, X } from 'lucide-react'
+import { ChevronDown, Crown, Film, Menu, MessageSquarePlus, Palette, Search, Sparkles, Tv, UserRound, Users, X } from 'lucide-react'
 import { VipDropdown, VipLinks } from '@/components/VipNavigation'
 import { Button } from '@/components/ui/button'
 import { SearchAutocomplete } from '@/components/search/SearchAutocomplete'
@@ -15,6 +15,7 @@ import type { Country, Genre } from '@/lib/api'
 
 const AccountControls = dynamic(() => import('@/components/account/AccountControls'), { ssr: false })
 const FeedbackLauncher = dynamic(() => import('@/components/feedback/FeedbackLauncher').then((module) => module.FeedbackLauncher), { ssr: false })
+const AppearanceDialog = dynamic(() => import('@/components/appearance/AppearanceDialog'), { ssr: false })
 type OpenPanel = null | 'nav' | 'search' | 'genres' | 'vip'
 
 export default function Navbar({ genres }: { genres: Genre[]; countries: Country[] }) {
@@ -25,6 +26,7 @@ export default function Navbar({ genres }: { genres: Genre[]; countries: Country
   const { user, loading: authLoading, logout } = useAuth()
   const isHome = pathname === '/'
   const [scrolled, setScrolled] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
     onScroll()
@@ -66,6 +68,8 @@ export default function Navbar({ genres }: { genres: Genre[]; countries: Country
       <div className="ml-auto flex items-center gap-1.5">
         <button type="button" className="touch-target flex items-center justify-center text-fg-secondary xl:hidden" aria-label="Tìm kiếm" aria-expanded={openPanel === 'search'} onClick={() => toggle('search')}><Search className="h-5 w-5" /></button>
         <GithubRepoControl compact={false} />
+        <button type="button" className="touch-target flex items-center justify-center rounded-full text-fg-secondary hover:bg-white/10 hover:text-fg" aria-label="Giao diện" aria-haspopup="dialog" onClick={() => setAppearanceOpen(true)}><Palette className="h-5 w-5" /></button>
+        {appearanceOpen && <AppearanceDialog open={appearanceOpen} onOpenChange={setAppearanceOpen} />}
         {!authLoading && user && <FeedbackLauncher />}
         {!authLoading && <div className="shrink-0">{user ? <AccountControls user={user} logout={logout} /> : <AuthDialog><Button size="icon" variant="outline" aria-label="Đăng nhập" className="h-11 w-11 rounded-full"><UserRound className="h-5 w-5" /></Button></AuthDialog>}</div>}
       </div>
