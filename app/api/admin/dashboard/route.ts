@@ -3,6 +3,7 @@ import { buildMembershipBreakdown, type AdminDashboardSnapshot } from '@/lib/adm
 import { AdminAccessError, readAdminDatabasePath, requireAdmin } from '@/lib/server/firebase-admin'
 import { getAnalyticsOverview } from '@/lib/server/analytics'
 import { analyticsCompletionRate } from '@/lib/analytics'
+import type { PaymentOrder } from '@/lib/payment'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,13 +60,47 @@ async function loadDiscountSnapshot() {
   }
 }
 
+function vietnamDayKey(value: number) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(value)
+}
+
+async function loadPaymentSnapshot() {
+  try {
+    const stored = await readAdminDatabasePath<Record<string, PaymentOrder>>('monetization/paymentOrders')
+    const orders = Object.values(stored || {})
+    const now = Date.now()
+    const today = vietnamDayKey(now)
+    const month = today.slice(0, 7)
+    const livePaid = orders.filter((order) => order.environment === 'production' && order.status === 'paid' && order.fulfillmentStatus === 'fulfilled' && order.snapshot.finalAmount > 0)
+    const revenueToday = livePaid.filter((order) => vietnamDayKey(order.paidAt || order.updatedAt) === today).reduce((sum, order) => sum + order.snapshot.finalAmount, 0)
+    const revenueMonth = livePaid.filter((order) => vietnamDayKey(order.paidAt || order.updatedAt).startsWith(month)).reduce((sum, order) => sum + order.snapshot.finalAmount, 0)
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const timestamp = now - (6 - index) * 24 * 60 * 60_000
+      return { key: vietnamDayKey(timestamp), label: new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short' }).format(timestamp) }
+    })
+    return {
+      revenueToday,
+      revenueMonth,
+      revenueSeries: days.map((day) => ({ label: day.label, value: livePaid.filter((order) => vietnamDayKey(order.paidAt || order.updatedAt) === day.key).reduce((sum, order) => sum + order.snapshot.finalAmount, 0) })),
+      payments: {
+        successful: orders.filter((order) => order.status === 'paid').length,
+        failed: orders.filter((order) => ['failed', 'expired', 'cancelled', 'requires_review'].includes(order.status)).length,
+        pending: orders.filter((order) => order.status === 'pending').length,
+      },
+      source: 'live' as const,
+    }
+  } catch {
+    return { revenueToday: 0, revenueMonth: 0, revenueSeries: [], payments: { successful: 0, failed: 0, pending: 0 }, source: 'unavailable' as const }
+  }
+}
+
 export async function GET(request: Request) {
   try {
     const identity = await requireAdmin(request)
-    const [accounts, rooms, discounts, analytics] = await Promise.all([loadAccountSnapshot(), loadWatchPartySnapshot(), loadDiscountSnapshot(), getAnalyticsOverview('30d')])
+    const [accounts, rooms, discounts, payments, analytics] = await Promise.all([loadAccountSnapshot(), loadWatchPartySnapshot(), loadDiscountSnapshot(), loadPaymentSnapshot(), getAnalyticsOverview('30d')])
     const analyticsSource = analytics.since ? 'live' as const : 'empty' as const
     const notices = [
-      'Doanh thu và thanh toán tạm thời không khả dụng trong nhánh non-payment.',
+      'Doanh thu chỉ cộng đơn production đã thanh toán và kích hoạt; sandbox/đơn 0đ bị loại.',
       analytics.since ? `Analytics được thu thập từ ${new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(analytics.since)}; không backfill từ watchProgressV2.` : 'Chưa có playback session hợp lệ; dashboard không hiển thị dữ liệu xem giả.',
       ...(accounts.error ? [accounts.error] : []),
       ...(discounts.source === 'unavailable' ? ['Chưa đọc được mã giảm giá từ Firebase Admin.'] : []),
@@ -76,8 +111,8 @@ export async function GET(request: Request) {
       generatedAt: Date.now(),
       viewer: { uid: identity.uid, email: identity.email || null },
       metrics: {
-        revenueToday: 0,
-        revenueMonth: 0,
+        revenueToday: payments.revenueToday,
+        revenueMonth: payments.revenueMonth,
         totalUsers: accounts.memberships.total,
         totalViews: analytics.totals.qualifiedViews,
         uniqueViewers: analytics.totals.uniqueViewers,
@@ -90,14 +125,14 @@ export async function GET(request: Request) {
         activeDiscounts: discounts.active,
       },
       sources: {
-        revenue: 'unavailable', users: accounts.source, views: analyticsSource, rooms: rooms.source,
-        discounts: discounts.source, payments: 'unavailable',
+        revenue: payments.source, users: accounts.source, views: analyticsSource, rooms: rooms.source,
+        discounts: discounts.source, payments: payments.source,
       },
       memberships: accounts.memberships,
-      revenueSeries: [],
+      revenueSeries: payments.revenueSeries,
       analyticsSince: analytics.since,
       popularMovies: analytics.topMovies.slice(0, 5).map((movie) => ({ slug: movie.slug, title: movie.title, genre: movie.genres[0] || 'Chưa phân loại', qualifiedViews: movie.qualifiedViews, watchHours: Math.round(movie.activeSeconds / 36) / 100, completionRate: analyticsCompletionRate(movie) })),
-      payments: { successful: 0, failed: 0, pending: 0 },
+      payments: payments.payments,
       discounts: { active: discounts.active, redemptions: discounts.redemptions, conversionRate: discounts.conversionRate },
       rooms: { active: rooms.active, participants: rooms.participants },
       health: [

@@ -72,3 +72,31 @@ test('entitlement, Star and feedback data stay server-only', async () => {
   assert.equal((await write('support/feedback/fake', { uid, message: 'spoofed' }, 'alice')).status, 401)
   assert.equal((await read('support/feedback/fake', 'alice')).status, 401)
 })
+test('private profile projections are blocked at the data layer', async () => {
+  const uid = users.alice.uid
+  assert.equal((await patch(`publicProfiles/${uid}`, { isPublic: false }, 'alice')).status, 200)
+  assert.equal((await read(`publicProfiles/${uid}`, 'bob')).status, 401)
+  assert.equal((await read(`publicProfiles/${uid}`, 'alice')).status, 200)
+  assert.equal((await write(`publicWatchlists/${uid}/movie`, { slug: 'movie' }, 'alice')).status, 200)
+  assert.equal((await read(`publicWatchlists/${uid}`, 'bob')).status, 401)
+  assert.equal((await patch(`publicProfiles/${uid}`, { isPublic: true }, 'alice')).status, 200)
+})
+
+test('analytics, content and community mutations are server-only', async () => {
+  const review = { id: users.alice.uid, movieSlug: 'sample', movieTitle: 'Sample', authorUid: users.alice.uid, authorName: 'Alice', authorUsername: 'alice', rating: 8, content: 'Review', createdAt: Date.now(), updatedAt: Date.now() }
+  assert.equal((await write(`reviews/sample/${users.alice.uid}`, review, 'alice')).status, 401)
+  assert.equal((await write(`following/${users.alice.uid}/${users.bob.uid}`, true, 'alice')).status, 401)
+  assert.equal((await write(`analytics/playbackSessions/fake`, { uid: users.alice.uid }, 'alice')).status, 401)
+  assert.equal((await write(`content/featuredVersions/fake`, { status: 'published' }, 'alice')).status, 401)
+})
+
+test('clients cannot forge system notifications and recipients can only mark existing notifications read', async () => {
+  const now = Date.now()
+  const forged = { id: 'forged', eventId: 'payment:x', actorUid: 'system', actorName: 'CineMind', type: 'plan_activated', title: 'Fake', body: 'Fake', severity: 'success', read: false, createdAt: now }
+  assert.equal((await write(`notifications/${users.alice.uid}/forged`, forged, 'alice')).status, 401)
+
+  const social = { id: 'social', actorUid: users.alice.uid, actorName: 'Alice', actorUsername: 'alice', type: 'follow', read: false, createdAt: now }
+  assert.equal((await write(`notifications/${users.bob.uid}/social`, social, 'alice')).status, 200)
+  assert.equal((await patch(`notifications/${users.bob.uid}/social`, { read: true }, 'bob')).status, 200)
+  assert.equal((await patch(`notifications/${users.bob.uid}/social`, { actorName: 'Tampered' }, 'bob')).status, 401)
+})

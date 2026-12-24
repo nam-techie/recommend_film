@@ -3,13 +3,14 @@
 import { FormEvent, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { BadgePercent, CheckCircle2, CreditCard, Loader2, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { BadgePercent, CheckCircle2, CreditCard, Landmark, Loader2, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePlanCatalog } from '@/hooks/usePlanCatalog'
 import { useEntitlement } from '@/hooks/useEntitlement'
 import { normalizeDiscountCode, type BillingCycle, type DiscountQuote, type PaidPlan } from '@/lib/monetization'
+import { CURRENT_PAYMENT_TERMS_VERSION, type PaymentProvider } from '@/lib/payment'
 
 const money = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)}đ`
 
@@ -26,6 +27,8 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentProvider>('sepay')
   const selectedPlan = catalog[plan]
   const originalPrice = useMemo(() => cycle === 'annual' ? selectedPlan.annualPrice : selectedPlan.monthlyPrice, [cycle, selectedPlan])
 
@@ -62,6 +65,48 @@ export function CheckoutPage() {
     finally { setLoading(false) }
   }
 
+  const beginPayment = async () => {
+    setLoading(true); setError(null)
+    try {
+      if (!user) throw new Error('Bạn cần đăng nhập trước khi thanh toán.')
+      if (!user.emailVerified) throw new Error('Hãy xác minh email trước khi thanh toán.')
+      if (!termsAccepted) throw new Error('Bạn cần xác nhận điều khoản thanh toán.')
+      const token = await user.getIdToken()
+      const response = await fetch('/api/payments/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          plan,
+          billingCycle: cycle,
+          method: paymentMethod,
+          ...(quote?.code ? { discountCode: quote.code } : {}),
+          idempotencyKey: crypto.randomUUID(),
+          termsVersion: CURRENT_PAYMENT_TERMS_VERSION,
+        }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (response.status === 409 && payload.orderId) {
+        router.push(`/payment/result?orderId=${encodeURIComponent(payload.orderId)}`)
+        return
+      }
+      if (!response.ok) throw new Error(payload.error || 'Không thể tạo đơn thanh toán.')
+      const checkout = payload.checkout as { action: string; method: 'POST' | 'GET'; fields: Record<string, string | number> }
+      const form = document.createElement('form')
+      form.method = checkout.method
+      form.action = checkout.action
+      for (const [name, value] of Object.entries(checkout.fields)) {
+        const field = document.createElement('input')
+        field.type = 'hidden'; field.name = name; field.value = String(value)
+        form.appendChild(field)
+      }
+      document.body.appendChild(form)
+      form.submit()
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : 'Không thể bắt đầu thanh toán.')
+      setLoading(false)
+    }
+  }
+
   const returnUrl = encodeURIComponent(`/checkout?plan=${plan}&cycle=${cycle}`)
   return <main className="min-h-screen bg-bg px-4 py-10 sm:px-6"><div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl border border-white/[0.08] bg-surface-1 shadow-card lg:grid-cols-[0.9fr_1.1fr]">
     <section className="bg-gradient-to-br from-black via-[#100b17] to-[#261039] p-6 sm:p-9">
@@ -79,8 +124,9 @@ export function CheckoutPage() {
         {(error || catalogError) && <p role="alert" className="mt-4 rounded-lg border border-bad/25 bg-bad/10 p-3 text-sm text-bad">{error || catalogError}</p>}
         {success && <p role="status" className="mt-4 flex items-center gap-2 rounded-lg border border-ok/25 bg-ok/10 p-3 text-sm text-ok"><ShieldCheck className="h-4 w-4" />Kích hoạt thành công. Đang mở tài khoản…</p>}
         <div className="mt-7 space-y-3 border-t border-white/[0.08] pt-6 text-sm"><div className="flex justify-between text-fg-secondary"><span>Tạm tính</span><span>{money(originalPrice)}</span></div>{quote && <div className="flex justify-between text-ok"><span>Mã {quote.code} ({quote.percent}%)</span><span>−{money(quote.discountAmount)}</span></div>}<div className="flex justify-between border-t border-white/[0.08] pt-4 text-base font-bold"><span>Tổng cộng</span><span>{money(quote?.finalAmount ?? originalPrice)}</span></div></div>
-        {!catalogLoading && !selectedPlan.saleEnabled ? <Button disabled className="mt-6 h-12 w-full"><LockKeyhole className="h-4 w-4" />Gói đang tạm dừng bán</Button> : quote?.canActivateWithoutPayment ? <Button onClick={() => void redeem()} disabled={loading || success} className="mt-6 h-12 w-full bg-accent-strong font-semibold hover:bg-accent">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />}Kích hoạt {selectedPlan.name} miễn phí</Button> : <Button disabled className="mt-6 h-12 w-full"><LockKeyhole className="h-4 w-4" />Thanh toán sẽ được kết nối sau</Button>}
-        <p className="mt-4 text-center text-xs leading-5 text-fg-muted">Hiện chỉ mã giảm 100% kích hoạt ngay. Mã giảm một phần sẽ chờ SePay/VNPAY/MoMo ở giai đoạn thanh toán.</p>
+        {!quote?.canActivateWithoutPayment && <><div className="mt-6"><p className="text-sm font-semibold">Phương thức thanh toán</p><div className="mt-2 grid grid-cols-2 gap-2"><button type="button" onClick={() => setPaymentMethod('sepay')} className={`rounded-xl border p-3 text-left text-sm ${paymentMethod === 'sepay' ? 'border-accent bg-accent/10' : 'border-white/[0.08] bg-bg/40'}`}><strong>SePay · VietQR</strong><span className="mt-1 block text-xs text-fg-muted">Quét QR chuyển khoản</span></button><button type="button" onClick={() => setPaymentMethod('vnpay')} className={`rounded-xl border p-3 text-left text-sm ${paymentMethod === 'vnpay' ? 'border-accent bg-accent/10' : 'border-white/[0.08] bg-bg/40'}`}><strong>VNPAY Sandbox</strong><span className="mt-1 block text-xs text-fg-muted">Môi trường kiểm thử</span></button></div></div><label className="mt-4 flex items-start gap-3 rounded-xl border border-white/[0.08] bg-bg/50 p-4 text-xs leading-5 text-fg-secondary"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-1" /><span>Tôi xác nhận gói trả trước một lần, <strong>không tự động gia hạn</strong>; đã kiểm tra giá cuối cùng và đồng ý <Link href="/terms" target="_blank" className="text-accent-soft underline">điều khoản/hoàn tiền</Link>.</span></label></>}
+        {!catalogLoading && !selectedPlan.saleEnabled ? <Button disabled className="mt-6 h-12 w-full"><LockKeyhole className="h-4 w-4" />Gói đang tạm dừng bán</Button> : quote?.canActivateWithoutPayment ? <Button onClick={() => void redeem()} disabled={loading || success} className="mt-6 h-12 w-full bg-accent-strong font-semibold hover:bg-accent">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />}Kích hoạt {selectedPlan.name} miễn phí</Button> : <Button onClick={() => void beginPayment()} disabled={loading || !termsAccepted} className="mt-6 h-12 w-full bg-accent-strong font-semibold hover:bg-accent">{loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Landmark className="h-5 w-5" />}Thanh toán bằng {paymentMethod === 'sepay' ? 'SePay / VietQR' : 'VNPAY Sandbox'}</Button>}
+        <p className="mt-4 text-center text-xs leading-5 text-fg-muted">Bạn sẽ được chuyển đến trang của nhà cung cấp. Gói chỉ kích hoạt sau khi máy chủ nhận callback hợp lệ và đối chiếu đúng số tiền.</p>
       </>}
     </section>
   </div></main>

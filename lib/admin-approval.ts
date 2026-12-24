@@ -9,6 +9,7 @@ export const ADMIN_APPROVAL_ACTIONS = [
   'affiliate_policy_update',
   'discount_code_create',
   'discount_code_update',
+  'payment_receipt_retry',
   'content_publish',
   'content_unpublish',
   'community_moderate',

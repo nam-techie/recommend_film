@@ -1,8 +1,10 @@
+import { getUserOnlinePresence } from '@/lib/server/online-presence'
 import 'server-only'
 
 import { getDatabase } from 'firebase-admin/database'
 import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
-import { computeUserFeatures } from '@/lib/server/personalization'
+import { getAdminUserPreferences } from '@/lib/server/admin-user-preferences'
+import { readUserPlaybackSessions } from '@/lib/server/user-playback-sessions'
 import { getAnalyticsHealth, vietnamDayKey } from '@/lib/server/analytics'
 import type { AnalyticsTotals, PlaybackSessionRecord } from '@/lib/analytics'
 import type { AdminSensitiveTimelineItem, AdminUserInsights, LegacyWatchHistoryItem } from '@/lib/admin-user-insights'
@@ -10,7 +12,7 @@ import type { WatchProgressMovieV2 } from '@/lib/watch-party-types'
 
 function database() { return getDatabase(getFirebaseAdminApp()) }
 
-export async function getUserAnalyticsSummary(uid: string, range: '30d' | '90d') {
+export async function getUserAnalyticsSummary(uid: string, range: '7d' | '30d' | '90d') {
   const days = Number(range.slice(0, -1))
   const keys = Array.from({ length: days }, (_, index) => vietnamDayKey(Date.now() - index * 86_400_000))
   const [rows, health] = await Promise.all([Promise.all(keys.map((day) => database().ref(`analytics/aggregates/userDaily/${uid}/${day}`).get())), getAnalyticsHealth()])
@@ -20,16 +22,15 @@ export async function getUserAnalyticsSummary(uid: string, range: '30d' | '90d')
 }
 
 export async function getAdminUserInsights(uid: string, range: '7d' | '30d' | '90d'): Promise<AdminUserInsights> {
-  const summary = await getUserAnalyticsSummary(uid, range === '7d' ? '30d' : range)
-  const [presence, lastSeen, features] = await Promise.all([database().ref(`presenceConnections/${uid}`).get(), database().ref(`presenceLastSeen/${uid}`).get(), computeUserFeatures(uid)])
-  const preferredTimeBand = Object.entries(features.preferredTimeBands).sort(([, a], [, b]) => b - a)[0]
-  return { uid, online: presence.exists() && Object.keys(presence.val() || {}).length > 0, lastSeen: lastSeen.exists() ? Number(lastSeen.val()) : null, qualifiedViews: summary.qualifiedViews, watchHours: summary.watchHours, completionRate: summary.completionRate, topGenres: Object.entries(features.genreAffinity).sort(([, a], [, b]) => b - a).slice(0, 5).map(([genre, score]) => ({ genre, score })), preferredTimeBand: preferredTimeBand?.[1] ? preferredTimeBand[0] : null, personalizationEnabled: features.enabled, eligibleForPersonalization: features.eligible, range, collectionState: summary.collectionState, collectionStartedAt: summary.collectionStartedAt }
+  const summary = await getUserAnalyticsSummary(uid, range)
+  const [presence, preferences] = await Promise.all([getUserOnlinePresence(uid), getAdminUserPreferences(uid)])
+  return { uid, presence, online: presence.online, lastSeen: presence.lastSeen, qualifiedViews: summary.qualifiedViews, watchHours: summary.watchHours, completionRate: summary.completionRate, topGenres: preferences.behavioral.topGenres, preferredTimeBand: preferences.behavioral.preferredTimeBand, personalizationEnabled: preferences.personalizationEnabled, eligibleForPersonalization: preferences.cached?.eligible ?? null, range, collectionState: summary.collectionState, collectionStartedAt: summary.collectionStartedAt }
 }
 
 export async function getAdminSensitiveTimeline(uid: string, days = 90): Promise<AdminSensitiveTimelineItem[]> {
-  const snapshot = await database().ref('analytics/playbackSessions').orderByChild('uid').equalTo(uid).get()
+  const snapshot = await readUserPlaybackSessions(uid)
   const cutoff = Date.now() - Math.min(90, Math.max(1, days)) * 86_400_000
-  return Object.values((snapshot.val() || {}) as Record<string, PlaybackSessionRecord>).filter((item) => item.finalized && item.startedAt >= cutoff).sort((a, b) => b.startedAt - a.startedAt).slice(0, 200).map((item) => ({ sessionId: item.id, movieSlug: item.movieSlug, movieTitle: item.movieTitle, episodeName: item.episodeName, startedAt: item.startedAt, endedAt: item.endedAt, activeSeconds: item.activeSeconds, completed: item.completed, source: item.source, reliability: item.reliability || 'verified' }))
+  return Object.values((snapshot.val() || {}) as Record<string, PlaybackSessionRecord>).filter((item) => item.uid === uid && item.startedAt >= cutoff).sort((a, b) => b.startedAt - a.startedAt).slice(0, 200).map((item) => ({ sessionId: item.id, movieSlug: item.movieSlug, movieTitle: item.movieTitle, episodeName: item.episodeName, startedAt: item.startedAt, endedAt: item.endedAt, activeSeconds: item.activeSeconds, completed: item.completed, finalized: item.finalized, source: item.source, reliability: item.source === 'estimated_embed' ? 'estimated_embed' : item.reliability || 'verified' }))
 }
 
 export async function getLegacyWatchHistory(uid: string, days = 90): Promise<LegacyWatchHistoryItem[]> {

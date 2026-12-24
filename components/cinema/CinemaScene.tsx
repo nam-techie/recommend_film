@@ -11,8 +11,10 @@ import { projectCinemaVideo } from './cinema-projection'
 import type { CinemaView } from './cinema-camera'
 import type { CinemaCharacterPreview } from '@/lib/cinema-character'
 import { createCinemaAudience } from './cinema-audience'
+import { getCinemaTheme, type CinemaThemeId, type CinemaThemePalette } from '@/lib/cinema-themes'
 
 export interface CinemaSceneProps {
+  themeId?: CinemaThemeId
   capacity: number; seats: Record<string, string>; members: CinemaPerson[]; selected: string | null; currentMemberId: string
   screenFullscreen?: boolean; video?: HTMLVideoElement | null; poster?: string; title: string; view: CinemaView; resetKey: number
   characterPreview?: CinemaCharacterPreview
@@ -22,7 +24,7 @@ export interface CinemaSceneProps {
 export default function CinemaScene(props: CinemaSceneProps) {
   const container = useRef<HTMLDivElement>(null)
   const latest = useRef(props); latest.current = props
-  const controller = useRef<{ refresh: () => void; camera: () => void; video: () => void } | null>(null)
+  const controller = useRef<{ refresh: () => void; camera: () => void; video: () => void; theme: () => void } | null>(null)
 
   useEffect(() => {
     const host = container.current
@@ -61,7 +63,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
       const geometry = new THREE.BoxGeometry(w, h, d); geometries.add(geometry)
       const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); scene.add(mesh); return mesh
     }
-    scene.add(new THREE.HemisphereLight('#dce6ff', '#30202a', 2.15))
+    const ambient = new THREE.HemisphereLight('#dce6ff', '#30202a', 2.15); scene.add(ambient)
     const main = new THREE.DirectionalLight('#ffdec7', 1.8); main.position.set(1, 12, 5); scene.add(main)
     const screenLight = new THREE.PointLight('#bfd8ff', 100, 24, 2); screenLight.position.set(0, 5, -5); scene.add(screenLight)
     box(12, 0.3, back + 10, 0, -0.35, (back - 8) / 2, charcoal)
@@ -219,7 +221,24 @@ export default function CinemaScene(props: CinemaSceneProps) {
       releaseVideo = latest.current.video ? projectCinemaVideo(latest.current.video, screen, screenTexture, render) : () => {}
       render()
     }
-    controller.current = { refresh, camera: setCamera, video: bindVideo }
+    const themedMaterials: Array<[THREE.MeshStandardMaterial, keyof CinemaThemePalette, THREE.Color]> = [
+      [charcoal, 'platform', charcoal.color.clone()], [carpet, 'carpet', carpet.color.clone()], [black, 'dark', black.color.clone()],
+      [glow, 'warm', glow.color.clone()], [cool, 'cool', cool.color.clone()],
+    ]
+    const originalGlow = glow.emissive.clone(), originalCool = cool.emissive.clone()
+    const setTheme = () => {
+      const definition = getCinemaTheme(latest.current.themeId), palette = definition.palette, original = definition.id === 'default'
+      ;(scene.background as THREE.Color).set(palette.background)
+      ;(scene.fog as THREE.Fog).color.set(palette.background)
+      for (const [material, key, initial] of themedMaterials) material.color.copy(original ? initial : new THREE.Color(palette[key]))
+      glow.emissive.copy(original ? originalGlow : new THREE.Color(palette.warmEmission))
+      cool.emissive.copy(original ? originalCool : new THREE.Color(palette.coolEmission))
+      ambient.color.set(palette.sky); ambient.groundColor.set(palette.ground)
+      main.color.set(palette.keyLight); screenLight.color.set(palette.screenLight)
+      architecture?.setTheme(definition)
+      render()
+    }
+    controller.current = { refresh, camera: setCamera, video: bindVideo, theme: setTheme }
     const resize = () => {
       const width = host.clientWidth, height = host.clientHeight
       if (!width || !height) return
@@ -232,7 +251,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
     renderer.domElement.addEventListener('webglcontextlost', onLoss)
 
     document.addEventListener('visibilitychange', render)
-    resize(); setCamera(); refresh(); bindVideo(); frame = requestAnimationFrame(render)
+    resize(); setTheme(); setCamera(); refresh(); bindVideo(); frame = requestAnimationFrame(render)
     // The procedural seats render immediately while the optimized GLB streams in.
     latest.current.onReady()
     return () => {
@@ -248,5 +267,6 @@ export default function CinemaScene(props: CinemaSceneProps) {
   useEffect(() => { controller.current?.camera() }, [props.view, props.resetKey, props.screenFullscreen])
   useEffect(() => { if (props.view === 'seat' || props.view === 'character') controller.current?.camera() }, [props.selected, props.view])
   useEffect(() => { controller.current?.video() }, [props.video])
+  useEffect(() => { controller.current?.theme() }, [props.themeId])
   return <div ref={container} style={{ width: '100%', height: '100%' }} />
 }

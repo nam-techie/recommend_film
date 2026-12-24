@@ -1,6 +1,8 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { useRemotePlayer } from '@/hooks/useRemotePlayer'
+import type { RemotePlayerBinding } from '@/lib/remote-control'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { CinemaToolButton } from './CinemaPartyTools'
 import { ArrowLeft, Armchair, Check, Expand, RotateCcw, Move3d, MonitorPlay, Play, Pause, Volume2, VolumeX, RotateCw, RefreshCw, Maximize, Minimize, Crown, LockKeyhole, PanelRightClose, PanelRightOpen, Keyboard, X } from 'lucide-react'
@@ -12,9 +14,12 @@ import type { CinemaCharacterPreview } from '@/lib/cinema-character'
 import type { ChangeCharacter } from '@/lib/cinema-character-sync'
 import { useRoomCharacter } from './useRoomCharacter'
 import CinemaCharacterPicker from './CinemaCharacterPicker'
+import type { CinemaThemeId } from '@/lib/cinema-themes'
 
 const CinemaScene = dynamic(() => import('./CinemaScene'), { ssr: false })
 interface Props {
+  remoteBinding?: RemotePlayerBinding
+  themeId?: CinemaThemeId
   onCharacterChange?: ChangeCharacter
   characterPreview?: CinemaCharacterPreview; characterPicker?: ReactNode
   onNextEpisode?: () => void; onPreviousEpisode?: () => void; onShowSeats?: () => void; canUseVip?: boolean; overlays?: ReactNode; liveOverlay?: ReactNode; seatSyncError?: string | null; onRetrySeats?: () => void; headerTools?: ReactNode; sidePanel?: ReactNode; notices?: ReactNode; sceneOverlay?: ReactNode
@@ -24,7 +29,7 @@ interface Props {
   onEnter: () => void; onLeave: () => void
 }
 const messages: Record<string, string> = {
-  ULTRA_REQUIRED: 'Ghế VIP chỉ dành cho tài khoản CinePass Ultra.',
+  ULTRA_REQUIRED: 'Ghế VIP cần CinePass Ultra hoặc Guest Pass còn hiệu lực.',
   SEAT_TAKEN: 'Ghế này vừa có người chọn. Bạn chọn một ghế khác nhé.',
   DISCONNECTED: 'Mất kết nối phòng. Hãy đợi kết nối lại rồi xác nhận.',
   TIMEOUT: 'Chưa nhận được xác nhận. Kiểm tra chỗ của bạn trên sơ đồ rồi thử lại.',
@@ -81,6 +86,7 @@ export default function CinemaRoom(props: Props) {
     return () => { if (hideControls.current) clearTimeout(hideControls.current) }
   }, [revealControls, view, expanded, ready])
   const projection = useCinemaVideo(failed ? undefined : props.media)
+  useRemotePlayer(props.remoteBinding, { video: () => projection.video, episodeId: props.media?.episode?.id, status: projection.status, setMuted: projection.setMuted, resync: projection.resync })
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const capacity = CINEMA_CAPACITY, seats = props.snapshot?.seats || {}
   const picked = selected || ownSeat
@@ -172,7 +178,7 @@ export default function CinemaRoom(props: Props) {
     <div className={styles.content}>
       <section className={styles.stage} aria-label="Không gian rạp phim">
         <div className={styles.sceneTitle} data-compact={view !== 'overview'}><h1>{view === 'overview' ? 'Chọn ghế của bạn' : view === 'seat' ? `Góc nhìn từ ghế ${picked || ''}` : view === 'character' ? `Nhân vật tại ghế ${picked || ''}` : props.movieTitle}</h1>{view !== 'screen' && <p>{props.movieTitle}</p>}</div>
-        {!failed && <CinemaScene characterPreview={characterPreview} video={projection.video} screenFullscreen={screenFullscreen} capacity={capacity} seats={seats} members={props.members} selected={picked} currentMemberId={props.memberId} poster={props.poster} title={props.movieTitle} view={view} resetKey={resetKey} onSelect={select} onReady={() => setReady(true)} onError={() => setFailed(true)} />}
+        {!failed && <CinemaScene themeId={props.themeId} characterPreview={characterPreview} video={projection.video} screenFullscreen={screenFullscreen} capacity={capacity} seats={seats} members={props.members} selected={picked} currentMemberId={props.memberId} poster={props.poster} title={props.movieTitle} view={view} resetKey={resetKey} onSelect={select} onReady={() => setReady(true)} onError={() => setFailed(true)} />}
         {!ready && !failed && <div className={styles.loading} role="status"><Armchair size={28} /><span>Đang mở cửa rạp…</span></div>}
         {failed && <div className={styles.loading} role="status"><Armchair size={36} /><h2>Chọn ghế bằng sơ đồ</h2><p>Thiết bị chưa mở được 3D. Bạn vẫn có thể chọn chỗ và vào xem phim.</p><button onClick={() => { setFailed(false); setReady(false) }}>Thử mở lại 3D</button></div>}
         <div className={styles.sceneNotices}>

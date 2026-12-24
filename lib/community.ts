@@ -16,7 +16,7 @@ export interface CommunityFeedResponse {
   generatedAt: number
   tab: CommunityFeedTab
   items: CommunityFeedItem[]
-  tasteMatches: Array<DirectoryProfile & { sharedGenres: string[] }>
+  tasteMatches: Array<DirectoryProfile & { sharedGenres: string[]; insight?: string }>
 }
 
 export interface ModerationCase {

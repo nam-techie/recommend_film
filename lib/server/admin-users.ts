@@ -5,7 +5,8 @@ import { getDatabase } from 'firebase-admin/database'
 import type { AdminUserSummary, EntitlementAdminAction } from '@/lib/admin-users'
 import { parseAdminUidAllowlist } from '@/lib/admin-access'
 import { addBillingCycle, resolveEntitlement, type AccountEntitlement } from '@/lib/monetization'
-import { createPendingAudit, finishAudit, validateAuditReason, type MonetizationAuditLog } from '@/lib/server/audit'
+import { createPendingAudit, finishAudit, validateAuditReason } from '@/lib/server/audit'
+import { queueUserOperationalDelivery } from '@/lib/server/operational-delivery'
 import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
 import { MonetizationError } from '@/lib/server/monetization-error'
 
@@ -72,13 +73,15 @@ export async function lookupAdminUser(queryValue: string) {
 }
 
 export async function getAdminUserDetail(uid: string) {
-  const user = await lookupAdminUser(uid)
-  const auditSnapshot = await database().ref('monetization/auditLogs').get()
-  const audits = Object.values((auditSnapshot.val() || {}) as Record<string, MonetizationAuditLog>)
-    .filter((item) => item.targetUid === uid)
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 20)
-  return { user, audits }
+  const [user, profile, entitlement] = await Promise.all([
+    authService().getUser(uid).catch(error => {
+      if (String((error as { code?: unknown })?.code || '').includes('user-not-found')) throw new MonetizationError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404)
+      throw error
+    }),
+    database().ref(`publicProfiles/${uid}`).get(),
+    database().ref(`monetization/entitlements/${uid}`).get(),
+  ])
+  return { user: serializeUser(user, profile.val(), entitlement.val()) }
 }
 
 async function disconnectWatchPartyUser(uid: string) {
@@ -106,6 +109,18 @@ export async function setAdminUserDisabled(targetUid: string, disabled: boolean,
     if (disabled) await authService().revokeRefreshTokens(targetUid)
     const disconnectStatus = disabled ? await disconnectWatchPartyUser(targetUid) : 'not_required'
     await finishAudit(audit.id, 'succeeded', { after: { disabled: updated.disabled, disconnectStatus } })
+    await queueUserOperationalDelivery({
+      eventId: audit.id,
+      uid: targetUid,
+      notification: {
+        type: disabled ? 'account_disabled' : 'account_enabled',
+        title: disabled ? 'Tài khoản đã bị khóa' : 'Tài khoản đã được mở khóa',
+        body: disabled ? `Quyền đăng nhập đã bị khóa. Lý do: ${reason}` : `Bạn có thể đăng nhập lại CineMind. Lý do: ${reason}`,
+        href: '/account?tab=security',
+        severity: disabled ? 'warning' : 'success',
+      },
+      email: { kind: disabled ? 'account_disabled' : 'account_enabled', payload: { reason } },
+    }).catch(() => undefined)
     return { user: (await joinUsers([updated]))[0], disconnectStatus }
   } catch (error) {
     await finishAudit(audit.id, 'failed', { errorCode: String((error as { code?: unknown })?.code || 'UNKNOWN') }).catch(() => undefined)
@@ -121,6 +136,12 @@ export async function revokeAdminUserSessions(targetUid: string, reasonValue: st
     await authService().revokeRefreshTokens(targetUid)
     const disconnectStatus = await disconnectWatchPartyUser(targetUid)
     await finishAudit(audit.id, 'succeeded', { after: { disconnectStatus } })
+    await queueUserOperationalDelivery({
+      eventId: audit.id,
+      uid: targetUid,
+      notification: { type: 'sessions_revoked', title: 'Các phiên đăng nhập đã bị thu hồi', body: `Bạn cần đăng nhập lại trên các thiết bị. Lý do: ${reason}`, href: '/account?tab=security', severity: 'warning' },
+      email: { kind: 'sessions_revoked', payload: { reason } },
+    }).catch(() => undefined)
     return { ok: true, disconnectStatus }
   } catch (error) {
     await finishAudit(audit.id, 'failed', { errorCode: String((error as { code?: unknown })?.code || 'UNKNOWN') }).catch(() => undefined)
@@ -159,5 +180,19 @@ export async function mutateAdminEntitlement(targetUid: string, input: Entitleme
   }
   const entitlement = resolveEntitlement(targetUid, result.snapshot.val() as AccountEntitlement)
   await finishAudit(audit.id, 'succeeded', { after: entitlement })
+  const planName = entitlement.plan === 'ultra' ? 'CinePass Ultra' : entitlement.plan === 'premium' ? 'CinePass Plus' : 'CinePass'
+  await queueUserOperationalDelivery({
+    eventId: audit.id,
+    uid: targetUid,
+    notification: {
+      type: 'entitlement_changed',
+      title: input.action === 'cancel' ? 'Gói trả phí đã được hủy' : 'Gói tài khoản đã được cập nhật',
+      body: `${planName}${entitlement.expiresAt ? ` có hiệu lực đến ${new Intl.DateTimeFormat('vi-VN').format(entitlement.expiresAt)}` : ''}. Lý do: ${reason}`,
+      href: '/account',
+      severity: input.action === 'cancel' ? 'warning' : 'success',
+      ...(entitlement.plan !== 'normal' ? { plan: entitlement.plan } : {}),
+    },
+    email: { kind: 'entitlement_changed', payload: { reason, plan: entitlement.plan, planName, expiresAt: entitlement.expiresAt || null, action: input.action } },
+  }).catch(() => undefined)
   return entitlement
 }

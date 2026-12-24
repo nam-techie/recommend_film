@@ -15,6 +15,7 @@ import {
   type AffiliateRuntimeRequest,
 } from '@/lib/affiliate'
 import type { AccountPlan } from '@/lib/monetization'
+import { getPlanCapabilities } from '@/lib/plan-capabilities.mjs'
 import { createPendingAudit, finishAudit, runAuditedMutation, validateAuditReason } from '@/lib/server/audit'
 import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
 import { MonetizationError } from '@/lib/server/monetization-error'
@@ -174,7 +175,7 @@ export async function assignAffiliateForWatch(uid: string, plan: AccountPlan, mo
   const requestId = validateRequestId(requestIdValue)
   const hash = targetHash(movieSlug, episodeKey)
   const now = Date.now()
-  if (plan === 'ultra') return { id: requestId, affiliate: null as AffiliateCreative | null }
+  if (getPlanCapabilities(plan).affiliate.everyEligibleSessions === null) return { id: requestId, affiliate: null as AffiliateCreative | null }
   let policy: AffiliatePolicy
   let pool: AffiliateLink[]
   try {
@@ -204,7 +205,7 @@ export async function assignAffiliateForWatch(uid: string, plan: AccountPlan, mo
       return state
     }
     Object.entries(requests).filter(([, value]) => value.expiresAt <= now).forEach(([id, value]) => { delete requests[id]; if (value.assignmentId) delete assignments[value.assignmentId] })
-    const nextCount = plan === 'premium' ? (state.plusEligibleCount || 0) + 1 : (state.plusEligibleCount || 0)
+    const nextCount = (getPlanCapabilities(plan).affiliate.everyEligibleSessions || 0) > 1 ? (state.plusEligibleCount || 0) + 1 : (state.plusEligibleCount || 0)
     const show = shouldShowAffiliate(plan, nextCount)
     const assignment: AffiliateAssignment | null = show ? {
       id: proposedAssignmentId, requestId, uid, linkId: chosen.id, movieSlug, episodeKey, plan,

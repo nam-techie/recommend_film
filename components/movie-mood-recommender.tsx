@@ -369,7 +369,7 @@ const SelectionForm = ({ mood, setMood, genre, setGenre, sortBy, setSortBy, year
                 <div className="relative">
                     <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-primary/20 to-accent-strong/20 border border-primary/30 mb-4 sm:mb-6">
                         <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                        <span className="text-xs sm:text-sm font-medium">AI-Powered Movie Discovery</span>
+                        <span className="text-xs sm:text-sm font-medium">Bộ lọc thể loại theo tâm trạng · không phải AI</span>
                     </div>
                     <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold shiny-text mb-3 sm:mb-4 leading-tight">
                         CineMind

@@ -94,7 +94,7 @@ export interface SocialActivity {
 }
 
 export type SocialNotificationType = 'follow' | 'friend_request' | 'friend_accepted' | 'review_like' | 'review_reply' | 'watch_party_invite'
-export type SystemNotificationType = 'plan_activated' | 'discount_redeemed' | 'entitlement_changed' | 'account_disabled' | 'account_enabled' | 'sessions_revoked'
+export type SystemNotificationType = 'plan_activated' | 'discount_redeemed' | 'entitlement_changed' | 'account_disabled' | 'account_enabled' | 'sessions_revoked' | 'payment_requires_review' | 'payment_refund_pending' | 'payment_refunded' | 'movie_night_invite' | 'movie_night_selected' | 'movie_night_schedule'
 
 interface AccountNotificationBase {
   id: string

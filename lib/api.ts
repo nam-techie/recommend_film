@@ -217,9 +217,10 @@ export async function fetchNewMovies(page: number = 1): Promise<ApiResponse<any>
   }
 }
 
-export async function fetchMovieDetail(slug: string): Promise<MovieDetail> {
+export async function fetchMovieDetail(slug: string, options: { signal?: AbortSignal } = {}): Promise<MovieDetail> {
   try {
     const response = await fetch(buildApiUrl(`/phim/${slug}`), {
+      signal: options.signal,
       next: { revalidate: 600 } // Cache for 10 minutes
     })
     if (!response.ok) throw new Error('Failed to fetch movie detail')
@@ -435,10 +436,11 @@ export async function fetchMoviesByFilter(params: {
   country?: string
   year?: string
   limit?: number
-}): Promise<CategoryApiResponse> {
+}, options: { signal?: AbortSignal } = {}): Promise<CategoryApiResponse> {
   try {
     const { type_list, ...filterParams } = params
     const response = await fetch(buildApiUrl(`/v1/api/danh-sach/${type_list}`, filterParams), {
+      signal: options.signal,
       next: { revalidate: 300 }
     })
     if (!response.ok) throw new Error(`Failed to fetch movies by filter`)

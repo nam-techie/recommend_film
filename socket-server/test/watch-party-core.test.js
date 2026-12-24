@@ -175,7 +175,7 @@ test('fresh entitlement resolution downgrades cancelled or expired members befor
   assert.equal(resolveStoredAccountPlan({ plan: 'premium', status: 'active', expiresAt: 2_000 }, 1_000), 'premium')
   assert.equal(resolveStoredAccountPlan({ plan: 'ultra', status: 'cancelled', expiresAt: 2_000 }, 1_000), 'normal')
   assert.equal(resolveStoredAccountPlan({ plan: 'ultra', status: 'active', expiresAt: 999 }, 1_000), 'normal')
-  assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.normal.canChat, false)
+  assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.normal.canChat, true)
   assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.premium.canChat, true)
   assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.premium.canVoice, false)
   assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.ultra.canVoice, true)

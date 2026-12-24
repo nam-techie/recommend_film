@@ -1,3 +1,5 @@
+import { getPlanCapabilities } from './plan-capabilities.mjs'
+
 export const CINEMA_CHARACTERS = ['male', 'female', 'male_vip', 'female_vip'] as const
 export type CinemaCharacter = typeof CINEMA_CHARACTERS[number]
 export type CharacterStatus = 'loading' | 'walking' | 'seated' | 'error'
@@ -19,7 +21,7 @@ export const CINEMA_CHARACTER_DEMO_STORAGE = 'cinemind:character-demo:v1'
 // Tier comes from the entitlement provider or the server room member, never the seat.
 export function characterForPlan(choice: CinemaCharacter, plan?: string): CinemaCharacter {
   const gender = choice.startsWith('female') ? 'female' : 'male'
-  return plan === 'ultra' ? `${gender}_vip` : gender
+  return getPlanCapabilities(plan).cinema.vipCharacter ? `${gender}_vip` : gender
 }
 
 export function defaultMemberCharacter(memberId: string, plan?: string): CinemaCharacter {

@@ -295,6 +295,13 @@
   will-change: transform, opacity;
 }
 
+.watch-party-reaction[data-premium='true'] {
+  border: 1px solid hsl(var(--rating));
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: hsl(var(--bg) / 0.85);
+}
+
 .watch-party-pseudo-fullscreen {
   position: fixed !important;
   inset: 0 !important;
