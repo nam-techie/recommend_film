@@ -90,6 +90,9 @@
 .singingActions { margin-bottom: 14px; }
 .controls > .fine { margin-top: 12px; }
 .volumes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 25px 0 20px; padding-top: 24px; border-top: 1px solid var(--stage-line); }
+.monitor { margin-top: 16px; }
+.monitor .volumes { margin: 12px 0 0; padding: 0; border: 0; gap: 16px; }
+.monitor .fine { margin-top: 8px; }
 .volume { min-width: 0; }
 .volume > span { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .volume svg { color: var(--stage-muted); flex-shrink: 0; }

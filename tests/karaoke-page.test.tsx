@@ -5,7 +5,7 @@ vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: fixtu
 vi.mock('socket.io-client', () => ({ io: () => ({ on:(event:string, fn:(...a:any[])=>void)=>{fixture.handlers[event]=fn}, disconnect:()=>{}, connected:false }) }))
 vi.mock('livekit-client', () => ({ Room:vi.fn(), RoomEvent:{}, Track:{} }))
 vi.mock('@/hooks/useKaraokeLibrary', () => ({ useKaraokeLibrary: () => ({library:{revision:0,songs:{},playlists:{}},loading:false,loadError:'',reload:vi.fn(),mutate:vi.fn(),favorite:vi.fn(),exportSongs:vi.fn()}) }))
-import KaraokePilotPage from '@/components/karaoke/KaraokePilotPage'
+import KaraokePilotPage, { playerState } from '@/components/karaoke/KaraokePilotPage'
 describe('karaoke pilot access and error states', () => {
   beforeEach(()=>{fixture.user=null;fixture.handlers={};vi.stubEnv('NEXT_PUBLIC_WATCH_PARTY_SOCKET_URL','http://localhost:4001')})
   it('requires sign-in before room actions',()=>{render(<KaraokePilotPage/>);expect(screen.getByRole('button',{name:'Đăng nhập bằng Google'})).toBeInTheDocument();expect(screen.queryByRole('button',{name:'Tạo phòng'})).toBeNull()})
@@ -18,5 +18,8 @@ describe('karaoke pilot access and error states', () => {
   it('validates room codes before navigation',()=>{
     fixture.user={uid:'tester'};render(<KaraokePilotPage/>);
     fireEvent.click(screen.getByRole('button',{name:'Vào phòng'}));expect(screen.getByRole('alert')).toHaveTextContent('10 ký tự')
+  })
+  it('does not call a video that is still starting paused, which would take the mic back',()=>{
+    expect([-1,5,3].map(playerState)).toEqual(['buffering','buffering','buffering']);expect([0,1,2].map(playerState)).toEqual(['ended','playing','paused'])
   })
 })

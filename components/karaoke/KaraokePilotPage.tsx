@@ -4,6 +4,7 @@ import { io, Socket } from 'socket.io-client'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { Copy, Download, LogOut } from 'lucide-react'
 import { useKaraokeVoice } from '@/hooks/useKaraokeVoice'
+import { useVocalMonitor } from '@/hooks/useVocalMonitor'
 import { useKaraokeLibrary } from '@/hooks/useKaraokeLibrary'
 import { KaraokeLibraryPanel } from './KaraokeLibraryPanel'
 import { useKaraokeTitles } from '@/hooks/useKaraokeTitles'
@@ -27,6 +28,8 @@ function youtubeApi() {
     const script = document.createElement('script'); script.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(script)
   })
 }
+// Only 2 is a real pause. A video that is about to start reports -1 or 5, and calling that a pause makes the server take the mic back.
+export const playerState = (code: number) => code === 0 ? 'ended' : code === 1 ? 'playing' : code === 2 ? 'paused' : 'buffering'
 const base = () => process.env.NEXT_PUBLIC_WATCH_PARTY_SOCKET_URL || process.env.NEXT_PUBLIC_WATCH_PARTY_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:4001' : '')
 export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   const auth = useAuth(), socket = useRef<Socket>(), player = useRef<Player>(), mount = useRef<HTMLDivElement>(null), stageRef = useRef<HTMLDivElement>(null)
@@ -51,6 +54,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   }
   const run = async (job: () => Promise<unknown>) => { setBusy(true); setError(''); try { await job() } catch (e) { setError((e as Error).message) } finally { setBusy(false) } }
   const { mic, pending, micError, track, tracks, voiceState, settings, connectVoice, prepareMic, mute } = useKaraokeVoice(room, auth.user?.uid, connected, voiceVolume, command, participantVolumes)
+  const monitor = useVocalMonitor(mic ? tracks[auth.user?.uid || ''] || null : null)
   useEffect(() => {
     if (!auth.user || !base()) return
     const s = io(`${base().replace(/\/$/, '')}/karaoke`, { auth: async cb => cb({ firebaseIdToken: await auth.getIdToken() }) }); socket.current = s
@@ -88,7 +92,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
         onReady: () => { lastSong.current = ''; setReady(true) },
         onAutoplayBlocked: () => setError('Trình duyệt chặn phát. Bấm Bật âm thanh hoặc Play trong YouTube.'),
         onError: () => { setError('Video không phát được. Host hãy chọn bài khác.'); report('error') },
-        onStateChange: (e: { data: number }) => { if (e.data === 3) { stats.current.buffering++; settledUntil.current = Date.now() + 5000 } report(e.data === 0 ? 'ended' : e.data === 1 ? 'playing' : e.data === 3 ? 'buffering' : 'paused') }
+        onStateChange: (e: { data: number }) => { if (e.data === 3) { stats.current.buffering++; settledUntil.current = Date.now() + 5000 } report(playerState(e.data)) }
       } })
     })
     return () => { stopped = true; player.current?.destroy(); player.current = undefined; setReady(false) }
@@ -97,8 +101,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   const report = (state?: string) => {
     const { room: r, uid } = current.current, p = r?.performance
     if (!p || p.singerMemberId !== uid || !socket.current?.connected || !player.current) return
-    const playerState = player.current.getPlayerState()
-    void command('player:report', { performanceId: p.performanceId, seq: ++seq.current, currentTime: player.current.getCurrentTime(), state: state || (playerState === 1 ? 'playing' : playerState === 3 ? 'buffering' : 'paused') }).catch(() => {})
+    void command('player:report', { performanceId: p.performanceId, seq: ++seq.current, currentTime: player.current.getCurrentTime(), state: state || playerState(player.current.getPlayerState()) }).catch(() => {})
   }
   useEffect(() => { setOffset(0); setDraftOffset(0); lastSeek.current = 0 }, [room?.performance?.performanceId, room?.performance?.singerMemberId])
   useEffect(() => {
@@ -152,7 +155,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
         <StageButton quiet disabled={disabled} onClick={() => void run(async () => { mute(); await command(host ? 'room:close' : 'room:leave'); location.href = '/karaoke' })}><LogOut size={16} aria-hidden="true" />{host ? 'Đóng phòng' : 'Rời phòng'}</StageButton>
       </div></div>
       <div className={styles.layout}>
-        <KaraokePerformanceDesk room={displayRoom!} uid={auth.user?.uid} tracks={tracks} participantVolumes={participantVolumes} setParticipantVolume={(id,value)=>setParticipantVolumes(old=>({...old,[id]:value}))} own={own} host={host} disabled={disabled} mic={mic} pending={pending} micError={micError} track={track} mount={mount} stageRef={stageRef}
+        <KaraokePerformanceDesk room={displayRoom!} uid={auth.user?.uid} tracks={tracks} participantVolumes={participantVolumes} setParticipantVolume={(id,value)=>setParticipantVolumes(old=>({...old,[id]:value}))} own={own} host={host} disabled={disabled} monitor={monitor} mic={mic} pending={pending} micError={micError} track={track} mount={mount} stageRef={stageRef}
           filtered={filtered} setFiltered={setFiltered} volume={volume} setVolume={setVolume} voiceVolume={voiceVolume} setVoiceVolume={setVoiceVolume} voiceState={voiceState}
           draftOffset={draftOffset} setDraftOffset={setDraftOffset} applyOffset={applyOffset}
           listen={() => void run(async () => { await connectVoice(); if (p?.state === 'playing') player.current?.playVideo() })}

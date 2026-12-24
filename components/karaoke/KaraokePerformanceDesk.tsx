@@ -1,14 +1,16 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { AudioLines, Headphones, Mic2, MicOff, Pause, Play, SkipForward } from 'lucide-react'
+import { AudioLines, Ear, Headphones, Mic2, MicOff, Pause, Play, SkipForward } from 'lucide-react'
 import type { KaraokeRoom } from '@/lib/karaoke-types'
+import type { useVocalMonitor } from '@/hooks/useVocalMonitor'
 import { StageButton, VolumeSlider } from './KaraokePrimitives'
 import { MicSignalPanel } from './MicSignalPanel'
 import styles from './KaraokeStage.module.css'
 
 type Props = {
   uid?: string; tracks: Record<string, MediaStreamTrack>; participantVolumes: Record<string, number>; setParticipantVolume: (id: string, value: number) => void
+  monitor: ReturnType<typeof useVocalMonitor>
   room: KaraokeRoom; own: boolean; host: boolean; disabled: boolean; mic: boolean; pending: boolean; micError: string; track: MediaStreamTrack | null
   mount: RefObject<HTMLDivElement>; stageRef: RefObject<HTMLDivElement>; filtered: boolean; setFiltered: (v: boolean) => void
   volume: number; setVolume: (v: number) => void; voiceVolume: number; setVoiceVolume: (v: number) => void; voiceState: string
@@ -17,7 +19,7 @@ type Props = {
 }
 const stateLabels = { preparing: 'Chuẩn bị lên sân khấu', playing: 'Đang hát', paused: 'Đang tạm dừng', ended: 'Đã kết thúc lượt' }
 export function KaraokePerformanceDesk(props: Props) {
-  const { room, own, host, disabled, mic, pending, micError, track, mount, stageRef, filtered, setFiltered, volume, setVolume, voiceVolume, setVoiceVolume, voiceState, draftOffset, setDraftOffset, applyOffset, listen, prepare, start, pause, end, mute } = props
+  const { monitor, room, own, host, disabled, mic, pending, micError, track, mount, stageRef, filtered, setFiltered, volume, setVolume, voiceVolume, setVoiceVolume, voiceState, draftOffset, setDraftOffset, applyOffset, listen, prepare, start, pause, end, mute } = props
   const p = room.performance, singer = p && room.members[p.singerMemberId]
   const participating = own || (!!props.uid && p?.duetMemberId===props.uid)
   return <section className={styles.desk} ref={stageRef} data-playing={p?.state === 'playing'}>
@@ -37,7 +39,13 @@ export function KaraokePerformanceDesk(props: Props) {
       <div className={styles.row}><StageButton disabled={disabled} onClick={listen}><Headphones size={18} aria-hidden="true" />Bật âm thanh</StageButton>
         {(host || own) && p && <>{own && <StageButton disabled={disabled || p.state !== 'playing'} onClick={pause}><Pause size={18} aria-hidden="true" />Tạm dừng</StageButton>}<StageButton quiet disabled={disabled || p.state === 'ended'} onClick={end}><SkipForward size={18} aria-hidden="true" />Bài tiếp</StageButton></>}
       </div>
-      </div><details className={styles.audioSettings}><summary>Âm lượng & cài đặt mic</summary><p className={styles.fine} role="status">{voiceState}</p>
+      </div>
+      {participating && p?.state !== 'ended' && <section className={styles.monitor} aria-label="Nghe giọng mình">
+        <StageButton aria-pressed={monitor.enabled} onClick={() => monitor.setEnabled(!monitor.enabled)}><Ear size={18} aria-hidden="true" />Nghe giọng mình: {monitor.enabled ? 'Bật' : 'Tắt'}</StageButton>
+        {monitor.enabled && <div className={styles.volumes}><VolumeSlider label="Giọng mình" value={monitor.volume} onChange={monitor.setVolume} /><VolumeSlider label="Độ vang" value={monitor.reverb} onChange={monitor.setReverb} icon={<AudioLines size={18} aria-hidden="true" />} /></div>}
+        <p className={styles.fine} role={monitor.notice ? 'alert' : undefined}>{monitor.notice || 'Đeo tai nghe có dây: mở loa sẽ bị hú, tai nghe Bluetooth thường nghe trễ.'}</p>
+      </section>}
+      <details className={styles.audioSettings}><summary>Âm lượng & cài đặt mic</summary><p className={styles.fine} role="status">{voiceState}</p>
       <div className={styles.volumes}><VolumeSlider label="Âm lượng nhạc" value={volume} onChange={setVolume} /><VolumeSlider label="Âm lượng giọng" value={voiceVolume} onChange={setVoiceVolume} icon={<AudioLines size={18} aria-hidden="true" />} /></div>
       {participating && <label className={styles.checkbox}><input type="checkbox" checked={filtered} disabled={p?.state === 'playing' || mic || pending} onChange={e => setFiltered(e.target.checked)} />Lọc tiếng nền <small>(đổi trước khi chuẩn bị mic)</small></label>}
       {!own && <details className={styles.offset}><summary>Căn nhạc với giọng</summary><label>Thử phát nhạc trễ: {draftOffset} ms<input type="range" min="0" max="1000" step="100" value={draftOffset} onChange={e => setDraftOffset(+e.target.value)} onPointerUp={applyOffset} onKeyUp={applyOffset} /></label><p className={styles.fine}>Điều chỉnh thử vị trí playback tại máy này; không phải độ trễ audio đo được.</p></details>}
