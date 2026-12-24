@@ -95,12 +95,13 @@ export async function updateFeedback(id: string, actor: Pick<DecodedIdToken, 'ui
   const ref = database.ref(`support/feedback/${id}`)
   let failure: MonetizationError | null = null
   const result = await ref.transaction((stored: UserFeedback | null) => {
-    if (!stored) { failure = new MonetizationError('FEEDBACK_NOT_FOUND', 'Không tìm thấy góp ý.', 404); return }
+    if (!stored) return stored // cold cache: let the server rerun with real data
     if (stored.revision !== input.expectedRevision) { failure = new MonetizationError('FEEDBACK_REVISION_CONFLICT', 'Góp ý vừa được cập nhật. Hãy tải lại.', 409); return }
     const now = Date.now()
     return { ...stored, status: input.status, priority: input.priority, ...(input.assigneeUid ? { assigneeUid: input.assigneeUid } : {}), ...(input.adminNote ? { adminNote: input.adminNote.slice(0, 2_000) } : {}), ...(input.publicReply ? { publicReply: input.publicReply.slice(0, 1_000) } : {}), ...(input.status === 'resolved' || input.status === 'dismissed' ? { resolvedAt: now } : {}), updatedAt: now, revision: stored.revision + 1 }
   }, undefined, false)
   if (!result.committed) throw failure || new MonetizationError('FEEDBACK_UPDATE_FAILED', 'Không thể cập nhật góp ý.', 409)
+  if (!result.snapshot.exists()) throw new MonetizationError('FEEDBACK_NOT_FOUND', 'Không tìm thấy góp ý.', 404)
   const updated = result.snapshot.val() as UserFeedback
   const notificationId = randomUUID()
   await database.ref(`notifications/${updated.uid}/${notificationId}`).set({ id: notificationId, actorUid: 'system', actorName: 'CineMind', type: 'feedback_status_changed', eventId: updated.id, title: 'Góp ý của bạn đã được cập nhật', body: input.publicReply || `Trạng thái mới: ${input.status}`, href: '/account?tab=notifications', severity: input.status === 'resolved' ? 'success' : 'info', createdAt: Date.now(), read: false })

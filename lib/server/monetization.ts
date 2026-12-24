@@ -96,7 +96,7 @@ export async function updateDiscountCode(codeValue: string, input: Partial<Pick<
   let failure: MonetizationError | null = null
   try {
     const result = await ref.transaction((current: DiscountCode | null) => {
-    if (!current) { failure = new MonetizationError('NOT_FOUND', 'Không tìm thấy mã giảm giá.', 404); return }
+    if (!current) return current // cold cache: let the server rerun with real data
     const next = { ...current }
     if (input.status && ['active', 'paused', 'archived'].includes(input.status)) next.status = input.status as DiscountStatus
     if (input.maxRedemptions !== undefined) {
@@ -112,6 +112,7 @@ export async function updateDiscountCode(codeValue: string, input: Partial<Pick<
     return JSON.parse(JSON.stringify(next))
     }, undefined, false)
     if (!result.committed) throw failure || new MonetizationError('UPDATE_FAILED', 'Không thể cập nhật mã giảm giá.')
+    if (!result.snapshot.exists()) throw new MonetizationError('NOT_FOUND', 'Không tìm thấy mã giảm giá.', 404)
     const after = result.snapshot.val() as DiscountCode
     await finishAudit(audit.id, 'succeeded', { after })
     return after

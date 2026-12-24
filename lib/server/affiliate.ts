@@ -124,7 +124,7 @@ export async function updateAffiliateLink(id: string, input: Partial<Pick<Affili
     { action: 'affiliate_link_updated', actorUid: adminUid, targetId: id, reason, before },
     async () => {
       const result = await ref.transaction((current: AffiliateLink | null) => {
-        if (!current) { failure = new MonetizationError('NOT_FOUND', 'Không tìm thấy affiliate link.', 404); return }
+        if (!current) return current // cold cache: let the server rerun with real data
         const next = { ...current }
         if (current.status === 'archived' && input.status && input.status !== 'archived') { failure = new MonetizationError('ARCHIVED_LINK', 'Link đã lưu trữ không thể kích hoạt lại.', 409); return }
         if (input.campaignName !== undefined) next.campaignName = cleanText(input.campaignName, 80)
@@ -141,6 +141,7 @@ export async function updateAffiliateLink(id: string, input: Partial<Pick<Affili
         return next
       }, undefined, false)
       if (!result.committed) throw failure || new MonetizationError('AFFILIATE_UPDATE_FAILED', 'Không thể cập nhật affiliate link.')
+      if (!result.snapshot.exists()) throw new MonetizationError('NOT_FOUND', 'Không tìm thấy affiliate link.', 404)
       return result.snapshot.val() as AffiliateLink
     },
   )

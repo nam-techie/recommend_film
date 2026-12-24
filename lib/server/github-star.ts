@@ -133,11 +133,12 @@ export async function reviewGithubStarClaim(claimId: string, actor: Pick<Decoded
   const ref = getDatabase(getFirebaseAdminApp()).ref(`githubStar/claims/${claimId}`)
   let failure: MonetizationError | null = null
   const result = await ref.transaction((stored: GithubStarClaim | null) => {
-    if (!stored) { failure = new MonetizationError('CLAIM_NOT_FOUND', 'Không tìm thấy yêu cầu.', 404); return }
+    if (!stored) return stored // cold cache: let the server rerun with real data
     if (stored.revision !== input.expectedRevision) { failure = new MonetizationError('CLAIM_REVISION_CONFLICT', 'Yêu cầu vừa thay đổi. Hãy tải lại.', 409); return }
     return { ...stored, status: input.action === 'reject' ? 'rejected' : 'needs_proof', reviewedAt: Date.now(), reviewedBy: actor.uid, reviewReason: reason, updatedAt: Date.now(), revision: stored.revision + 1 }
   }, undefined, false)
   if (!result.committed) throw failure || new MonetizationError('CLAIM_UPDATE_FAILED', 'Không thể cập nhật yêu cầu.', 409)
+  if (!result.snapshot.exists()) throw new MonetizationError('CLAIM_NOT_FOUND', 'Không tìm thấy yêu cầu.', 404)
   if (input.action === 'reject') {
     const campaign = await getGithubCampaign()
     const database = getDatabase(getFirebaseAdminApp())

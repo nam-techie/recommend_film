@@ -113,10 +113,11 @@ export async function processTransactionalEmailOutbox(limit = 20, onlyEventId?: 
     const ref = root.child(item.id)
     const now = Date.now()
     const claim = await ref.transaction((current: TransactionalEmailOutboxItem | null) => {
-      if (!current || current.status === 'sent' || current.status === 'sending' || current.status === 'skipped' || current.attempts >= 5 || current.nextAttemptAt > now) return
+      if (!current) return current // cold cache
+      if (current.status === 'sent' || current.status === 'sending' || current.status === 'skipped' || current.attempts >= 5 || current.nextAttemptAt > now) return
       return { ...current, status: 'sending', attempts: current.attempts + 1, updatedAt: now }
     }, undefined, false)
-    if (!claim.committed) continue
+    if (!claim.committed || !claim.snapshot.exists()) continue
     const claimed = claim.snapshot.val() as TransactionalEmailOutboxItem
     try {
       let to = claimed.to

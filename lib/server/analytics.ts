@@ -79,7 +79,8 @@ export async function startPlaybackSession(uid: string, input: PlaybackSessionSt
     let failure: MonetizationError | null = null
     let sessionId = ''
     const result = await grantRef.transaction((current: PlaybackGrantRecord | null) => {
-      if (!current || current.uid !== uid) { failure = new MonetizationError('PLAYBACK_GRANT_NOT_FOUND', 'Playback grant không tồn tại.', 404); return }
+      if (!current) return current // cold cache: let the server rerun with real data
+      if (current.uid !== uid) { failure = new MonetizationError('PLAYBACK_GRANT_NOT_FOUND', 'Playback grant không tồn tại.', 404); return }
       if (current.expiresAt < now) { failure = new MonetizationError('PLAYBACK_GRANT_EXPIRED', 'Playback grant đã hết hạn.', 410); return }
       if (current.movieSlug !== movieSlug || current.episodeKey !== episodeKey) { failure = new MonetizationError('PLAYBACK_GRANT_TARGET_MISMATCH', 'Playback grant không khớp phim hoặc tập.', 409); return }
       if (input.mode === 'estimated_embed' && current.source !== 'solo') { failure = new MonetizationError('ESTIMATED_MODE_NOT_ALLOWED', 'Player nhúng chỉ hỗ trợ phiên xem cá nhân.', 409); return }
@@ -88,6 +89,7 @@ export async function startPlaybackSession(uid: string, input: PlaybackSessionSt
       return { ...current, usedClientSessionId: clientSessionId, usedSessionId: sessionId }
     }, undefined, false)
     if (!result.committed) throw failure || new MonetizationError('PLAYBACK_GRANT_CLAIM_FAILED', 'Không thể xác nhận playback grant.', 503)
+    if (!result.snapshot.exists()) throw new MonetizationError('PLAYBACK_GRANT_NOT_FOUND', 'Playback grant không tồn tại.', 404)
     const existing = await database().ref(`analytics/playbackSessions/${sessionId}`).get()
     if (existing.exists()) return { sessionId, heartbeatIntervalMs: 15_000, staleAfterMs: STALE_SESSION_MS, reliability: (existing.val() as PlaybackSessionRecord).reliability || 'verified' }
     const grant = result.snapshot.val() as PlaybackGrantRecord
@@ -122,7 +124,8 @@ export async function heartbeatPlaybackSession(uid: string, sessionIdValue: stri
     let accepted = false
     let failure: MonetizationError | null = null
     const result = await ref.transaction((current: PlaybackSessionRecord | null) => {
-      if (!current || current.uid !== uid) { failure = new MonetizationError('PLAYBACK_SESSION_NOT_FOUND', 'Playback session không tồn tại.', 404); return }
+      if (!current) return current // cold cache: let the server rerun with real data
+      if (current.uid !== uid) { failure = new MonetizationError('PLAYBACK_SESSION_NOT_FOUND', 'Playback session không tồn tại.', 404); return }
       if (current.finalized) return current
       if (now - current.startedAt > MAX_SESSION_MS) { failure = new MonetizationError('PLAYBACK_SESSION_EXPIRED', 'Playback session đã hết hạn.', 410); return }
       const next = applyPlaybackHeartbeat(current, heartbeat, now, HEARTBEAT_CAP_SECONDS)
@@ -130,6 +133,7 @@ export async function heartbeatPlaybackSession(uid: string, sessionIdValue: stri
       return next.record
     }, undefined, false)
     if (!result.committed && failure) throw failure
+    if (!result.snapshot.exists()) throw new MonetizationError('PLAYBACK_SESSION_NOT_FOUND', 'Playback session không tồn tại.', 404)
     if (accepted) await recordHealthSuccess('lastSuccessfulHeartbeatAt', now)
     return { accepted, serverTime: now }
   } catch (error) {

@@ -129,11 +129,12 @@ export async function cancelPlanVersion(planId: string, versionId: string, reaso
     { action: 'plan_version_cancelled', actorUid: adminUid, targetId: `${planId}:${versionId}`, reason: cleanReason, before },
     async () => {
       const result = await ref.transaction((current: PlanPriceVersion | null) => {
-        if (!current) { failure = new MonetizationError('NOT_FOUND', 'Không tìm thấy phiên bản giá.', 404); return }
+        if (!current) return current // cold cache: let the server rerun with real data
         if (current.status !== 'published' || current.effectiveAt <= now) { failure = new MonetizationError('VERSION_NOT_CANCELLABLE', 'Chỉ có thể hủy phiên bản chưa đến thời điểm áp dụng.', 409); return }
         return { ...current, status: 'cancelled', cancelledBy: adminUid, cancelledAt: now }
       }, undefined, false)
       if (!result.committed) throw failure || new MonetizationError('CANCEL_FAILED', 'Không thể hủy lịch giá.')
+      if (!result.snapshot.exists()) throw new MonetizationError('NOT_FOUND', 'Không tìm thấy phiên bản giá.', 404)
       return result.snapshot.val() as PlanPriceVersion
     },
   )

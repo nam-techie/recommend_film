@@ -60,7 +60,7 @@ export async function runNightSchedules(now = Date.now()) {
       const ref = db.ref('movieNightScheduleJobs/' + key)
       // Another worker may already have removed this job after activation.
       // Never recreate a partial job with update({dueAt}) after that removal.
-      const postpone = (dueAt: number) => ref.transaction(current => current ? { ...current, dueAt } : undefined)
+      const postpone = (dueAt: number) => ref.transaction(current => current ? { ...current, dueAt } : current)
       let night = (await nightRef(job.owner, job.id).get()).val() as MovieNight | null
       if (!night || night.phase !== 'selected' || night.schedule?.token !== job.token || night.schedule.status === 'cancelled') { await ref.remove(); continue }
       if (night.schedule.startsAt - NIGHT_REMINDER_LEAD > now) { await postpone(night.schedule.startsAt - NIGHT_REMINDER_LEAD); continue }

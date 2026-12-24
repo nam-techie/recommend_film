@@ -161,6 +161,8 @@ export async function mutateAdminEntitlement(targetUid: string, input: Entitleme
   const now = Date.now()
   const result = await entitlementRef.transaction((stored: AccountEntitlement | null) => {
     const current = resolveEntitlement(targetUid, stored, now)
+    // Cold cache: extending must not abort before the server value arrives.
+    if (!stored && input.action === 'extend') return stored
     if (input.action === 'cancel') {
       return { uid: targetUid, plan: 'normal', billingCycle: null, status: 'active', startsAt: null, expiresAt: null, autoRenew: false, source: 'admin_gift', sourceId: audit.id, updatedAt: now } satisfies AccountEntitlement
     }
@@ -177,6 +179,10 @@ export async function mutateAdminEntitlement(targetUid: string, input: Entitleme
     const transactionFailure = failure as MonetizationError | null
     await finishAudit(audit.id, 'failed', { errorCode: transactionFailure?.code || 'ENTITLEMENT_UPDATE_FAILED' }).catch(() => undefined)
     throw transactionFailure || new MonetizationError('ENTITLEMENT_UPDATE_FAILED', 'Không thể cập nhật gói tài khoản.')
+  }
+  if (input.action === 'extend' && !result.snapshot.exists()) {
+    await finishAudit(audit.id, 'failed', { errorCode: 'PAID_PLAN_REQUIRED' }).catch(() => undefined)
+    throw new MonetizationError('PAID_PLAN_REQUIRED', 'Tài khoản chưa có gói trả phí để gia hạn.', 409)
   }
   const entitlement = resolveEntitlement(targetUid, result.snapshot.val() as AccountEntitlement)
   await finishAudit(audit.id, 'succeeded', { after: entitlement })
