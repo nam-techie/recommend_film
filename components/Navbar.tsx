@@ -50,10 +50,10 @@ export default function Navbar({ genres }: { genres: Genre[]; countries: Country
 
   const toggle = (panel: Exclude<OpenPanel, null>) => setOpenPanel((current) => current === panel ? null : panel)
 
-  return <header ref={headerRef} className={`sticky top-0 z-50 w-full border-b transition-[background-color,border-color] duration-300 ${overlay ? 'border-transparent bg-gradient-to-b from-black/90 via-black/60 to-black/10' : 'border-white/[0.07] bg-bg/95 backdrop-blur-xl'}`}>
+  return <header ref={headerRef} className={`sticky top-0 z-50 w-full border-b transition-[background-color,border-color] duration-300 ${overlay ? 'border-transparent bg-gradient-to-b from-black/80 to-transparent bg-no-repeat bg-origin-border' : 'border-white/[0.07] bg-bg/95 backdrop-blur-xl'}`}>
     <div className="relative mx-auto flex h-16 max-w-shell items-center gap-2 px-3 sm:px-5 lg:h-[72px] lg:px-7">
       <button type="button" className="touch-target -ml-2 flex items-center justify-center text-fg-secondary xl:hidden" aria-label={openPanel === 'nav' ? 'Đóng menu' : 'Mở menu'} aria-expanded={openPanel === 'nav'} onClick={() => toggle('nav')}>{openPanel === 'nav' ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
-      <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="CineMind - Trang chủ"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-accent-strong shadow-lg shadow-accent"><Film className="h-5 w-5 text-fg" /></span><span className="hidden text-xl font-black tracking-tight text-fg sm:block">Cine<span className="text-accent">Mind</span></span></Link>
+      <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="CineMind - Trang chủ"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-accent-strong"><Film className="h-5 w-5 text-fg" /></span><span className="hidden text-xl font-black tracking-tight text-fg sm:block">Cine<span className="text-accent">Mind</span></span></Link>
 
       <div className="ml-2 hidden min-w-[180px] max-w-[280px] flex-1 xl:block"><SearchAutocomplete variant="header" initialValue={initialSearch} preservedQuery={preservedQuery} /></div>
       <nav className="ml-1 hidden shrink-0 items-center gap-0.5 xl:flex" aria-label="Điều hướng chính">

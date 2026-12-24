@@ -68,10 +68,10 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
           {movie.category?.length ? <ul className="mt-3 flex flex-wrap gap-2">{movie.category.map((item) => <li key={item.slug}><Link href={`/genre/${item.slug}`} className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-fg-secondary hover:bg-white/20 hover:text-fg">{item.name}</Link></li>)}</ul> : null}
           {movie.content && <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{movie.content.replace(/<[^>]*>/g, '')}</p>}
           <div className="mt-5 flex gap-3">
-            <Button asChild size="lg" className="rounded-full bg-gradient-to-r from-accent to-accent-strong px-6 text-accent-fg shadow-accent hover:opacity-90">
+            <Button asChild size="lg" variant="play" className="rounded-full px-7">
               <Link href={`/movie/${movie.slug}?watch=1`}><Play className="h-5 w-5 fill-current" aria-hidden /> Xem ngay</Link>
             </Button>
-            <Button asChild size="lg" variant="outline" className="rounded-full border-white/25 bg-black/25 px-6 text-fg hover:bg-white/10">
+            <Button asChild size="lg" variant="glass" className="rounded-full px-6">
               <Link href={`/movie/${movie.slug}`}><Info className="h-5 w-5" aria-hidden /> Chi tiết</Link>
             </Button>
           </div>

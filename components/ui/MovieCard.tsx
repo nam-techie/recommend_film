@@ -38,8 +38,8 @@ export function MovieCard({
 
           {/* Nút play chỉ là dấu hiệu thị giác — cả card đã là link. */}
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent/95 shadow-accent">
-              <Play className="h-5 w-5 fill-current text-accent-fg" aria-hidden />
+            <span className="play-ring">
+              <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden />
             </span>
           </span>
 

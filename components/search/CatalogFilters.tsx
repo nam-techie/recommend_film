@@ -57,7 +57,7 @@ export function CatalogFilters({ query, genres, countries, extended = false }: C
         <FilterSelect label="Số phim" value={String(filters.limit)} onChange={(value) => update({ limit: Number(value) })} options={[['16', '16 phim'], ['24', '24 phim'], ['32', '32 phim'], ['48', '48 phim']]} />
 
         <div className="flex min-w-0 flex-wrap items-end gap-2 md:col-span-2 lg:col-span-3 2xl:col-span-4">
-          <Button type="button" onClick={() => apply()} className="h-11 flex-1 rounded-xl bg-gradient-to-r from-accent to-accent-strong font-bold text-fg shadow-lg shadow-accent hover:brightness-110 sm:flex-none sm:px-8"><Check className="h-4 w-4" /> Áp dụng bộ lọc</Button>
+          <Button type="button" onClick={() => apply()} className="h-11 flex-1 rounded-xl font-bold sm:flex-none sm:px-8"><Check className="h-4 w-4" /> Áp dụng bộ lọc</Button>
           <Button type="button" variant="ghost" onClick={clear} className="h-11 rounded-xl px-4 text-fg-secondary hover:bg-white/[0.06] hover:text-fg"><RotateCcw className="h-4 w-4" /><span className="hidden sm:inline">Đặt lại</span></Button>
           <span className="min-w-0 items-center gap-1.5 text-xs text-fg-muted lg:ml-auto lg:flex"><Sparkles className="h-3.5 w-3.5 shrink-0 text-accent" /> URL sẽ ghi nhớ lựa chọn của bạn</span>
         </div>

@@ -127,7 +127,7 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
         />
         {loading && <LoaderCircle className={cn('absolute animate-spin text-accent-soft', variant === 'hero' ? 'right-32 h-4 w-4 sm:right-40' : 'right-3.5 h-4 w-4')} />}
         {!loading && value && isCompact && <button type="button" onClick={() => { setValue(''); setSuggestions([]); setLoaded(false) }} aria-label="Xóa từ khóa" className="absolute right-2 flex h-7 w-7 items-center justify-center rounded-full text-fg-muted hover:bg-white/[0.06] hover:text-fg"><X className="h-3.5 w-3.5" /></button>}
-        {variant === 'hero' && <button type="submit" className="absolute right-1.5 flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-strong px-5 text-sm font-bold text-fg shadow-lg shadow-accent hover:brightness-110 sm:h-12 sm:px-7"><Search className="h-4 w-4" /><span className="hidden sm:inline">Tìm kiếm</span></button>}
+        {variant === 'hero' && <button type="submit" className="absolute right-1.5 flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-strong sm:h-12 sm:px-7"><Search className="h-4 w-4" /><span className="hidden sm:inline">Tìm kiếm</span></button>}
       </div>
 
       {showPanel && <div id={listboxId} role="listbox" className={cn('absolute z-[80] overflow-hidden rounded-2xl border border-white/10 bg-[#111522]/[.98] p-2 shadow-[0_24px_70px_rgba(0,0,0,.55)] backdrop-blur-xl', variant === 'header' ? 'left-0 top-[calc(100%+12px)] w-[min(430px,calc(100vw-2rem))]' : 'inset-x-0 top-[calc(100%+10px)]')}>
