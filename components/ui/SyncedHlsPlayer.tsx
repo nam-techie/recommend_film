@@ -351,7 +351,7 @@ export function SyncedHlsPlayer({
     }, 15000)
 
     if (Hls.isSupported()) {
-      const hls = new Hls({ enableWorker: true, lowLatencyMode: false })
+      const hls = new Hls({ enableWorker: true, lowLatencyMode: false, capLevelToPlayerSize: true, backBufferLength: 30 })
       hlsRef.current = hls
       hls.on(Hls.Events.MEDIA_ATTACHED, () => { if (!disposed) setPlayerState('loading_media') })
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
