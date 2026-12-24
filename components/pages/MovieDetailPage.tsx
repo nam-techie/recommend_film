@@ -165,6 +165,14 @@ export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: s
     return () => window.clearInterval(timer)
   }, [analyticsGrant, embedActive, trackPlayback])
 
+  // Floating decorations step aside while something is playing.
+  useEffect(() => {
+    const watching = showPlayer || Boolean(affiliateGate)
+    document.documentElement.dataset.cinemindWatching = String(watching)
+    window.dispatchEvent(new Event('cinemind:watching-change'))
+    return () => { delete document.documentElement.dataset.cinemindWatching; window.dispatchEvent(new Event('cinemind:watching-change')) }
+  }, [showPlayer, affiliateGate])
+
   useEffect(() => {
     if (!showPlayer) return
     const frame = requestAnimationFrame(() => playerContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))

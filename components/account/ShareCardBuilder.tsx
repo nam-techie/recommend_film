@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Crown, Download, Film, ImageIcon, Loader2, LockKeyhole, Palette, RefreshCw, Search, Share2, ShieldCheck, Shuffle, SlidersHorizontal, X } from 'lucide-react'
 import { auth } from '@/lib/firebase'
 import { useAuth } from '@/components/auth/AuthProvider'
+import dynamic from 'next/dynamic'
+import { useAppearance } from '@/hooks/useAppearance'
 import { useEntitlement } from '@/hooks/useEntitlement'
 import { canUseShareCardTheme, getPlanCapabilities } from '@/lib/plan-capabilities.mjs'
 import { MembershipBadge } from '@/components/monetization/MembershipBadge'
@@ -44,6 +46,8 @@ function download(file: File) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
+const TiltedCard = dynamic(() => import('@/components/effects/TiltedCard'), { ssr: false })
+
 export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth()
   const { entitlement, loading: entitlementLoading, error: entitlementError, refresh } = useEntitlement()
@@ -71,6 +75,8 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
   const canUseStudio = Boolean(user?.uid && entitlement?.uid === user.uid)
   const plan = entitlement?.plan || 'normal'
   const cardCapabilities = getPlanCapabilities(plan)
+  const appearance = useAppearance()
+  const tilt = appearance.allowed.tiltCard && appearance.prefs.effects && typeof window.matchMedia === 'function'
   const activeContext = contextOwner === user?.uid ? context : null
 
   useEffect(() => {
@@ -197,7 +203,11 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
         <div className={styles.workspace}>
           <section aria-label="Xem trước thẻ" className={cn(styles.preview, mobilePane !== 'preview' && styles.mobileHidden)}>
             <div className={styles.previewHeading}><span>Bản xem trước</span><span>{format === 'story' ? '9:16 · Story' : '4:5 · Bài đăng'}</span></div>
-            <div className={styles.artwork} onClick={(event) => togglePosters(event.target)} onKeyDown={(event) => { if (['Enter', ' '].includes(event.key) && (event.target as Element).closest?.('.poster-stack')) { event.preventDefault(); togglePosters(event.target) } }} dangerouslySetInnerHTML={{ __html: previewSvg }} />
+            <div className={styles.artwork} onClick={(event) => togglePosters(event.target)} onKeyDown={(event) => { if (['Enter', ' '].includes(event.key) && (event.target as Element).closest?.('.poster-stack')) { event.preventDefault(); togglePosters(event.target) } }} {...(tilt ? { children: <div className="mx-auto h-full max-w-full" style={{ aspectRatio: format === 'story' ? '9/16' : '4/5' }}>
+                <TiltedCard containerHeight="100%" containerWidth="100%" imageHeight="100%" imageWidth="100%" rotateAmplitude={9} scaleOnHover={1.02} showTooltip={false} intro={false} gyroscope={false} glare={0.35}>
+                  <div className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: previewSvg }} />
+                </TiltedCard>
+              </div> } : { dangerouslySetInnerHTML: { __html: previewSvg } })} />
             <p className={styles.previewHint}>{selectedFields.includes('favoriteMovies') && selectedMovies.length ? 'Chạm vào bộ poster để xòe những bộ phim bạn yêu thích.' : 'Mọi thay đổi hiển thị ngay trên thẻ của bạn.'}</p>
           </section>
           <fieldset disabled={rendering} className={cn(styles.controls, mobilePane !== 'customize' && styles.mobileHidden)} aria-label="Tùy chỉnh thẻ">

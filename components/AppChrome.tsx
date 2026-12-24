@@ -6,6 +6,7 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import type { Country, Genre } from '@/lib/api'
 import { MobileTabBar } from '@/components/MobileTabBar'
+import { LanyardDock } from '@/components/lanyard/LanyardDock'
 import { GlobalFloatingActions } from '@/components/GlobalFloatingActions'
 
 export function AppChrome({ children, genres, countries }: { children: ReactNode; genres: Genre[]; countries: Country[] }) {
@@ -28,6 +29,7 @@ export function AppChrome({ children, genres, countries }: { children: ReactNode
       <div className="pb-14 md:pb-0"><Footer /></div>
       <GlobalFloatingActions />
       {!immersive && <MobileTabBar />}
+      {!immersive && <LanyardDock />}
     </>
   )
 }

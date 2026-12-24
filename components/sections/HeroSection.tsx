@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Info, Pause, Play, Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
 import { TitleText } from '@/components/effects/TitleText'
+import { LiquidGlass } from '@/components/effects/LiquidGlass'
 import { Button } from '@/components/ui/button'
 import { useShowcase } from '@/hooks/useShowcase'
 import { getImageUrl, type Movie } from '@/lib/api'
@@ -84,13 +85,17 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
           {movie.origin_name && movie.origin_name !== movie.name && <p className="mt-2 text-sm text-fg-secondary sm:text-lg">{movie.origin_name}</p>}
           {movie.category?.length ? <ul className="mt-3 flex flex-wrap gap-2">{movie.category.map((item) => <li key={item.slug}><Link href={`/genre/${item.slug}`} className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-fg-secondary hover:bg-white/20 hover:text-fg">{item.name}</Link></li>)}</ul> : null}
           {movie.content && <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{movie.content.replace(/<[^>]*>/g, '')}</p>}
-          <div className="mt-5 flex gap-3">
-            <Button asChild size="lg" variant="play" className="rounded-full px-7">
-              <Link href={`/movie/${movie.slug}?watch=1`}><Play className="h-5 w-5 fill-current" aria-hidden /> Xem ngay</Link>
-            </Button>
-            <Button asChild size="lg" variant="glass" className="rounded-full px-6">
-              <Link href={`/movie/${movie.slug}`}><Info className="h-5 w-5" aria-hidden /> Chi tiết</Link>
-            </Button>
+          <div className="mt-5">
+            <LiquidGlass>
+              <div className="flex gap-3">
+                <Button asChild size="lg" variant="play" className="rounded-full px-7">
+                  <Link href={`/movie/${movie.slug}?watch=1`}><Play className="h-5 w-5 fill-current" aria-hidden /> Xem ngay</Link>
+                </Button>
+                <Button asChild size="lg" variant="glass" className="rounded-full px-6">
+                  <Link href={`/movie/${movie.slug}`}><Info className="h-5 w-5" aria-hidden /> Chi tiết</Link>
+                </Button>
+              </div>
+            </LiquidGlass>
           </div>
         </div>
       </div>
