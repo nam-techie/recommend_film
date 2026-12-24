@@ -620,7 +620,7 @@ export default function MorphSlider({
       items,
       startIndex,
       reducedMotion,
-      dprCap: 1.5,
+      dprCap: 1,
       getOptions: () => optsRef.current,
       onIndexChange: (next) => { setIndex(next); callbacks.current.onChange?.(next); },
       onReady: () => callbacks.current.onReady?.()

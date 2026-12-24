@@ -13,9 +13,9 @@ const Lanyard = dynamic(() => import('@/components/effects/Lanyard'), { ssr: fal
 
 const WIDE = '(min-width: 1280px) and (min-height: 700px)'
 const STOWED_KEY = 'cinemind:lanyard-stowed'
-const CARD_HEIGHT = 340
+const CARD_HEIGHT = 270
 const SUMMARY_KEY = 'cinemind:card-summary', SUMMARY_FRESH_MS = 10 * 60_000
-const FROM_RIGHT = 190
+const FROM_RIGHT = 170
 const watchMedia = (onChange: () => void) => {
   const media = window.matchMedia?.(WIDE)
   media?.addEventListener('change', onChange)
@@ -54,22 +54,22 @@ function Card({ onStow }: { onStow: () => void }) {
   }, [area])
   const { user, getIdToken } = useAuth()
   const { plan } = useAppearance()
-  const [faces, setFaces] = useState<{ front: string; back?: string } | null>(null)
+  const [faces, setFaces] = useState<{ front: string; back: string } | null>(null)
 
   useEffect(() => {
     let active = true
     const origin = window.location.origin
     void (async () => {
       const summary = user ? await loadSummary(user.uid, getIdToken) : null
-      const { drawMembershipCard, drawSummaryCard } = await import('@/components/lanyard/membership-card')
+      const { drawCodeSide, drawProfileSide } = await import('@/components/lanyard/membership-card')
       const handle = summary?.profile.username
-      const code = await drawMembershipCard({
+      // Everyone gets the same card; the numbers are simply left out when they cannot be read.
+      const card = {
         plan, name: summary?.profile.displayName || user?.displayName || 'Khán giả CineMind', handle: handle ? `@${handle}` : '', avatar: summary?.profile.avatar || user?.photoURL,
-        link: `${origin}${handle ? `/u/${handle}` : '/'}`, hint: summary ? 'Bấm thẻ để xem thông tin' : '',
-      })
-      // Without the numbers the card shows its code on both sides, as before.
-      const next = summary ? { front: await drawSummaryCard({ ...summary, plan }), back: code } : { front: code }
-      if (active) setFaces(next)
+        link: `${origin}${handle ? `/u/${handle}` : '/'}`, activity: summary?.activity, genres: summary?.profile.favoriteGenres,
+      }
+      const [front, back] = await Promise.all([drawProfileSide(card), drawCodeSide(card)])
+      if (active) setFaces({ front, back })
     })()
     return () => { active = false }
   // getIdToken is a new function on every auth update; the account is what matters.
@@ -78,7 +78,7 @@ function Card({ onStow }: { onStow: () => void }) {
 
   // Keep the card the same size and place it had in a small box, whatever the canvas measures.
   const { width, height } = size
-  const share = height ? Math.min(CARD_HEIGHT, height * 0.5) / height : 0.5
+  const share = height ? Math.min(CARD_HEIGHT, height * 0.45) / height : 0.5
   const drop = height ? Math.min(108, height * 0.22) / height : 0.22
 
   return (
@@ -86,7 +86,7 @@ function Card({ onStow }: { onStow: () => void }) {
       {faces && height > 0 && (
         // No breeze and no drop-in: a card at rest stops rendering altogether.
         <Lanyard
-          frontImage={faces.front} backImage={faces.back} cardColor="#2a1b4a" finish="glossy" metal={plan === 'ultra' ? 'gold' : 'silver'} strapColor={plan === 'ultra' ? '#a21caf' : '#1f2333'}
+          frontImage={faces.front} backImage={faces.back} cardColor="#2a1b4a" finish="matte" metal={plan === 'ultra' ? 'gold' : 'silver'} strapColor={plan === 'ultra' ? '#a21caf' : '#1f2333'}
           size={share} strapLength={(drop - 0.12) / 0.3} anchor={mouse ? (width - FROM_RIGHT) / width : 'center'} breeze={0} intro={false}
           passThrough={mouse} strapHint="Nhấn đúp vào dây để cất thẻ" onStrapDoubleClick={onStow}
         />

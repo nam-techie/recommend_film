@@ -57,7 +57,7 @@ function safeImageHref(value: string | undefined, kind: 'avatar' | 'poster') {
   }
 }
 
-export function rows(value: string, limit: number, maxRows = 2) {
+function rows(value: string, limit: number, maxRows = 2) {
   const output: string[] = []
   for (const word of value.trim().split(/\s+/).filter(Boolean)) {
     const previous = output.at(-1)
