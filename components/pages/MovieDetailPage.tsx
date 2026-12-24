@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { MovieImage } from '@/components/ui/MovieImage'
+import { TitleText } from '@/components/effects/TitleText'
+import imageLoader from '@/lib/image-loader'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { CalendarDays, CheckCircle2, Clapperboard, Clock3, Film, Info, Lightbulb, LightbulbOff, ListVideo, Loader2, LockKeyhole, MessageSquareText, Play, PlayCircle, RectangleHorizontal, Star, Users } from 'lucide-react'
@@ -250,7 +252,7 @@ export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: s
               {rating > 0 && <span className="inline-flex items-center gap-1 rounded-lg bg-rating px-2.5 py-1.5 text-black md:hidden"><Star className="h-3.5 w-3.5 fill-current" />{rating.toFixed(1)}</span>}
             </div>
 
-            <h1 className="text-display max-w-4xl text-fg drop-shadow-2xl">{movie.name}</h1>
+            <h1 className="text-display max-w-4xl text-fg drop-shadow-2xl"><TitleText text={movie.name} otherText={movie.origin_name} image={imageLoader({ src: getImageUrl(movie.thumb_url || movie.poster_url), width: 1080 })} /></h1>
             {movie.origin_name && <p className="mt-3 text-lg font-medium text-fg-secondary sm:text-2xl">{movie.origin_name}</p>}
 
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-fg-secondary">

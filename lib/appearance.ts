@@ -11,7 +11,7 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = { effects: true, lanyar
 
 export const TITLE_STYLES: ReadonlyArray<{ id: TitleStyle; label: string; hint: string }> = [
   { id: 'default', label: 'Mặc định', hint: 'Chữ đậm, rõ' },
-  { id: 'masked', label: 'Masked Heading', hint: 'Ảnh phim chạy trong lòng chữ' },
+  { id: 'masked', label: 'Masked Heading', hint: 'Ảnh phim nằm trong lòng chữ' },
   { id: 'depth', label: 'Depth Text', hint: 'Chữ nổi khối 3D' },
   { id: 'fuzzy', label: 'Fuzzy Text', hint: 'Chữ nhiễu sóng' },
   { id: 'rotating', label: 'Rotating Text', hint: 'Chữ xoay đổi tên' },

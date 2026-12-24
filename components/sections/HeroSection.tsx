@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Info, Pause, Play, Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
+import { TitleText } from '@/components/effects/TitleText'
 import { Button } from '@/components/ui/button'
 import { useShowcase } from '@/hooks/useShowcase'
 import { getImageUrl, type Movie } from '@/lib/api'
@@ -79,7 +80,7 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
             <span className="rounded-md border border-white/35 bg-black/25 px-2 py-1">{movie.year}</span>
             <span className="rounded-md border border-white/35 bg-black/25 px-2 py-1">{movie.episode_current || movie.time}</span>
           </div>
-          <h1 className="text-display max-w-3xl text-fg">{movie.name}</h1>
+          <h1 className="text-display max-w-3xl text-fg"><TitleText key={movie.slug} text={movie.name} otherText={movie.origin_name} image={imageLoader({ src: getImageUrl(movie.thumb_url || movie.poster_url), width: 1080 })} /></h1>
           {movie.origin_name && movie.origin_name !== movie.name && <p className="mt-2 text-sm text-fg-secondary sm:text-lg">{movie.origin_name}</p>}
           {movie.category?.length ? <ul className="mt-3 flex flex-wrap gap-2">{movie.category.map((item) => <li key={item.slug}><Link href={`/genre/${item.slug}`} className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-fg-secondary hover:bg-white/20 hover:text-fg">{item.name}</Link></li>)}</ul> : null}
           {movie.content && <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{movie.content.replace(/<[^>]*>/g, '')}</p>}
