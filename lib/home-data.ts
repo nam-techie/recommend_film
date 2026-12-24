@@ -33,11 +33,30 @@ export interface HomePageData {
 
 async function safeMovies(load: () => Promise<Movie[]>): Promise<Movie[]> {
   try {
-    return (await load()).filter((movie) => movie?.slug && movie?.poster_url && movie?.name).slice(0, 12)
+    return (await load()).filter((movie) => movie?.slug && movie?.poster_url && movie?.name)
   } catch (error) {
     console.error('Unable to load home movie section', error)
     return []
   }
+}
+
+// Only what MovieCard and HeroSection read: everything here is serialized into the page HTML.
+function toCard({ _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, time, tmdb, content }: Movie, withContent = false): Movie {
+  return {
+    _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality,
+    ...(tmdb?.vote_average ? { tmdb: { vote_average: tmdb.vote_average } } : {}),
+    ...(withContent ? { time, content: content?.replace(/<[^>]*>/g, '').slice(0, 300) } : {}),
+  } as Movie
+}
+
+// A title shows up in one rail only; earlier rails win.
+export function uniqueRails(sections: HomeMovieSection[], size = 12): HomeMovieSection[] {
+  const seen = new Set<string>()
+  return sections.map((section) => {
+    const movies = section.movies.filter((movie) => !seen.has(movie.slug)).slice(0, size)
+    for (const movie of movies) seen.add(movie.slug)
+    return { ...section, movies: movies.map((movie) => toCard(movie)) }
+  })
 }
 
 export async function getHomePageData(): Promise<HomePageData> {
@@ -48,12 +67,12 @@ export async function getHomePageData(): Promise<HomePageData> {
   const [latest, featuredFallback, korean, chinese, usuk, vietnamese, action, anime, genres, editorial] = await Promise.all([
     latestPromise,
     safeMovies(async () => (await fetchFeaturedMovies(1)).items || []),
-    safeMovies(async () => (await fetchKoreanMovies(1, 10)).data?.items || []),
-    safeMovies(async () => (await fetchChineseMovies(1, 10)).data?.items || []),
-    safeMovies(async () => (await fetchUSUKMovies(1, 10)).data?.items || []),
-    safeMovies(async () => (await fetchVietnameseMovies(1, 10)).data?.items || []),
-    safeMovies(async () => (await fetchActionMovies(1, 10)).data?.items || []),
-    safeMovies(async () => (await fetchAnimeMovies(1, 10)).data?.items || []),
+    safeMovies(async () => (await fetchKoreanMovies(1, 24)).data?.items || []),
+    safeMovies(async () => (await fetchChineseMovies(1, 24)).data?.items || []),
+    safeMovies(async () => (await fetchUSUKMovies(1, 24)).data?.items || []),
+    safeMovies(async () => (await fetchVietnameseMovies(1, 24)).data?.items || []),
+    safeMovies(async () => (await fetchActionMovies(1, 24)).data?.items || []),
+    safeMovies(async () => (await fetchAnimeMovies(1, 24)).data?.items || []),
     fetchGenres().catch((error) => {
       console.error('Unable to load genres', error)
       return []
@@ -83,9 +102,9 @@ export async function getHomePageData(): Promise<HomePageData> {
   )
 
   return {
-    hero,
-    genres,
-    sections: [
+    hero: hero.map((movie) => toCard(movie, true)),
+    genres: genres.slice(0, 12),
+    sections: uniqueRails([
       { id: 'featured', title: 'Phim nổi bật', subtitle: 'Những lựa chọn đáng xem lúc này', href: '/top-rated', movies: featured },
       { id: 'korean', title: 'Phim Hàn Quốc mới', subtitle: 'K-Drama được cập nhật liên tục', href: '/country/han-quoc', movies: korean },
       { id: 'chinese', title: 'Phim Trung Quốc mới', subtitle: 'Cổ trang, hiện đại và những câu chuyện cuốn hút', href: '/country/trung-quoc', movies: chinese },
@@ -94,6 +113,6 @@ export async function getHomePageData(): Promise<HomePageData> {
       { id: 'action', title: 'Phim hành động', subtitle: 'Gay cấn, tốc độ và kịch tính', href: '/genre/hanh-dong', movies: action },
       { id: 'anime', title: 'Anime mới nhất', subtitle: 'Thế giới hoạt hình đầy màu sắc', href: '/genre/hoat-hinh', movies: anime },
       { id: 'latest', title: 'Mới phát hành', subtitle: 'Các phim vừa được cập nhật', href: '/new-releases', movies: latest },
-    ],
+    ]),
   }
 }
