@@ -21,6 +21,9 @@ export function titleLines(text: string, max = 14) {
   return lines
 }
 
+/** Share of the box width given to one line of letters. Only very long names shrink, so banners stay the same size. */
+export const titleScale = (text: string) => text.length > 70 ? 0.06 : text.length > 45 ? 0.08 : 0.1
+
 // Graphemes, so a Vietnamese letter never loses its tone mark.
 const letters = (text: string) => Array.from(new Intl.Segmenter('vi').segment(text), (part) => part.segment)
 
@@ -60,7 +63,7 @@ export function TitleText({ text, otherText, image }: { text: string; otherText?
       <span className="sr-only">{text}</span>
       <span aria-hidden="true" className="block">
         {/* The glow edges only the outer shape; an SVG stroke would also draw the overlaps inside each letter. */}
-        {titleStyle === 'masked' && <span className="block [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_3px_8px_rgb(0_0_0/0.7))]"><MaskedHeading tag="span" text={title} src={image} align="left" weight={900} textScale={0.1} brightness={1.7} saturation={1.4} reveal="none" drift={0} trigger="mount" className="block" /></span>}
+        {titleStyle === 'masked' && <span className="block [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_3px_8px_rgb(0_0_0/0.7))]"><MaskedHeading tag="span" text={title} src={image} align="left" weight={900} textScale={titleScale(title)} tracking={-0.015} brightness={1.7} saturation={1.4} reveal="none" drift={0} trigger="mount" className="block" /></span>}
         {titleStyle === 'depth' && <DepthText text={title} fontSize={DISPLAY_SIZE} layers={16} depth={1.3} faceColor="#f8fafc" depthColor="#a21caf" className="text-left" />}
         {titleStyle === 'fuzzy' && titleLines(title).map((line, index) => <span key={index} className="block" style={{ marginLeft: -41 }}><FuzzyText fontSize={DISPLAY_SIZE} fuzzRange={16} baseIntensity={0.12} hoverIntensity={0.45}>{line}</FuzzyText></span>)}
         {titleStyle === 'rotating' && <Rotating names={[...new Set([title, otherText?.normalize('NFC') || title])]} />}

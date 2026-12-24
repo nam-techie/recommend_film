@@ -74,7 +74,8 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
       <div className="absolute inset-0 bg-gradient-to-t from-[#080911] via-transparent to-black/25" />
 
       <div className="relative z-10 flex h-full items-end px-4 pb-14 pt-28 sm:px-8 sm:pb-16 lg:items-center lg:px-12 xl:px-20">
-        <div className="max-w-3xl">
+        {/* Full width even without a description: the masked title sizes itself from this box. */}
+        <div className="w-full max-w-3xl">
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-fg sm:text-sm">
             {rating > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-rating px-2 py-1 text-black"><Star className="h-3.5 w-3.5 fill-current" aria-hidden />{rating.toFixed(1)}</span>}
             <span className="rounded-md border border-white/35 bg-black/25 px-2 py-1">{movie.quality || 'HD'}</span>

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Jost, Overpass_Mono } from "next/font/google";
+import { Be_Vietnam_Pro, Montserrat, Overpass_Mono } from "next/font/google";
 import "./globals.css";
 
 // Thân bài: Be Vietnam Pro được thiết kế cho tiếng Việt — dấu không chồng nhau
@@ -13,9 +13,10 @@ const bodyFont = Be_Vietnam_Pro({
   display: "swap",
 });
 
-// Chỉ dùng cho h1/h2/h3 và .font-display.
-const displayFont = Jost({
-  subsets: ["latin", "latin-ext"],
+// Chỉ dùng cho h1/h2/h3 và .font-display. Phải có bộ "vietnamese": Jost thiếu bộ này
+// nên các chữ như ữ, ả, ớ rơi về font hệ thống, to nhỏ lẫn lộn trong cùng một từ.
+const displayFont = Montserrat({
+  subsets: ["latin", "latin-ext", "vietnamese"],
   variable: "--font-display",
   display: "swap",
 });
