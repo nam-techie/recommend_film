@@ -1,7 +1,8 @@
 'use client';
 
 // From React Bits (https://reactbits.dev), MIT + Commons Clause: see LICENSE-react-bits.md.
-// Changed for CineMind: releases its WebGL context on unmount.
+// Changed for CineMind: releases its WebGL context on unmount; `anchor` also takes a 0..1 position;
+// `passThrough` lets the page under a full-screen canvas be used; double-click on the strap.
 
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
@@ -30,7 +31,8 @@ export interface LanyardProps {
   finish?: Finish;
   cornerRadius?: number;
   size?: number;
-  anchor?: Anchor;
+  /** A preset, or the horizontal position as a share of the canvas width. */
+  anchor?: Anchor | number;
   strapLength?: number;
   strapImage?: string;
   strapColor?: string;
@@ -42,6 +44,11 @@ export interface LanyardProps {
   breeze?: number;
   interactive?: boolean;
   intro?: boolean;
+  /** Take the pointer only while it is over the card or the strap. */
+  passThrough?: boolean;
+  /** Tooltip shown over the strap. */
+  strapHint?: string;
+  onStrapDoubleClick?: () => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -55,7 +62,10 @@ interface Settings {
   finish: Finish;
   cornerRadius: number;
   size: number;
-  anchor: Anchor;
+  anchor: Anchor | number;
+  passThrough: boolean;
+  strapHint: string;
+  onStrapDoubleClick?: () => void;
   strapLength: number;
   strapImage?: string;
   strapColor: string;
@@ -891,6 +901,9 @@ const Lanyard = ({
   breeze = 0.5,
   interactive = true,
   intro = true,
+  passThrough = false,
+  strapHint = '',
+  onStrapDoubleClick,
   className = '',
   style
 }: LanyardProps) => {
@@ -918,7 +931,10 @@ const Lanyard = ({
     elasticity,
     breeze,
     interactive,
-    intro
+    intro,
+    passThrough,
+    strapHint,
+    onStrapDoubleClick
   };
 
   useEffect(() => {
@@ -1095,7 +1111,7 @@ const Lanyard = ({
       foilUniforms.foilKey.value.set(-2.5, 4, 6).normalize().transformDirection(camera.matrixWorldInverse);
       foilUniforms.foilFill.value.set(3, -1, 4).normalize().transformDirection(camera.matrixWorldInverse);
       foilUniforms.foilTop.value.set(0.5, 4.5, 8).normalize().transformDirection(camera.matrixWorldInverse);
-      const anchorX = ((ANCHORS[s.anchor] ?? 0.5) - 0.5) * viewWidth;
+      const anchorX = ((typeof s.anchor === 'number' ? clamp(s.anchor, 0, 1) : (ANCHORS[s.anchor] ?? 0.5)) - 0.5) * viewWidth;
       const anchorY = viewHeight / 2 + 0.2;
       const cardTop = viewHeight / 2 - viewHeight * mix(0.12, 0.42, clamp(s.strapLength, 0, 1));
       const hangTop = cardTop + (layout.hangY - layout.height / 2);
@@ -1340,6 +1356,29 @@ const Lanyard = ({
       return hits[0] || null;
     };
 
+    // The band is rebuilt every frame, so its bounds have to be recomputed before testing it.
+    const pickStrap = () => {
+      band.geometry.computeBoundingSphere();
+      clampGroup.updateMatrixWorld();
+      return raycaster.intersectObjects([band, clampMesh, eyelet], false)[0] || null;
+    };
+
+    // A canvas over the whole page must not swallow clicks meant for what is under it.
+    const onWindowPointerMove = (event: PointerEvent) => {
+      if (!settingsRef.current!.passThrough || sim.grab) return;
+      toPointer(event);
+      const card = pickCard();
+      const strap = card ? null : pickStrap();
+      canvas.style.pointerEvents = card || strap ? 'auto' : 'none';
+      canvas.style.cursor = card ? 'grab' : strap ? 'pointer' : '';
+      canvas.title = strap ? settingsRef.current!.strapHint : '';
+    };
+
+    const onDoubleClick = (event: MouseEvent) => {
+      toPointer(event);
+      if (!pickCard() && pickStrap()) settingsRef.current!.onStrapDoubleClick?.();
+    };
+
     const setCursor = (value: string) => {
       if (canvas.style.cursor !== value) canvas.style.cursor = value;
     };
@@ -1386,7 +1425,7 @@ const Lanyard = ({
       }
       if (event.pointerType === 'touch') return;
       hovering = !!pickCard();
-      setCursor(hovering ? 'grab' : '');
+      setCursor(hovering ? 'grab' : pickStrap() ? 'pointer' : '');
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -1405,6 +1444,9 @@ const Lanyard = ({
       if (pickCard()) event.preventDefault();
     };
 
+    canvas.addEventListener('dblclick', onDoubleClick);
+    window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
+    if (settingsRef.current!.passThrough) canvas.style.pointerEvents = 'none';
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
@@ -1415,7 +1457,7 @@ const Lanyard = ({
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settingsRef.current!.passThrough ? 1.5 : 2));
       renderer.setSize(view.width, view.height, false);
       apply();
       render();
@@ -1443,6 +1485,8 @@ const Lanyard = ({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      canvas.removeEventListener('dblclick', onDoubleClick);
+      window.removeEventListener('pointermove', onWindowPointerMove);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);

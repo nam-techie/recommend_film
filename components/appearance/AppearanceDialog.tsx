@@ -34,7 +34,7 @@ export default function AppearanceDialog({ open, onOpenChange }: { open: boolean
         {reduced && <p role="status" className="rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">Máy bạn đang tắt hiệu ứng chuyển động nên các hiệu ứng tạm nghỉ. Windows: Cài đặt → Trợ năng → Hiệu ứng hình ảnh → bật “Hiệu ứng hoạt ảnh”, rồi tải lại trang.</p>}
         <div className="space-y-2">
           <Switch label="Hiệu ứng trình diễn" hint={allowed.showcases.length ? 'Banner và hàng phim chuyển động' : 'Từ CinePass Plus'} checked={prefs.effects} locked={!allowed.showcases.length} onChange={(effects) => update({ effects })} />
-          <Switch label="Thẻ thành viên treo dây" hint={allowed.lanyard === 'none' ? 'Từ CinePass Plus' : 'Tự ẩn khi bạn đang xem phim'} checked={prefs.lanyard} locked={allowed.lanyard === 'none'} onChange={(lanyard) => update({ lanyard })} />
+          <Switch label="Thẻ thành viên treo dây" hint={allowed.lanyard === 'none' ? 'Từ CinePass Plus' : 'Kéo thẻ đi khắp nơi, nhấn đúp vào dây để cất'} checked={prefs.lanyard} locked={allowed.lanyard === 'none'} onChange={(lanyard) => update({ lanyard })} />
         </div>
         <fieldset>
           <legend className="mb-2 text-sm font-semibold text-fg">Kiểu chữ tiêu đề</legend>
