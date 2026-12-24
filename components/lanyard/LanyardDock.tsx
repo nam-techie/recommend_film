@@ -6,14 +6,16 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { BadgeCheck } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { useAppearance } from '@/hooks/useAppearance'
+import type { ShareCardContext } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 
 const Lanyard = dynamic(() => import('@/components/effects/Lanyard'), { ssr: false })
 
 const WIDE = '(min-width: 1280px) and (min-height: 700px)'
 const STOWED_KEY = 'cinemind:lanyard-stowed'
-const CARD_HEIGHT = 270
-const FROM_RIGHT = 170
+const CARD_HEIGHT = 340
+const SUMMARY_KEY = 'cinemind:card-summary', SUMMARY_FRESH_MS = 10 * 60_000
+const FROM_RIGHT = 190
 const watchMedia = (onChange: () => void) => {
   const media = window.matchMedia?.(WIDE)
   media?.addEventListener('change', onChange)
@@ -22,6 +24,21 @@ const watchMedia = (onChange: () => void) => {
 const watchWatching = (onChange: () => void) => {
   window.addEventListener('cinemind:watching-change', onChange)
   return () => window.removeEventListener('cinemind:watching-change', onChange)
+}
+
+/** The same numbers the Studio card shows. Kept for a while because reading them walks the whole watch history. */
+async function loadSummary(uid: string, token: () => Promise<string | null>): Promise<ShareCardContext | null> {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(SUMMARY_KEY) || 'null')
+    if (saved?.uid === uid && Date.now() - saved.at < SUMMARY_FRESH_MS) return saved.value
+  } catch { /* unreadable: ask again */ }
+  try {
+    const response = await fetch('/api/me/share-card/context', { headers: { Authorization: `Bearer ${await token()}` }, cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    if (!response.ok) return null
+    const value = await response.json()
+    try { window.sessionStorage.setItem(SUMMARY_KEY, JSON.stringify({ uid, at: Date.now(), value: { ...value, favoriteMovies: value.favoriteMovies.slice(0, 3) } })) } catch { /* not remembered */ }
+    return value
+  } catch { return null }
 }
 
 /** Full screen for a mouse, so the card can be pulled anywhere; a small box for touch, which cannot pass through. */
@@ -35,39 +52,41 @@ function Card({ onStow }: { onStow: () => void }) {
     observer.observe(area)
     return () => observer.disconnect()
   }, [area])
-  const { user } = useAuth()
+  const { user, getIdToken } = useAuth()
   const { plan } = useAppearance()
-  const [face, setFace] = useState('')
+  const [faces, setFaces] = useState<{ front: string; back?: string } | null>(null)
 
   useEffect(() => {
     let active = true
     const origin = window.location.origin
     void (async () => {
-      let handle = ''
-      try {
-        if (user) {
-          const [{ get, ref }, { database }] = await Promise.all([import('firebase/database'), import('@/lib/firebase')])
-          if (database) handle = (await get(ref(database, `publicProfiles/${user.uid}/username`))).val() || ''
-        }
-      } catch { /* the card still works without the username */ }
-      const { drawMembershipCard } = await import('@/components/lanyard/membership-card')
-      const image = await drawMembershipCard({ plan, name: user?.displayName || 'Khán giả CineMind', handle: handle ? `@${handle}` : '', avatar: user?.photoURL, link: `${origin}${handle ? `/u/${handle}` : '/'}` })
-      if (active) setFace(image)
+      const summary = user ? await loadSummary(user.uid, getIdToken) : null
+      const { drawMembershipCard, drawSummaryCard } = await import('@/components/lanyard/membership-card')
+      const handle = summary?.profile.username
+      const code = await drawMembershipCard({
+        plan, name: summary?.profile.displayName || user?.displayName || 'Khán giả CineMind', handle: handle ? `@${handle}` : '', avatar: summary?.profile.avatar || user?.photoURL,
+        link: `${origin}${handle ? `/u/${handle}` : '/'}`, hint: summary ? 'Bấm thẻ để xem thông tin' : '',
+      })
+      // Without the numbers the card shows its code on both sides, as before.
+      const next = summary ? { front: await drawSummaryCard({ ...summary, plan }), back: code } : { front: code }
+      if (active) setFaces(next)
     })()
     return () => { active = false }
-  }, [user, plan])
+  // getIdToken is a new function on every auth update; the account is what matters.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, user?.displayName, user?.photoURL, plan])
 
   // Keep the card the same size and place it had in a small box, whatever the canvas measures.
   const { width, height } = size
-  const share = height ? Math.min(CARD_HEIGHT, height * 0.45) / height : 0.5
+  const share = height ? Math.min(CARD_HEIGHT, height * 0.5) / height : 0.5
   const drop = height ? Math.min(108, height * 0.22) / height : 0.22
 
   return (
     <div ref={setArea} className={mouse ? 'h-full w-full' : 'pointer-events-auto ml-auto mr-4 h-[min(480px,58vh)] w-[300px]'}>
-      {face && height > 0 && (
+      {faces && height > 0 && (
         // No breeze and no drop-in: a card at rest stops rendering altogether.
         <Lanyard
-          frontImage={face} cardColor={plan === 'ultra' ? '#4a1052' : '#2a1b4a'} finish="glossy" metal={plan === 'ultra' ? 'gold' : 'silver'} strapColor={plan === 'ultra' ? '#a21caf' : '#1f2333'}
+          frontImage={faces.front} backImage={faces.back} cardColor="#2a1b4a" finish="glossy" metal={plan === 'ultra' ? 'gold' : 'silver'} strapColor={plan === 'ultra' ? '#a21caf' : '#1f2333'}
           size={share} strapLength={(drop - 0.12) / 0.3} anchor={mouse ? (width - FROM_RIGHT) / width : 'center'} breeze={0} intro={false}
           passThrough={mouse} strapHint="Nhấn đúp vào dây để cất thẻ" onStrapDoubleClick={onStow}
         />
