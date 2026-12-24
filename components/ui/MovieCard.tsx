@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Play, Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
+import { HoverPreview, type PreviewMovie } from '@/components/ui/HoverPreview'
 import { getImageUrl, type Movie } from '@/lib/api'
 
 export function MovieCard({
@@ -14,7 +15,14 @@ export function MovieCard({
   const rating = movie.tmdb?.vote_average || 0
   const subtitle = movie.origin_name && movie.origin_name !== movie.name ? movie.origin_name : movie.year ? String(movie.year) : null
 
+  // Only these fields cross to the client when a server page renders the card.
+  const preview: PreviewMovie = {
+    slug: movie.slug, name: movie.name, originName: movie.origin_name, backdrop: movie.thumb_url, poster: movie.poster_url,
+    year: movie.year, episode: movie.episode_current, quality: movie.quality, rating, categories: movie.category?.slice(0, 3).map((item) => item.name) || [],
+  }
+
   return (
+    <HoverPreview movie={preview}>
     <article className="min-w-0">
       <Link href={`/movie/${movie.slug}`} className="group block rounded-lg focus-visible:outline-none">
         <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface-2 ring-1 ring-white/[0.07] transition-shadow duration-200 group-hover:ring-accent/50 group-hover:shadow-card">
@@ -63,5 +71,6 @@ export function MovieCard({
         {subtitle && <p className="mt-0.5 truncate text-xs text-fg-muted">{subtitle}</p>}
       </Link>
     </article>
+    </HoverPreview>
   )
 }

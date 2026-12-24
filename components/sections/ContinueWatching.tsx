@@ -40,7 +40,7 @@ export function ContinueWatching() {
             <Link
               key={item.movieSlug}
               href={`/movie/${item.movieSlug}?watch=1&episode=${encodeURIComponent(item.episodeId)}&t=${Math.floor(item.currentTime)}`}
-              className="group overflow-hidden rounded-lg border border-border bg-surface-1 transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="group relative overflow-hidden rounded-lg border border-border bg-surface-1 transition-[transform,border-color,box-shadow] duration-300 hover:z-10 hover:border-accent/50 hover:shadow-raised motion-safe:hover:scale-[1.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <div className="relative aspect-video overflow-hidden bg-surface-2">
                 <MovieImage

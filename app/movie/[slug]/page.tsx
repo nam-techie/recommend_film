@@ -37,7 +37,7 @@ async function relatedMovies(movie: Movie): Promise<Movie[]> {
   try {
     const items: Movie[] = (await searchMovies({ category, limit: 13 })).items || []
     return items.filter((item) => item.slug !== movie.slug && item.poster_url).slice(0, 12)
-      .map(({ _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, tmdb }) => ({ _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, tmdb }) as Movie)
+      .map(({ _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, tmdb, category }) => ({ _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, tmdb, category: category?.slice(0, 3) }) as Movie)
   } catch {
     return []
   }

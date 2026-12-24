@@ -44,9 +44,9 @@ async function safeMovies(load: () => Promise<Movie[]>): Promise<Movie[]> {
 // Only what MovieCard and HeroSection read: everything here is serialized into the page HTML.
 function toCard({ _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, time, tmdb, content, category }: Movie, withContent = false): Movie {
   return {
-    _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality,
+    _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, category: category?.slice(0, 3),
     ...(tmdb?.vote_average ? { tmdb: { vote_average: tmdb.vote_average } } : {}),
-    ...(withContent ? { time, category: category?.slice(0, 3), content: content?.replace(/<[^>]*>/g, '').slice(0, 300) } : {}),
+    ...(withContent ? { time, content: content?.replace(/<[^>]*>/g, '').slice(0, 300) } : {}),
   } as Movie
 }
 
