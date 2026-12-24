@@ -7,3 +7,12 @@ docker-compose.yml
 .env*
 coverage
 .cache
+
+.worktrees
+worktree-*
+.codex*
+.agents
+.impeccable
+.next
+assets
+*.tmp

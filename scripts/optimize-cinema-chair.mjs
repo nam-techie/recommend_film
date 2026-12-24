@@ -5,7 +5,7 @@ import { MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 import { stat } from 'node:fs/promises'
 
-const source = process.argv[2] || 'public/3d/Meshy_AI_Red_Cinema_Chair_0911084503_image-to-3d-texture.glb'
+const source = process.argv[2] || 'assets/3d/Meshy_AI_Red_Cinema_Chair_0911084503_image-to-3d-texture.glb'
 const target = process.argv[3] || 'public/3d/cinema-chair.optimized.glb'
 await MeshoptSimplifier.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)

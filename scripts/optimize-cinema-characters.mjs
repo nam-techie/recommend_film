@@ -9,7 +9,7 @@ import { stat } from 'node:fs/promises'
 await MeshoptSimplifier.ready
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 for (const name of ['male', 'female', 'male_vip', 'female_vip']) {
-  const source = `public/3d/${name}_3d.glb`
+  const source = `assets/3d/${name}_3d.glb`
   const target = `public/3d/${name}_3d.optimized.glb`
   const document = await io.read(source)
   const triangles = () => document.getRoot().listMeshes().reduce((sum, mesh) => sum + mesh.listPrimitives().reduce((n, p) => n + (p.getIndices()?.getCount() || 0) / 3, 0), 0)
