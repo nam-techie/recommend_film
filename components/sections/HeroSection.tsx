@@ -65,6 +65,7 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
           </div>
           <h1 className="text-display max-w-3xl text-fg">{movie.name}</h1>
           {movie.origin_name && movie.origin_name !== movie.name && <p className="mt-2 text-sm text-fg-secondary sm:text-lg">{movie.origin_name}</p>}
+          {movie.category?.length ? <ul className="mt-3 flex flex-wrap gap-2">{movie.category.map((item) => <li key={item.slug}><Link href={`/genre/${item.slug}`} className="inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-fg-secondary hover:bg-white/20 hover:text-fg">{item.name}</Link></li>)}</ul> : null}
           {movie.content && <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{movie.content.replace(/<[^>]*>/g, '')}</p>}
           <div className="mt-5 flex gap-3">
             <Button asChild size="lg" className="rounded-full bg-gradient-to-r from-accent to-accent-strong px-6 text-accent-fg shadow-accent hover:opacity-90">
@@ -81,7 +82,7 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
         <>
           <button type="button" onClick={() => changeSlide(currentIndex - 1)} aria-label="Phim nổi bật trước" className="hero-arrow left-3 sm:left-6"><ChevronLeft className="h-5 w-5" /></button>
           <button type="button" onClick={() => changeSlide(currentIndex + 1)} aria-label="Phim nổi bật tiếp theo" className="hero-arrow right-3 sm:right-6"><ChevronRight className="h-5 w-5" /></button>
-          <div className="absolute bottom-3 left-4 z-20 flex items-center gap-1 sm:left-8 lg:left-12 xl:left-20">
+          <div className="absolute bottom-3 left-4 z-20 flex items-center gap-1 sm:left-8 lg:left-auto lg:right-12 lg:bottom-6 lg:gap-2 xl:right-20">
             {movies.map((item, index) => (
               <button
                 key={item.slug}
@@ -91,10 +92,14 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
                 aria-current={index === currentIndex}
                 /* Vùng bấm 44px (py-5 + px-1.5) nhưng vạch chỉ báo vẫn mảnh về thị giác.
                    Trước đây target chỉ cao 6px — không bấm được trên mobile. */
-                className="group/dot flex h-11 items-center px-1.5"
+                className="group/dot flex h-11 items-center px-1.5 lg:h-auto lg:px-0"
               >
+                {/* Thumbnails load lazily and only where they are shown (lg and up). */}
+                <span className={`relative hidden h-14 w-24 overflow-hidden rounded-md border-2 transition-[border-color,opacity] lg:block ${index === currentIndex ? 'border-fg' : 'border-transparent opacity-60 group-hover/dot:opacity-100'}`}>
+                  <MovieImage src={getImageUrl(item.thumb_url || item.poster_url)} alt="" fill sizes="96px" className="object-cover" />
+                </span>
                 <span
-                  className={`block h-1.5 rounded-full transition-[width,background-color] ${
+                  className={`block h-1.5 rounded-full lg:hidden transition-[width,background-color] ${
                     index === currentIndex ? 'w-9 bg-accent' : 'w-3 bg-white/40 group-hover/dot:bg-white/80'
                   }`}
                 />

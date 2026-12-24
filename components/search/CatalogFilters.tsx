@@ -40,14 +40,14 @@ export function CatalogFilters({ query, genres, countries, extended = false }: C
 
   return (
     <section className="mb-8 overflow-visible rounded-3xl border border-white/[0.08] bg-gradient-to-br from-white/[0.045] to-white/[0.018] shadow-[0_22px_60px_rgba(0,0,0,.18)]">
-      <button type="button" onClick={() => setMobileOpen((value) => !value)} className="flex min-h-14 w-full items-center gap-3 px-5 text-left md:pointer-events-none" aria-expanded={mobileOpen}>
+      <button type="button" onClick={() => setMobileOpen((value) => !value)} className="flex min-h-14 w-full items-center gap-3 px-5 text-left" aria-expanded={mobileOpen}>
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent-soft"><SlidersHorizontal className="h-4 w-4" /></span>
         <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-fg">Bộ lọc thông minh</span><span className="mt-0.5 block text-xs text-fg-muted">Thu hẹp kết quả theo đúng sở thích của bạn</span></span>
         {activeFilters > 0 && <span className="rounded-full bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent-soft">{activeFilters} đang chọn</span>}
-        <ChevronDown className={`h-4 w-4 text-fg-muted transition-transform md:hidden ${mobileOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-4 w-4 text-fg-muted transition-transform ${mobileOpen ? 'rotate-180' : ''}`} />
       </button>
 
-      <div className={`${mobileOpen ? 'grid' : 'hidden'} min-w-0 gap-4 border-t border-white/[0.07] p-5 md:grid md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4`}>
+      <div className={`${mobileOpen ? 'grid' : 'hidden'} min-w-0 gap-4 border-t border-white/[0.07] p-5 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4`}>
         {extended && <FilterSelect label="Loại phim" value={filters.type} onChange={(value) => update({ type: value })} options={[["all", 'Tất cả'], ['phim-le', 'Phim lẻ'], ['phim-bo', 'Phim bộ'], ['hoat-hinh', 'Hoạt hình'], ['tv-shows', 'TV Shows']]} />}
         {genres.length > 0 && <FilterSelect label="Thể loại" value={filters.genre} onChange={(value) => update({ genre: value })} options={[["all", 'Tất cả thể loại'], ...genres.map((item) => [item.slug, item.name])]} />}
         {countries.length > 0 && <FilterSelect label="Quốc gia" value={filters.country} onChange={(value) => update({ country: value })} options={[["all", 'Tất cả quốc gia'], ...countries.map((item) => [item.slug, item.name])]} />}

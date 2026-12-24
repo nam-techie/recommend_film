@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import type { Country, Genre } from '@/lib/api'
+import { MobileTabBar } from '@/components/MobileTabBar'
 import { GlobalFloatingActions } from '@/components/GlobalFloatingActions'
 
 export function AppChrome({ children, genres, countries }: { children: ReactNode; genres: Genre[]; countries: Country[] }) {
@@ -24,8 +25,9 @@ export function AppChrome({ children, genres, countries }: { children: ReactNode
       </a>
       <div inert={immersive ? true : undefined} aria-hidden={immersive || undefined}><Suspense fallback={null}><Navbar genres={genres} countries={countries} /></Suspense></div>
       <main id="main" className="min-w-0 w-full flex-1 overflow-visible pb-10">{children}</main>
-      <Footer />
+      <div className="pb-14 md:pb-0"><Footer /></div>
       <GlobalFloatingActions />
+      {!immersive && <MobileTabBar />}
     </>
   )
 }

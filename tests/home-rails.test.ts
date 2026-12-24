@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { uniqueRails } from '@/lib/home-data'
+import { topRated, uniqueRails } from '@/lib/home-data'
 import type { Movie } from '@/lib/api'
 
 vi.mock('server-only', () => ({}))
@@ -15,5 +15,12 @@ describe('home rails', () => {
     expect(second.movies.map((item) => item.slug)).toEqual(['3', '4'])
     expect(second.movies[0]).not.toHaveProperty('actor')
     expect(second.movies[0]).not.toHaveProperty('content')
+  })
+})
+
+describe("top rated", () => {
+  it("ignores thinly voted titles and repeats, best first", () => {
+    const rated = (slug: string, vote_average: number, vote_count: number) => ({ slug, tmdb: { vote_average, vote_count } }) as unknown as Movie
+    expect(topRated([rated("few", 10, 2), rated("b", 7, 90), rated("a", 9, 90), rated("a", 9, 90)]).map((item) => item.slug)).toEqual(["a", "b"])
   })
 })
