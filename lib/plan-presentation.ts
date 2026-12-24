@@ -4,7 +4,7 @@ import type { AccountPlan } from './plan-capability-types'
 export const PLAN_POSITIONING: Record<AccountPlan, { headline: string; roadmap: string }> = {
   normal: { headline: 'Khám phá CineMind', roadmap: 'Hồ sơ, lịch sử, watchlist và cộng đồng luôn có trong gói miễn phí.' },
   premium: { headline: 'CineMind hiểu gu của bạn', roadmap: 'Matching gu nhóm nâng cao đang trong roadmap. Chưa bao gồm trong quyền lợi đang mở.' },
-  ultra: { headline: 'Rạp phim riêng của bạn', roadmap: 'Lịch Movie Night, co-host và Guest Pass đã có triển khai; cần kiểm chứng triển khai và thiết bị thực.' },
+  ultra: { headline: 'Rạp phim riêng của bạn', roadmap: 'Lịch Movie Night, co-host và Guest Pass đang được thử nghiệm.' },
 }
 
 export function getPersonalizationBenefit(plan: AccountPlan): string {

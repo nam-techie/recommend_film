@@ -122,6 +122,10 @@
    30px trên production vì phụ thuộc thứ tự cascade của breakpoint).
    ========================================================================= */
 @layer utilities {
+  .text-display, .text-title-1, .text-title-2 {
+    text-wrap: balance;
+  }
+
   .text-display {
     font-size: clamp(2.125rem, 1.1rem + 4.2vw, 4.5rem);
     line-height: 1.03;

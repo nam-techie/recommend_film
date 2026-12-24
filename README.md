@@ -17,7 +17,7 @@ lưu tiến độ xem, và **xem chung theo phòng** (đồng bộ playback + ch
 | Tiến độ xem | Tự lưu mỗi 10s, khu vực "Xem tiếp" trên trang chủ, trang `/history` |
 | Tài khoản | Đăng ký/đăng nhập (email + Google), hồ sơ công khai `/u/[username]`, watchlist, đánh giá, bạn bè, thông báo |
 | Xem chung | Phòng `/watch-party/[roomId]`: đồng bộ play/pause/seek qua socket, chat, reaction, voice (LiveKit) |
-| Gợi ý theo tâm trạng | `/ai-recommender` — **đang là bản cũ, xem "Việc còn lại" bên dưới** |
+| Tìm phim theo yêu cầu | `/ai-recommender` — phân tích câu mô tả theo quy tắc (không dùng model AI), kèm bộ lọc tâm trạng |
 
 ## Công nghệ
 
@@ -100,8 +100,6 @@ và số lượng phim lớn sẽ làm hết quota, khiến toàn site trả 402
 - **Phase 2 — Trang chủ:** giữ rail cuộn ngang ở desktop, Top 10 có số rank lớn, collection theo chủ đề, "Vì bạn đã xem".
 - **Phase 3 — Trang chi tiết:** hạ hero xuống ~60svh, đưa danh sách tập lên trên fold, thêm "Phim liên quan" (hiện đang là ngõ cụt), cast có ảnh, breadcrumb.
 - **Phase 4 — Xem chung & mobile:** landing giới thiệu tính năng cho khách (hiện đang chặn thẳng bằng form đăng nhập), bottom navigation trên mobile, `Ctrl+K` cho tìm kiếm.
-- **Phase 5 — `/ai-recommender`:** trang này còn 100% tiếng Anh, dùng emoji thay icon, và tên "AI" trong khi bên trong chỉ là mapping mood→genre. Cần Việt hoá và đổi tên, hoặc làm AI thật.
-- `/watch-party` đang nặng 503 kB first-load JS (LiveKit) — nên tách lazy.
 
 ## Liên hệ
 

@@ -267,7 +267,7 @@ export default function GenresUpgradePage() {
                   <Button variant="outline" asChild>
                     <Link href="/ai-recommender">
                       <Star className="h-4 w-4 mr-2" />
-                      AI gợi ý phim
+                      Tìm phim theo yêu cầu
                     </Link>
                   </Button>
                 </div>
