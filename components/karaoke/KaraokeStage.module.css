@@ -218,7 +218,8 @@
 .diagnostics { position: relative; margin-top: 32px; color: var(--stage-muted); font-size: 12px; }
 .diagnostics p { margin: 8px 0; }
 @media (min-width: 1001px) {
-  .page[data-room='true'] { height: 100dvh; max-width: none; padding: 12px 24px; display: flex; flex-direction: column; gap: 8px; }
+  .page[data-room='true'] { height: calc(100dvh - 73px); max-width: none; padding: 12px 24px; display: flex; flex-direction: column; gap: 8px; }
+  .page[data-room='true']:fullscreen { height: 100dvh; }
   .page[data-room='true'] .header { display: none; }
   .page[data-room='true'] .tabs { margin: 0; flex-shrink: 0; }
   .page[data-room='true'] .tabs button { min-height: 32px; }
