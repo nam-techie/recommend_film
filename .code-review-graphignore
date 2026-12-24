@@ -1,0 +1,16 @@
+# Local generated output, nested checkouts, and temporary audit artifacts
+node_modules/**
+socket-server/node_modules/**
+.next/**
+.git/**
+.worktrees/**
+worktree-*/**
+.code-review-graph/**
+.codex-feature-edit*/**
+docs/audit-*/**
+coverage/**
+out/**
+build/**
+.env*
+*.pem
+*.key

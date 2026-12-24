@@ -35,6 +35,7 @@ ui-debug.log*
 
 # env files (can opt-in for commiting if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -46,3 +47,18 @@ next-env.d.ts
 # clerk configuration (can include secrets)
 /.clerk/
 .env
+# Added by code-review-graph
+.code-review-graph/
+
+# Local scratch, agent tooling and raw assets
+.codex-feature-edit*/
+*.tmp
+.worktrees/
+worktree-*/
+.agents/
+.impeccable/
+docs/audit-*/
+docs/impeccable-trial-*/
+# raw 3D sources (app uses *.optimized.glb)
+public/3d/*.glb
+!public/3d/*.optimized.glb
