@@ -8,9 +8,11 @@ Phiên bản thư viện cá nhân, chủ lượt và song ca hai mic: xem [kara
 
 Chạy `node scripts/dev-karaoke-local.cjs`, rồi mở `http://localhost:3000/karaoke`. Lệnh này chạy web và socket trên loopback, bật pilot cho mọi tài khoản Firebase đã đăng nhập ở localhost mà không cần danh sách tester. Không thay đổi `.env` hoặc cấu hình production. Chế độ này yêu cầu `NODE_ENV=development` cùng `KARAOKE_PILOT_ALLOW_ALL_LOCAL=true`; server bỏ qua chế độ mở khi chạy production. Giới hạn 4 thành viên, chủ lượt điều khiển bài của mình và quyền publish tối đa hai người hát được chọn vẫn áp dụng. Nếu web/socket đã chạy trên cổng 3000/4001, dừng các tiến trình đó trước khi chạy lệnh gộp.
 
-Trang phòng dùng video bên trái, hàng chờ và bạn bè bên phải; màn hình nhỏ xếp video → người hát/mic → điều khiển → hàng chờ → bạn bè. Chuẩn bị mic trước, sau đó bấm Bắt đầu hát. Có nút Tắt mic; thao tác này chỉ thu hồi mic của bạn, không tự kết thúc lượt. Đánh giá và xuất JSON nằm trong mục chẩn đoán thu gọn cuối trang.
+Trang phòng: video và thanh điều khiển bên trái; bên phải là ba tab Hàng chờ, Âm thanh, Bạn bè (màn hình nhỏ xếp dưới). Thanh điều khiển chỉ hiện nút dùng được lúc đó: Lên hát → Bật mic → Bắt đầu hát → Tạm dừng → Hát tiếp (tự mở lại mic). Tắt mic chỉ thu hồi mic của bạn, không kết thúc lượt. Đánh giá và xuất JSON nằm trong mục chẩn đoán thu gọn cuối trang.
 
-Biểu đồ canvas 40 cột đọc trực tiếp `mediaStreamTrack` của LiveKit bằng Web Audio, không xin thêm stream và không nối microphone vào loa. Phần nghe lại giọng mình là luồng riêng (`lib/karaoke-vocal-monitor.ts`): mic → vang/nhại → giới hạn âm lượng → loa của người hát, tự tắt khi loa dội vào mic quá 1 giây. Bạn bè nghe giọng gốc, không có vang. Người hát thấy “Mic của bạn”; người nghe thấy “Giọng đang nhận” từ track của người hát hiện tại. Canvas tối đa 30 fps, dừng khi tab bị ẩn, dọn tài nguyên khi track/room thay đổi. RMS dưới −50 dBFS liên tục 3 giây hiện “Chưa thấy tín hiệu”; đây không phải nhận dạng giọng nói. Tín hiệu local không chứng minh người khác đã nghe được. Phân tích âm thanh lỗi chỉ làm mất biểu đồ, không ngắt chức năng hát.
+Tab Âm thanh (`KaraokeAudioPanel`, `hooks/useKaraokeAudio.ts`): chọn micro và loa, âm lượng, bốn kiểu giọng và phần nâng cao Bass/Mid/Treble/Vang/Nhại/Nhịp. Lựa chọn lưu trong trình duyệt. Đổi mic khi đang hát không mất lượt. Loa đã chọn chỉ áp dụng cho giọng hát: trình duyệt không cho trang đổi loa hoặc chỉnh âm sắc của khung YouTube, nên nhạc luôn ra loa mặc định của máy.
+
+Biểu đồ canvas 40 cột đọc trực tiếp `mediaStreamTrack` của LiveKit bằng Web Audio, không xin thêm stream và không nối microphone vào loa. Phần nghe lại giọng mình là luồng riêng (`lib/karaoke-vocal-monitor.ts`): mic → chỉnh âm sắc → vang/nhại → giới hạn âm lượng → loa của người hát, tự tắt khi loa dội vào mic quá 1 giây. Bạn bè nghe giọng gốc, không có vang. Người hát thấy “Mic của bạn”; người nghe thấy “Giọng đang nhận” từ track của người hát hiện tại. Canvas tối đa 30 fps, dừng khi tab bị ẩn, dọn tài nguyên khi track/room thay đổi. RMS dưới −50 dBFS liên tục 3 giây hiện “Chưa thấy tín hiệu”; đây không phải nhận dạng giọng nói. Tín hiệu local không chứng minh người khác đã nghe được. Phân tích âm thanh lỗi chỉ làm mất biểu đồ, không ngắt chức năng hát.
 
 Giao diện kế thừa token màu, font và Button dùng chung của CineMind: nền xanh đen, nút chính fuchsia, nút phụ outline/ghost. Đã bỏ ánh sáng nền trang trí và bảng màu EDM riêng theo yêu cầu cập nhật. Vòng sáng nhẹ theo mức tín hiệu đo được; slider vẫn dùng phím mũi tên và hỗ trợ giảm chuyển động. Không có lấy lời YouTube, nhận dạng lời, ghi âm, bắt beat nhạc hoặc cảnh WebGL trang trí.
 
@@ -39,7 +41,7 @@ Mặc định pilot tắt; không có link trong menu chính. Chỉ chạy một
 
 1. Hai người ở hai mạng khác nhau, Chrome/Edge máy tính, tai nghe. Tạo phòng và gửi link.
 2. Mỗi người bấm Bật âm thanh. Thêm 3 video thu sẵn đã kiểm tra nhúng được; không dùng live.
-3. Chủ lượt đầu hàng bấm Chuẩn bị lượt. Chủ lượt bấm Chuẩn bị mic, cấp mic rồi Bắt đầu hát.
+3. Chủ lượt đầu hàng bấm Chuẩn bị lượt. Chủ lượt bấm Bật mic, cấp mic rồi Bắt đầu hát.
 4. Nghe với offset 0 trước; thử căn nhạc trễ tại máy người nghe nếu cần. Offset là vị trí playback mục tiêu, không phải phép đo độ trễ audio.
 5. Kết thúc từng bài, lưu đánh giá 1–5. Mỗi người xuất JSON riêng; không chứa âm thanh hoặc token.
 6. Lặp lại với 3–4 người, đổi người hát. Thử ngắt mạng, refresh, tab trùng, từ chối mic, video không nhúng được.
@@ -61,7 +63,7 @@ Nếu phải căn liên tục hoặc nhạc–giọng vẫn khó nghe, dừng m�
 
 Khi có lệnh test, chạy frontend bằng `node node_modules/vitest/vitest.mjs run tests/karaoke-page.test.tsx tests/karaoke-sync.test.ts tests/karaoke-audio-meter.test.ts tests/karaoke-voice.test.tsx`. Các test mới bao gồm ngưỡng im lặng, giới hạn fps, tab ẩn, thu hồi tài nguyên, đổi người hát, quyền mic trả về muộn, từ chối quyền và track người nghe. Bộ kiểm tra UI tùy chọn: `node scripts/check-karaoke-ui.cjs` (cần Playwright; có thể trỏ `CINEMIND_PLAYWRIGHT_PATH` tới package đã cài). Harness dùng dữ liệu/âm thanh tổng hợp, không kết nối các dịch vụ thật và không được đưa vào app route.
 
-Checklist nghe thật: hai tài khoản → chọn người hát/bài → Chuẩn bị mic → nói/im lặng → Bắt đầu hát → người nghe xác nhận cả tiếng và biểu đồ → đổi người hát → tắt mic/ngắt kết nối → xác nhận không tự bật lại. Chưa xác minh âm thanh LiveKit thật qua nhiều mạng. Production build chưa chạy cho đợt nâng cấp sân khấu; kiểm tra dừng theo yêu cầu người dùng trước khi hoàn tất toàn bộ vòng xác minh.
+Checklist nghe thật: hai tài khoản → chọn người hát/bài → Bật mic → nói/im lặng → Bắt đầu hát → người nghe xác nhận cả tiếng và biểu đồ → đổi người hát → tắt mic/ngắt kết nối → xác nhận không tự bật lại. Chưa xác minh âm thanh LiveKit thật qua nhiều mạng. Production build chưa chạy cho đợt nâng cấp sân khấu; kiểm tra dừng theo yêu cầu người dùng trước khi hoàn tất toàn bộ vòng xác minh.
 
 ## Kết quả triển khai ban đầu
 
