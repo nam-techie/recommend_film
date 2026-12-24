@@ -1,16 +1,26 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Info, Pause, Play, Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
 import { Button } from '@/components/ui/button'
+import { useShowcase } from '@/hooks/useShowcase'
 import { getImageUrl, type Movie } from '@/lib/api'
+import imageLoader from '@/lib/image-loader'
+import { cn } from '@/lib/utils'
+
+const MorphSlider = dynamic(() => import('@/components/effects/MorphSlider'), { ssr: false })
 
 export function HeroSection({ movies }: { movies: Movie[] }) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [userPaused, setUserPaused] = useState(false)
+  const morph = useShowcase('morph')
+  const [morphReady, setMorphReady] = useState(false)
+  const slides = useMemo(() => movies.map((item) => ({ image: imageLoader({ src: getImageUrl(item.thumb_url || item.poster_url), width: 1600 }) })), [movies])
+  useEffect(() => { if (!morph) setMorphReady(false) }, [morph])
 
   const changeSlide = useCallback((index: number) => {
     if (!movies.length) return
@@ -52,6 +62,12 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
         sizes="100vw"
         className="object-cover object-center motion-safe:animate-hero-fade"
       />
+      {/* Sits over the plain picture and only shows once it has drawn, so there is no dark flash. */}
+      {morph && slides.length > 1 && (
+        <div className={cn('absolute inset-0 transition-opacity duration-500', morphReady ? 'opacity-100' : 'opacity-0')}>
+          <MorphSlider items={slides} activeIndex={currentIndex} onReady={() => setMorphReady(true)} radius={0} drift={0.2} overlayColor="#070910" showCaptions={false} showControls={false} showIndicators={false} />
+        </div>
+      )}
       <div className="absolute inset-0 bg-gradient-to-r from-[#080911] via-[#080911]/75 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#080911] via-transparent to-black/25" />
 

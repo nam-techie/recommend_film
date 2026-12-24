@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { Check, Lock } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAppearance } from '@/hooks/useAppearance'
@@ -18,6 +19,9 @@ function Switch({ label, hint, checked, locked, onChange }: { label: string; hin
 
 export default function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { plan, allowed, prefs, titleStyle, update } = useAppearance()
+  // The effects stand down when the system asks for less motion; say so instead of looking broken.
+  const [reduced, setReduced] = useState(false)
+  useEffect(() => { setReduced(Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) }, [open])
   const planName = plan === 'ultra' ? 'CinePass Ultra' : plan === 'premium' ? 'CinePass Plus' : 'CinePass'
 
   return (
@@ -27,6 +31,7 @@ export default function AppearanceDialog({ open, onOpenChange }: { open: boolean
           <DialogTitle>Giao diện</DialogTitle>
           <DialogDescription>Gói hiện tại: {planName}. Lựa chọn được lưu trên trình duyệt này.</DialogDescription>
         </DialogHeader>
+        {reduced && <p role="status" className="rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">Máy bạn đang tắt hiệu ứng chuyển động nên các hiệu ứng tạm nghỉ. Windows: Cài đặt → Trợ năng → Hiệu ứng hình ảnh → bật “Hiệu ứng hoạt ảnh”, rồi tải lại trang.</p>}
         <div className="space-y-2">
           <Switch label="Hiệu ứng trình diễn" hint={allowed.showcases.length ? 'Banner và hàng phim chuyển động' : 'Từ CinePass Plus'} checked={prefs.effects} locked={!allowed.showcases.length} onChange={(effects) => update({ effects })} />
           <Switch label="Thẻ thành viên treo dây" hint={allowed.lanyard === 'none' ? 'Từ CinePass Plus' : 'Tự ẩn khi bạn đang xem phim'} checked={prefs.lanyard} locked={allowed.lanyard === 'none'} onChange={(lanyard) => update({ lanyard })} />

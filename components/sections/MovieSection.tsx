@@ -1,8 +1,8 @@
 'use client'
 
-import Link from 'next/link'
 import { useRef, type ReactNode } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { SectionHeading } from '@/components/sections/SectionHeading'
 import { MovieCard } from '@/components/ui/MovieCard'
 import type { Movie } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -26,13 +26,7 @@ export function MovieSection({ title, subtitle, href, movies, ranked, onMovieCli
 
   return (
     <section className="deferred-section group/rail">
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-title-1 text-fg">{title}</h2>
-          {subtitle && <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>}
-        </div>
-        {href && <Link href={href} className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-fg-secondary hover:text-accent-soft">Xem tất cả <ArrowRight className="h-4 w-4" aria-hidden /></Link>}
-      </div>
+      <SectionHeading title={title} subtitle={subtitle} href={href} />
       <div className="relative">
         <div ref={rail} className={cn('movie-rail', ranked && 'movie-rail-ranked')}>
           {movies.map((movie, index) => (

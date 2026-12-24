@@ -65,9 +65,11 @@ export function HoverPreview({ movie, children }: { movie: PreviewMovie; childre
   useEffect(() => {
     if (!box) return
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
+    // Only scrolling that moves the poster matters: the page or a rail around it.
+    const onScroll = (event: Event) => { if (anchor.current && (event.target as Node).contains(anchor.current)) close() }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', close, { passive: true, capture: true })
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('scroll', close, { capture: true }) }
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true })
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('scroll', onScroll, { capture: true }) }
   }, [box, close])
 
   return (
@@ -101,7 +103,7 @@ export function HoverPreview({ movie, children }: { movie: PreviewMovie; childre
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button asChild size="sm" variant="play"><Link href={`/movie/${movie.slug}?watch=1`}><Play className="h-4 w-4 fill-current" />Xem ngay</Link></Button>
               <span onClick={(event) => event.stopPropagation()}><SaveAction movie={movie} /></span>
-              <Button asChild size="sm" variant="glass"><Link href={`/movie/${movie.slug}`}><Info className="h-4 w-4" />Chi tiết</Link></Button>
+              <Button asChild size="icon" variant="glass" className="ml-auto rounded-full"><Link href={`/movie/${movie.slug}`} aria-label={`Chi tiết ${movie.name}`} title="Chi tiết"><Info className="h-4 w-4" /></Link></Button>
             </div>
           </div>
         </div>,
