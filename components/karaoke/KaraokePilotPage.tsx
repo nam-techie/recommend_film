@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { io, Socket } from 'socket.io-client'
 import { useAuth } from '@/components/auth/AuthProvider'
-import { Check, Copy, Download, LogOut, Maximize } from 'lucide-react'
+import { Check, Copy, Download, Heart, ListMusic, LogIn, LogOut, Maximize, Mic2, X } from 'lucide-react'
 import { useKaraokeVoice, VOICE_READY } from '@/hooks/useKaraokeVoice'
 import { useKaraokeAudio, useVocalMonitor } from '@/hooks/useKaraokeAudio'
 import { KaraokeAudioPanel } from './KaraokeAudioPanel'
@@ -10,7 +10,7 @@ import { useKaraokeLibrary } from '@/hooks/useKaraokeLibrary'
 import { KaraokeLibraryPanel } from './KaraokeLibraryPanel'
 import { useKaraokeTitles } from '@/hooks/useKaraokeTitles'
 import { fetchKaraokeYoutubeTitle, karaokeYoutubeId } from '@/lib/karaoke-youtube-title'
-import { StageButton } from './KaraokePrimitives'
+import { ConfirmButton, StageButton } from './KaraokePrimitives'
 import { KaraokeLobby } from './KaraokeLobby'
 import { KaraokePerformanceDesk } from './KaraokePerformanceDesk'
 import { KaraokeRoomPanels, nextSong, type KaraokePanel } from './KaraokeRoomPanels'
@@ -80,7 +80,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
     })
     s.on('room:replaced', () => { mute(); setRoom(null); setError('Phiên đã chuyển sang tab khác.') })
     s.on('room:banned', () => { mute(); player.current?.pauseVideo(); setRoom(null); setError('Bạn đã bị ban khỏi phòng này.') })
-    s.on('room:closed', () => { mute(); player.current?.pauseVideo(); setRoom(null); setError('Phòng đã kết thúc. Quay lại /karaoke để tạo phòng mới.') })
+    s.on('room:closed', () => { mute(); player.current?.pauseVideo(); setRoom(null); setError('Phòng đã kết thúc. Bạn có thể tạo phòng mới ngay bên dưới.') })
     const timer = setInterval(() => void calibrate(), 30000)
     return () => { clearInterval(timer); s.disconnect(); mute() }
   // Auth API functions are recreated on context updates; reconnect only on identity change.
@@ -141,15 +141,16 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
     }
   }
   const pageRef = useRef<HTMLDivElement>(null), mySong = displayRoom ? nextSong(displayRoom) : undefined
+  const leave = () => void run(async () => { mute(); await command(host ? 'room:close' : 'room:leave'); location.href = '/karaoke' })
   const takeTurn = (songId: string) => void run(() => command('performance:prepare', { songId }))
   const sing = async () => { await command('performance:start', { performanceId: p?.performanceId }); player.current?.playVideo() }
   const disabled = busy || !connected
   return <div ref={pageRef} className={styles.page} data-room={!!room && tab==='room'}>
-    <nav className={`${styles.row} ${styles.tabs}`} aria-label="Karaoke"><StageButton aria-pressed={tab==='room'} onClick={()=>setTab('room')}>Phòng hát</StageButton><StageButton aria-pressed={tab==='favorites'} onClick={()=>setTab('favorites')}>Yêu thích</StageButton><StageButton aria-pressed={tab==='playlists'} onClick={()=>setTab('playlists')}>Playlist của tôi</StageButton></nav>
-    <header className={styles.header}><div><h1>Karaoke cùng bạn bè</h1><p>Chọn bài. Bật mic. Cùng nhau lên sân khấu.</p></div><span className={styles.pilotBadge}>Bản thử riêng · tối đa 4 người</span></header>
-    {error && <p role="alert" className={styles.error}>{error}</p>}
-    {personal.loadError && <p role="alert" className={styles.error}>{personal.loadError} Hãy bấm Tải lại trong thư viện.</p>}
-    {tab!=='room' && (auth.user ? <KaraokeLibraryPanel library={personal.library} loading={personal.loading} playlistMode={tab==='playlists'} remaining={20-(room?.queue.length || 0)} canQueue={!!room && connected} busy={busy} mutate={personal.mutate} reload={personal.reload} exportSongs={personal.exportSongs} enqueue={songs=>command('queue:add-many',{songs})} run={run}/> : <p>Hãy đăng nhập trong Phòng hát để mở thư viện riêng.</p>)}
+    <nav className={`${styles.panelTabs} ${styles.tabs}`} aria-label="Karaoke"><button type="button" aria-pressed={tab==='room'} onClick={()=>setTab('room')}><Mic2 size={16} aria-hidden="true" />Phòng hát</button><button type="button" aria-pressed={tab==='favorites'} onClick={()=>setTab('favorites')}><Heart size={16} aria-hidden="true" />Yêu thích</button><button type="button" aria-pressed={tab==='playlists'} onClick={()=>setTab('playlists')}><ListMusic size={16} aria-hidden="true" />Playlist</button></nav>
+    {tab==='room' && !room && <header className={styles.header}><div><h1>Karaoke cùng bạn bè</h1><p>Chọn bài. Bật mic. Cùng nhau lên sân khấu.</p></div><span className={styles.pilotBadge}>Bản thử riêng · tối đa 4 người</span></header>}
+    {error && <div role="alert" className={styles.error}><p>{error}</p><StageButton quiet className={styles.iconAction} aria-label="Đóng thông báo" onClick={() => setError('')}><X size={16} aria-hidden="true" /></StageButton></div>}
+    {personal.loadError && <p role="alert" className={styles.error}>{personal.loadError} Hãy bấm nút tải lại trong thư viện.</p>}
+    {tab!=='room' && (auth.user ? <KaraokeLibraryPanel library={personal.library} loading={personal.loading} playlistMode={tab==='playlists'} remaining={20-(room?.queue.length || 0)} canQueue={!!room && connected} busy={busy} mutate={personal.mutate} reload={personal.reload} exportSongs={personal.exportSongs} enqueue={songs=>command('queue:add-many',{songs})} run={run}/> : <div className={styles.emptyList}><Heart size={28} strokeWidth={1.5} aria-hidden="true" /><p>Đăng nhập để lưu bài yêu thích và tạo playlist của riêng bạn.</p><StageButton primary disabled={auth.loading || busy} onClick={() => void run(() => auth.signInWithGoogle())}><LogIn size={18} aria-hidden="true" />Đăng nhập bằng Google</StageButton></div>)}
     <div className={styles.roomView} hidden={tab!=='room'}>
     {!room ? <KaraokeLobby signedIn={!!auth.user} loading={auth.loading} connected={connected} busy={busy} name={name} setName={setName} joinId={joinId} setJoinId={setJoinId}
       signIn={() => void run(() => auth.signInWithGoogle())}
@@ -158,7 +159,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
       <div className={styles.roomHeader}><div className={styles.roomInfo}><h2>{room.name}</h2><p className={styles.connection} data-connected={connected}>{connected ? 'Đã kết nối' : 'Mất kết nối · mic đã tắt'} · Phòng {room.id}</p></div><div className={styles.row}>
         <StageButton onClick={()=>void run(async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await pageRef.current?.requestFullscreen()})}><Maximize size={16} aria-hidden="true" />Toàn màn hình</StageButton>
         <StageButton onClick={() => void run(async () => { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000) })} disabled={busy}>{copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}<span aria-live="polite">{copied ? 'Đã chép link' : 'Mời bạn bè'}</span></StageButton>
-        <StageButton quiet disabled={disabled} onClick={() => void run(async () => { mute(); await command(host ? 'room:close' : 'room:leave'); location.href = '/karaoke' })}><LogOut size={16} aria-hidden="true" />{host ? 'Đóng phòng' : 'Rời phòng'}</StageButton>
+        {host ? <ConfirmButton quiet disabled={disabled} confirm="Bấm lần nữa để đóng phòng" onConfirm={leave}><LogOut size={16} aria-hidden="true" />Đóng phòng</ConfirmButton> : <StageButton quiet disabled={disabled} onClick={leave}><LogOut size={16} aria-hidden="true" />Rời phòng</StageButton>}
       </div></div>
       <div className={styles.layout}>
         <KaraokePerformanceDesk room={displayRoom!} uid={auth.user?.uid} tracks={tracks} own={own} host={host} disabled={disabled} mic={mic} pending={pending} micError={micError} voiceReady={voiceState === VOICE_READY} mount={mount} stageRef={stageRef}
@@ -175,7 +176,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
         <KaraokeRoomPanels panel={panel} setPanel={setPanel} audio={<KaraokeAudioPanel audio={audio} notice={monitorNotice} unlock={() => void run(audio.unlock)}
           friends={p && p.state !== 'ended' ? [p.singerMemberId, p.duetMemberId].filter((id): id is string => !!id && id !== auth.user?.uid).map(id => ({ id, name: displayRoom!.members[id]?.displayName || 'Thành viên' })) : []} friendVolumes={participantVolumes} setFriendVolume={(id, value) => setParticipantVolumes(old => ({ ...old, [id]: value }))}
           delay={p && !own ? { value: draftOffset, onChange: setDraftOffset, apply: applyOffset } : undefined} />}
-          room={displayRoom!} host={host} uid={auth.user?.uid} library={personal.library} favorite={song=>void run(async()=>{setQueueNotice('');await personal.favorite(song);setQueueNotice('Đã cập nhật Yêu thích.')})} command={(event,data)=>void run(()=>command(event,data))} link={link} setLink={setLink} label={label} setLabel={setLabel} disabled={disabled} queueNotice={queueNotice}
+          room={displayRoom!} host={host} uid={auth.user?.uid} library={personal.library} favorite={song=>void run(async()=>{await personal.favorite(song)})} command={(event,data)=>void run(()=>command(event,data))} link={link} setLink={setLink} label={label} setLabel={setLabel} disabled={disabled} queueNotice={queueNotice}
           add={() => void run(async () => { const id = karaokeYoutubeId(link); const title = label.trim() || (id ? await fetchKaraokeYoutubeTitle(id) : null) || ''; await command('queue:add', { url: link, label: title }); setLink(''); setLabel('') })}
           select={takeTurn}
           move={(id, direction) => void run(() => command('queue:move', { id, direction }))}
@@ -184,10 +185,10 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
       </div>
     </>}
     </div>
-    <details className={styles.diagnostics}><summary>Chẩn đoán và đánh giá buổi thử</summary><div>
+    {(room || stats.current.samples.length > 0) && <details className={styles.diagnostics}><summary>Chẩn đoán và đánh giá buổi thử</summary><div>
       {p?.state === 'ended' && <section className={styles.ratings}><h2>Đánh giá lượt vừa hát</h2><label>Khớp nhạc–giọng<select value={syncRating} onChange={e => setSyncRating(+e.target.value)}>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</select></label><label>Chất lượng giọng<select value={voiceRating} onChange={e => setVoiceRating(+e.target.value)}>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</select></label><StageButton onClick={() => { stats.current.ratings = stats.current.ratings.filter(r => r.performanceId !== p.performanceId); stats.current.ratings.push({ performanceId: p.performanceId, sync: syncRating, voice: voiceRating }); setDiagnostic('Đã lưu đánh giá tại máy này.') }}>Lưu đánh giá</StageButton></section>}
       <p role="status">{diagnostic}</p><p>Buffering: {stats.current.buffering} · Kết nối lại: {stats.current.reconnects} · Seek sửa: {stats.current.corrections}</p>
       <p>RTT không phải độ trễ giọng hát một chiều. Không ghi âm.</p><StageButton onClick={exportStats}><Download size={16} aria-hidden="true" />Xuất kết quả JSON</StageButton>
-    </div></details>
+    </div></details>}
   </div>
 }

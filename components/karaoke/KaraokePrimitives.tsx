@@ -1,7 +1,7 @@
 'use client'
 
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react'
-import { useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { LoaderCircle, Volume2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import styles from './KaraokeStage.module.css'
@@ -10,6 +10,13 @@ export function StageButton({ children, primary, quiet, working, className = '',
   return <Button type="button" {...props} variant={primary ? 'default' : quiet ? 'ghost' : 'outline'} aria-busy={working || undefined} className={`${styles.button} ${primary ? styles.primary : ''} ${className}`}>
     {working && <LoaderCircle className={styles.spinner} aria-hidden="true" size={18} />}{children}
   </Button>
+}
+
+/** Asks once more in place, for actions that cannot be taken back. */
+export function ConfirmButton({ confirm, onConfirm, children, className = '', ...props }: Parameters<typeof StageButton>[0] & { confirm: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => { if (!armed) return; const timer = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(timer) }, [armed])
+  return <StageButton {...props} className={`${className} ${armed ? styles.danger : ''}`} onBlur={() => setArmed(false)} onClick={() => { setArmed(!armed); if (armed) onConfirm() }}>{armed ? confirm : children}</StageButton>
 }
 
 export function VolumeSlider({ label, value, onChange, icon = <Volume2 size={18} aria-hidden="true" /> }: { label: string; value: number; onChange: (n: number) => void; icon?: ReactNode }) {
