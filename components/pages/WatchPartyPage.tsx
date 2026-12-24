@@ -3,12 +3,7 @@
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import CinemaLiveOverlay from '@/components/cinema/CinemaLiveOverlay'
 import { isVipSeat } from '@/lib/cinema-layout'
-import CinemaPartyTools from '@/components/cinema/CinemaPartyTools'
-import CinemaThemePicker from '@/components/cinema/CinemaThemePicker'
-import RoomManagementPanel from '@/components/cinema/RoomManagementPanel'
-import { RemotePairingPanel } from '@/components/remote/RemotePairingPanel'
 
 import { useRouter } from 'next/navigation'
 import {
@@ -37,7 +32,6 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
-import { WatchPartyFriendInviteDialog } from '@/components/account/WatchPartyFriendInviteDialog'
 
 import { Badge } from '@/components/ui/badge'
 import { MembershipBadge } from '@/components/monetization/MembershipBadge'
@@ -45,7 +39,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { SectionHeader } from '@/components/ui/SectionHeader'
-import { SyncedHlsPlayer } from '@/components/ui/SyncedHlsPlayer'
 import {
   clearWatchPartySession,
   closeOwnedWatchParty,
@@ -75,6 +68,15 @@ import { cn } from '@/lib/utils'
 import { GithubRepoControl } from '@/components/GithubRepoControl'
 import type { PlaybackGrantDescriptor } from '@/lib/analytics'
 import type { WatchAccessResponse } from '@/lib/monetization'
+
+// Only needed inside a room: keeps hls.js and the room panels out of the lobby bundle.
+const SyncedHlsPlayer = dynamic(() => import('@/components/ui/SyncedHlsPlayer').then((module) => module.SyncedHlsPlayer), { ssr: false, loading: () => <div className="aspect-video w-full animate-pulse bg-surface-2" /> })
+const CinemaLiveOverlay = dynamic(() => import('@/components/cinema/CinemaLiveOverlay'), { ssr: false })
+const CinemaPartyTools = dynamic(() => import('@/components/cinema/CinemaPartyTools'), { ssr: false })
+const CinemaThemePicker = dynamic(() => import('@/components/cinema/CinemaThemePicker'), { ssr: false })
+const RoomManagementPanel = dynamic(() => import('@/components/cinema/RoomManagementPanel'), { ssr: false })
+const RemotePairingPanel = dynamic(() => import('@/components/remote/RemotePairingPanel').then((module) => module.RemotePairingPanel), { ssr: false })
+const WatchPartyFriendInviteDialog = dynamic(() => import('@/components/account/WatchPartyFriendInviteDialog').then((module) => module.WatchPartyFriendInviteDialog), { ssr: false })
 
 const normalizeRoom = (value: string) => {
   const trimmed = value.trim()
