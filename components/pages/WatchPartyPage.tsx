@@ -148,11 +148,11 @@ const ChatPanel = memo(function ChatPanel({
       })}
       <div ref={endRef} />
     </div>
-    {!nearChatEnd && <Button size="sm" onClick={() => { onNearEndChange(true); endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }} className="absolute bottom-20 left-1/2 z-10 h-8 -translate-x-1/2 rounded-full bg-accent-strong px-3 text-xs shadow-lg hover:bg-accent">Tin nhắn mới</Button>}
+    {!nearChatEnd && <Button size="sm" onClick={() => { onNearEndChange(true); endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }} className="absolute bottom-20 left-1/2 z-10 h-8 -translate-x-1/2 rounded-full px-3 text-xs shadow-lg">Tin nhắn mới</Button>}
     <form onSubmit={onSubmit} className="shrink-0 border-t border-white/10 bg-surface-1 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-bg p-1.5 focus-within:border-accent/70">
         <Input value={message} onChange={(event) => onMessageChange(event.target.value)} maxLength={200} disabled={!canChat || !isConnected || sending} placeholder={canChat ? 'Nhắn gì đó…' : 'Cần CinePass Plus để chat'} aria-label="Tin nhắn" className="h-10 border-0 bg-transparent shadow-none focus-visible:ring-0" />
-        <Button size="icon" type="submit" aria-label="Gửi tin nhắn" title="Gửi tin nhắn" disabled={!canChat || !message.trim() || !isConnected || sending} className="h-10 w-10 shrink-0 rounded-lg bg-accent-strong hover:bg-accent"><Send className="h-4 w-4" /></Button>
+        <Button size="icon" type="submit" aria-label="Gửi tin nhắn" title="Gửi tin nhắn" disabled={!canChat || !message.trim() || !isConnected || sending} className="h-10 w-10 shrink-0 rounded-lg"><Send className="h-4 w-4" /></Button>
       </div>
       {messageError && <p className="mt-2 text-xs text-bad">{messageError}</p>}
     </form>

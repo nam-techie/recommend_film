@@ -76,9 +76,92 @@
     --danger-foreground: 0 0% 100%;
     --surface: var(--surface-1);
     --text: var(--fg);
-    --border: 227 20% 17%;
-    --input: 227 20% 17%;
+    --border: var(--surface-3);
+    --input: var(--surface-3);
     --ring: var(--accent);
+  }
+
+  /* ------------------------------------------------------------------------
+     Bộ màu của cả trang (Plus 3 bộ, Ultra 6 bộ). Cùng tên với màu rạp 3D.
+     Đặt data-theme lên <html> là đổi cả trang; đặt lên một ô nhỏ thì chỉ ô đó
+     đổi, bảng chọn màu dùng cách này để cho xem trước.
+     tests/site-theme.test.ts tính lại độ tương phản của từng bộ.
+     --------------------------------------------------------------------- */
+  [data-theme='default'] {
+    --bg: 225 33% 5%;
+    --surface-1: 228 26% 8%;
+    --surface-2: 228 22% 12%;
+    --surface-3: 227 20% 17%;
+    --fg-muted: 220 16% 66%;
+    --accent: 292 84% 61%;
+    --accent-strong: 280 76% 53%;
+    --accent-soft: 292 84% 76%;
+    --accent-fg: 0 0% 100%;
+  }
+
+  /* Cổ điển: gỗ nâu, đèn đồng */
+  [data-theme='classic'] {
+    --bg: 18 28% 5%;
+    --surface-1: 16 24% 8%;
+    --surface-2: 15 21% 12%;
+    --surface-3: 15 19% 18%;
+    --fg-muted: 30 14% 67%;
+    --accent: 37 68% 57%;
+    --accent-strong: 26 62% 38%;
+    --accent-soft: 40 82% 74%;
+    --accent-fg: 22 50% 7%;
+  }
+
+  /* Đêm xanh: xanh mực, ánh lạnh */
+  [data-theme='midnight'] {
+    --bg: 219 52% 6%;
+    --surface-1: 218 42% 9%;
+    --surface-2: 217 37% 14%;
+    --surface-3: 216 32% 20%;
+    --fg-muted: 215 20% 69%;
+    --accent: 211 94% 65%;
+    --accent-strong: 221 76% 50%;
+    --accent-soft: 208 98% 80%;
+    --accent-fg: 220 70% 7%;
+  }
+
+  /* Neon: tím than, xanh ngọc */
+  [data-theme='neon'] {
+    --bg: 270 42% 6%;
+    --surface-1: 267 34% 9%;
+    --surface-2: 265 30% 14%;
+    --surface-3: 263 27% 20%;
+    --fg-muted: 264 16% 70%;
+    --accent: 171 82% 48%;
+    --accent-strong: 266 68% 55%;
+    --accent-soft: 169 84% 70%;
+    --accent-fg: 175 70% 6%;
+  }
+
+  /* Thiên hà: tím xanh đêm */
+  [data-theme='galaxy'] {
+    --bg: 238 46% 7%;
+    --surface-1: 239 36% 10%;
+    --surface-2: 239 31% 15%;
+    --surface-3: 239 27% 22%;
+    --fg-muted: 236 20% 72%;
+    --accent: 249 92% 76%;
+    --accent-strong: 249 62% 54%;
+    --accent-soft: 248 96% 85%;
+    --accent-fg: 244 60% 9%;
+  }
+
+  /* Retro: nâu đất, xanh olive */
+  [data-theme='retro'] {
+    --bg: 40 26% 5%;
+    --surface-1: 39 21% 8%;
+    --surface-2: 38 18% 12%;
+    --surface-3: 37 16% 18%;
+    --fg-muted: 42 13% 67%;
+    --accent: 74 50% 54%;
+    --accent-strong: 84 44% 30%;
+    --accent-soft: 72 62% 73%;
+    --accent-fg: 78 60% 6%;
   }
 }
 
@@ -385,6 +468,9 @@
 }
 
 /* --- Buttons ------------------------------------------------------------- */
+/* Nền accent-strong luôn tối, nên chữ trên nó luôn trắng dù bộ màu nào. */
+.bg-accent-strong:not(:hover) { color: #fff; }
+
 .btn-shine {
   position: relative;
   isolation: isolate;

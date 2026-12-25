@@ -27,7 +27,7 @@ export default function Footer() {
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
           <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-accent-strong"><Film className="h-5 w-5 text-accent-fg" aria-hidden /></span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent"><Film className="h-5 w-5 text-accent-fg" aria-hidden /></span>
               <p className="text-xl font-black tracking-tight">CineMind</p>
             </div>
             <p className="mt-4 max-w-sm text-sm leading-6 text-fg-muted">Tìm phim hợp tâm trạng, lưu lại phim thích và xem cùng bạn bè. Phim được tổng hợp từ nguồn công khai, CineMind không lưu video.</p>

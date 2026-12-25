@@ -24,7 +24,7 @@ export function MovieLibraryActions({ movie, compact = false }: { movie: { slug:
     <div className="flex flex-wrap gap-2">
       {actions.map(({ label, on, icon: Icon, active, save }) => compact
         ? <Button key={label} size="sm" variant={active ? 'default' : 'outline'} aria-pressed={active} disabled={account.degraded} onClick={() => void account.updateMovieLibrary(input, save)}><Icon className={cn('h-4 w-4', active && 'fill-current')} aria-hidden />{active ? on : label}</Button>
-        : <Button key={label} variant="glass" aria-label={label} aria-pressed={active} title={active ? on : label} disabled={account.degraded} onClick={() => void account.updateMovieLibrary(input, save)} className={cn('h-12 w-12 rounded-full p-0', active && 'border-accent bg-accent text-accent-fg hover:bg-accent-strong')}><Icon className={cn('h-5 w-5', active && Icon !== Check && 'fill-current')} aria-hidden /></Button>)}
+        : <Button key={label} variant="glass" aria-label={label} aria-pressed={active} title={active ? on : label} disabled={account.degraded} onClick={() => void account.updateMovieLibrary(input, save)} className={cn('h-12 w-12 rounded-full p-0', active && 'border-accent bg-accent text-accent-fg hover:bg-accent/85')}><Icon className={cn('h-5 w-5', active && Icon !== Check && 'fill-current')} aria-hidden /></Button>)}
     </div>
   )
 }

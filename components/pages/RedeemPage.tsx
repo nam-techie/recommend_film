@@ -4,13 +4,15 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import Image from 'next/image'
 import { Clapperboard, Loader2, Mic2, Ticket } from 'lucide-react'
 import Link from '@/components/AppLink'
+import { ThemeSwatches } from '@/components/appearance/ThemeSwatches'
 import { AuthDialog } from '@/components/auth/AuthDialog'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAppearance } from '@/hooks/useAppearance'
 import { useEntitlement } from '@/hooks/useEntitlement'
 import { codeFromHash } from '@/lib/gift-link'
-import { isDiscountCodeValid, normalizeDiscountCode, PLAN_DEFINITIONS, type AccountEntitlement, type DiscountQuote } from '@/lib/monetization'
+import { getPlanCapabilities, isDiscountCodeValid, normalizeDiscountCode, PLAN_DEFINITIONS, type AccountEntitlement, type DiscountQuote } from '@/lib/monetization'
 
 const cycleLabel = { monthly: '1 tháng', annual: '1 năm' }
 const formatDay = (time: number) => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long' }).format(time)
@@ -43,6 +45,7 @@ function TicketCard({ title, detail, code, torn }: { title: string; detail: stri
 export function RedeemPage() {
   const { user, loading: authLoading } = useAuth()
   const { entitlement, refresh } = useEntitlement()
+  const { prefs, update } = useAppearance()
   const member = user && !user.isAnonymous ? user : null
   const [code, setCode] = useState('')
   const [draft, setDraft] = useState('')
@@ -115,7 +118,8 @@ export function RedeemPage() {
         {received ? (
           <>
             <h1 className="text-title-1 text-fg">Nhận vé xong, chúc bạn xem vui</h1>
-            <p className="mt-3 text-base leading-7 text-fg-secondary">Tài khoản của bạn có {PLAN_DEFINITIONS[received.plan].name}{received.expiresAt ? <> đến <strong className="text-fg">{formatDay(received.expiresAt)}</strong></> : null}. Thử ngay vài thứ chỉ gói này mới có:</p>
+            <p className="mt-3 text-base leading-7 text-fg-secondary">Tài khoản của bạn có {PLAN_DEFINITIONS[received.plan].name}{received.expiresAt ? <> đến <strong className="text-fg">{formatDay(received.expiresAt)}</strong></> : null}. Chọn màu cho trang của bạn, cả trang đổi theo ngay:</p>
+            <div className="mt-5"><ThemeSwatches label="Màu của trang" allowed={getPlanCapabilities(received.plan).cinema.themes} value={prefs.theme} onPick={(theme) => update({ theme })} /></div>
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Link href="/watch-party/demo-3d" className="flex min-h-16 items-center gap-3 rounded-lg border border-border bg-surface-1 px-4 font-semibold text-fg transition-colors hover:border-accent/50"><Clapperboard className="h-5 w-5 text-accent-soft" aria-hidden />Vào rạp 3D</Link>
               <Link href="/karaoke" className="flex min-h-16 items-center gap-3 rounded-lg border border-border bg-surface-1 px-4 font-semibold text-fg transition-colors hover:border-accent/50"><Mic2 className="h-5 w-5 text-accent-soft" aria-hidden />Mở phòng karaoke</Link>

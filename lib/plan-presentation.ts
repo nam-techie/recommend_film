@@ -1,10 +1,10 @@
 import { getPlanCapabilities } from './plan-capabilities.mjs'
 import type { AccountPlan } from './plan-capability-types'
 
-export const PLAN_POSITIONING: Record<AccountPlan, { headline: string; roadmap: string }> = {
-  normal: { headline: 'Khám phá CineMind', roadmap: 'Hồ sơ, lịch sử, danh sách phim và cộng đồng luôn miễn phí.' },
-  premium: { headline: 'CineMind hiểu gu của bạn', roadmap: 'Matching gu nhóm nâng cao đang trong roadmap. Chưa bao gồm trong quyền lợi đang mở.' },
-  ultra: { headline: 'Rạp phim riêng của bạn', roadmap: 'Lịch Movie Night, co-host và Guest Pass đang được thử nghiệm.' },
+export const PLAN_POSITIONING: Record<AccountPlan, string> = {
+  normal: 'Khám phá CineMind',
+  premium: 'CineMind hiểu gu của bạn',
+  ultra: 'Rạp phim riêng của bạn',
 }
 
 export function getPersonalizationBenefit(plan: AccountPlan): string {
@@ -14,25 +14,25 @@ export function getPersonalizationBenefit(plan: AccountPlan): string {
     : 'Gợi ý theo phim đã xem'
 }
 
-// Only verified UI benefits belong here. Remote handset source exists, but its
+// Only verified UI benefits belong here, the ones people notice first at the top. Remote handset source exists, but its
 // current iteration has not run verification; keep it out of sales highlights.
 export function getPlanHighlights(plan: AccountPlan): string[] {
   const c = getPlanCapabilities(plan)
-  const benefits = [
-    c.moviesPerDay === null ? 'Xem phim không giới hạn' : `${c.moviesPerDay} phim/ngày · ${c.episodesPerMoviePerDay} tập/phim/ngày`,
-    'Danh sách phim, lịch sử, hồ sơ và cộng đồng',
-    getPersonalizationBenefit(plan),
-    c.personalization.movieDna === 'preview' ? 'Gu phim: xem trước 2 thể loại' : c.personalization.movieDna === 'advanced' ? 'Gu phim: thể loại, giờ xem và thay đổi gần đây' : 'Gu phim: thể loại, giờ xem và mức xem hết',
-    c.canCreateRoom ? `Tạo phòng ${c.roomAccessModes.length > 1 ? 'công khai, link hoặc mật khẩu' : 'bằng link'} · ${c.roomMaxMembers} người` : 'Vào phòng xem chung, nhắn tin và thả biểu cảm',
-    c.cinema.vipCharacter ? 'Nhân vật VIP và ghế VIP trong rạp 3D' : 'Vào rạp 3D với nhân vật cơ bản',
-    `Thẻ chia sẻ · ${c.identity.shareCardThemes.length} phong cách`,
-  ]
-  benefits.push(c.personalization.smartLists ? 'Danh sách phim tự cập nhật theo điều kiện' : 'Danh sách phim tự tạo, riêng tư')
-  if (c.canUseVoice) benefits.push('Bật mic tại ghế VIP khi chủ phòng cho phép')
-  if (c.appearance.showcases.length) benefits.push(c.appearance.liquidGlass ? 'Giao diện VIP: mọi hiệu ứng trình diễn, kính lỏng, thẻ vàng' : 'Giao diện Plus: trình diễn phim 3D, kiểu chữ, thẻ thành viên')
   const cadence = c.affiliate.everyEligibleSessions
-  benefits.push(cadence === null ? 'Không có quảng cáo từ CineMind' : cadence === 1 ? 'Có quảng cáo trước phim' : `Ít quảng cáo hơn: ${cadence} lần xem mới có một lần`)
-  return benefits
+  return [
+    c.moviesPerDay === null ? 'Xem phim không giới hạn' : `${c.moviesPerDay} phim/ngày · ${c.episodesPerMoviePerDay} tập/phim/ngày`,
+    c.canCreateRoom ? `Mở phòng xem chung ${c.roomMaxMembers} người, ${c.roomAccessModes.length > 1 ? 'công khai, bằng link hoặc có mật khẩu' : 'vào bằng link'}` : 'Vào phòng xem chung, nhắn tin và thả biểu cảm',
+    c.cinema.vipCharacter ? 'Nhân vật VIP và ghế VIP trong rạp 3D' : 'Vào rạp 3D với nhân vật cơ bản',
+    ...(c.cinema.themes.length > 1 ? [`${c.cinema.themes.length} bộ màu cho cả trang và rạp 3D`] : []),
+    ...(c.canUseVoice ? ['Bật mic nói chuyện khi ngồi ghế VIP'] : []),
+    cadence === null ? 'Không có quảng cáo từ CineMind' : cadence === 1 ? 'Có quảng cáo trước phim' : `Ít quảng cáo hơn: ${cadence} lần xem mới có một lần`,
+    ...(c.appearance.showcases.length ? [c.appearance.liquidGlass ? 'Banner và hàng phim chuyển động, kính lỏng, thẻ thành viên vàng' : 'Hàng phim chuyển động, kiểu chữ riêng, thẻ thành viên'] : []),
+    c.personalization.movieDna === 'preview' ? 'Gu phim: xem trước 2 thể loại' : c.personalization.movieDna === 'advanced' ? 'Gu phim: thể loại, giờ xem và thay đổi gần đây' : 'Gu phim: thể loại, giờ xem và mức xem hết',
+    getPersonalizationBenefit(plan),
+    c.personalization.smartLists ? 'Danh sách phim tự cập nhật theo điều kiện' : 'Danh sách phim tự tạo, riêng tư',
+    `Thẻ chia sẻ · ${c.identity.shareCardThemes.length} phong cách`,
+    'Lịch sử xem, hồ sơ và cộng đồng',
+  ]
 }
 
 export interface CapabilityOverviewRow {

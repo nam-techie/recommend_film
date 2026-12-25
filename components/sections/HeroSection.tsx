@@ -8,8 +8,10 @@ import { MovieImage } from '@/components/ui/MovieImage'
 import { TitleText } from '@/components/effects/TitleText'
 import { LiquidGlass } from '@/components/effects/LiquidGlass'
 import { Button } from '@/components/ui/button'
+import { useAppearance } from '@/hooks/useAppearance'
 import { useShowcase } from '@/hooks/useShowcase'
 import { episodeLabel, getImageUrl, movieScore, type Movie } from '@/lib/api'
+import { SITE_THEMES } from '@/lib/appearance'
 import imageLoader, { sameOriginImage } from '@/lib/image-loader'
 import { cn } from '@/lib/utils'
 
@@ -23,6 +25,7 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
   const [userPaused, setUserPaused] = useState(false)
   const touchStart = useRef<number | null>(null)
   const morph = useShowcase('morph')
+  const { theme } = useAppearance()
   const [morphReady, setMorphReady] = useState(false)
   const slides = useMemo(() => movies.map((item) => ({ image: sameOriginImage(picture(item), 1600) })), [movies])
   useEffect(() => { if (!morph) setMorphReady(false) }, [morph])
@@ -76,7 +79,7 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
       {/* Sits over the plain picture and only shows once it has drawn, so there is no dark flash. */}
       {morph && slides.length > 1 && (
         <div className={cn('absolute inset-0 transition-opacity duration-500', morphReady ? 'opacity-100' : 'opacity-0')}>
-          <MorphSlider items={slides} activeIndex={currentIndex} onReady={() => setMorphReady(true)} radius={0} drift={0.2} overlayColor="#070910" showCaptions={false} showControls={false} showIndicators={false} />
+          <MorphSlider items={slides} activeIndex={currentIndex} onReady={() => setMorphReady(true)} radius={0} drift={0.2} overlayColor={SITE_THEMES[theme].bg} showCaptions={false} showControls={false} showIndicators={false} />
         </div>
       )}
       <div className="absolute inset-0 hidden bg-gradient-to-r from-bg via-bg/60 to-transparent lg:block" />

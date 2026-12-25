@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { useAppearance } from '@/hooks/useAppearance'
+import { SITE_THEMES } from '@/lib/appearance'
 
 const MaskedHeading = dynamic(() => import('@/components/effects/MaskedHeading'), { ssr: false })
 const DepthText = dynamic(() => import('@/components/effects/DepthText'), { ssr: false })
@@ -54,7 +55,7 @@ function Rotating({ names }: { names: string[] }) {
 
 /** A film title drawn in the style picked in "Giao diện". Screen readers always get the plain text. */
 export function TitleText({ text, otherText, image }: { text: string; otherText?: string; image: string }) {
-  const { titleStyle } = useAppearance()
+  const { titleStyle, theme } = useAppearance()
   if (titleStyle === 'default') return <>{text}</>
   const title = text.normalize('NFC')
 
@@ -64,7 +65,7 @@ export function TitleText({ text, otherText, image }: { text: string; otherText?
       <span aria-hidden="true" className="block">
         {/* The glow edges only the outer shape; an SVG stroke would also draw the overlaps inside each letter. */}
         {titleStyle === 'masked' && <span className="block [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_3px_8px_rgb(0_0_0/0.7))]"><MaskedHeading tag="span" text={title} src={image} align="left" weight={900} textScale={titleScale(title)} tracking={-0.015} brightness={1.7} saturation={1.4} reveal="none" drift={0} trigger="mount" className="block" /></span>}
-        {titleStyle === 'depth' && <DepthText text={title} fontSize={DISPLAY_SIZE} layers={16} depth={1.3} faceColor="#f8fafc" depthColor="#a21caf" className="text-left" />}
+        {titleStyle === 'depth' && <DepthText text={title} fontSize={DISPLAY_SIZE} layers={16} depth={1.3} faceColor="#f8fafc" depthColor={SITE_THEMES[theme].strong} className="text-left" />}
         {titleStyle === 'fuzzy' && titleLines(title).map((line, index) => <span key={index} className="block" style={{ marginLeft: -41 }}><FuzzyText fontSize={DISPLAY_SIZE} fuzzRange={16} baseIntensity={0.12} hoverIntensity={0.45}>{line}</FuzzyText></span>)}
         {titleStyle === 'rotating' && <Rotating names={[...new Set([title, otherText?.normalize('NFC') || title])]} />}
       </span>

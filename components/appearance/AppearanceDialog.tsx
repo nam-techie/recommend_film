@@ -4,6 +4,7 @@ import Link from '@/components/AppLink'
 import { useEffect, useState } from 'react'
 import { Check, Lock } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ThemeSwatches } from '@/components/appearance/ThemeSwatches'
 import { useAppearance } from '@/hooks/useAppearance'
 import { TITLE_STYLES } from '@/lib/appearance'
 import { cn } from '@/lib/utils'
@@ -18,7 +19,7 @@ function Switch({ label, hint, checked, locked, onChange }: { label: string; hin
 }
 
 export default function AppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { plan, allowed, prefs, titleStyle, update } = useAppearance()
+  const { plan, allowed, themes, prefs, titleStyle, theme, update } = useAppearance()
   // The effects stand down when the system asks for less motion; say so instead of looking broken.
   const [reduced, setReduced] = useState(false)
   useEffect(() => { setReduced(Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) }, [open])
@@ -29,11 +30,15 @@ export default function AppearanceDialog({ open, onOpenChange }: { open: boolean
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Giao diện</DialogTitle>
-          <DialogDescription>Gói hiện tại: {planName}. Lựa chọn được lưu trên trình duyệt này.</DialogDescription>
+          <DialogDescription>Bạn đang dùng {planName}. Lựa chọn được nhớ trên máy này.</DialogDescription>
         </DialogHeader>
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-fg">Màu của trang</h3>
+          <ThemeSwatches label="Màu của trang" allowed={themes} value={theme} onPick={(next) => update({ theme: next })} />
+        </div>
         {reduced && <p role="status" className="rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">Máy bạn đang tắt hiệu ứng chuyển động nên các hiệu ứng tạm nghỉ. Bấm phím Windows + U → Hiệu ứng hình ảnh (Visual effects) → bật Hiệu ứng hoạt ảnh (Animation effects), rồi tải lại trang.</p>}
         <div className="space-y-2">
-          <Switch label="Hiệu ứng trình diễn" hint={allowed.showcases.length ? 'Banner và hàng phim chuyển động' : 'Từ CinePass Plus'} checked={prefs.effects} locked={!allowed.showcases.length} onChange={(effects) => update({ effects })} />
+          <Switch label="Hiệu ứng trình diễn" hint={allowed.showcases.length ? 'Banner và hàng phim chuyển động, chỉ trên máy tính' : 'Từ CinePass Plus'} checked={prefs.effects} locked={!allowed.showcases.length} onChange={(effects) => update({ effects })} />
           <Switch label="Thẻ thành viên treo dây" hint={allowed.lanyard === 'none' ? 'Từ CinePass Plus' : 'Bấm để lật, kéo đi khắp nơi, nhấn đúp vào dây để cất'} checked={prefs.lanyard} locked={allowed.lanyard === 'none'} onChange={(lanyard) => update({ lanyard })} />
         </div>
         <fieldset>
@@ -50,7 +55,7 @@ export default function AppearanceDialog({ open, onOpenChange }: { open: boolean
             })}
           </div>
         </fieldset>
-        {plan !== 'ultra' && <Link href="/pricing" onClick={() => onOpenChange(false)} className="text-sm font-semibold text-accent-soft underline underline-offset-4">Xem gói để mở thêm hiệu ứng</Link>}
+        {plan !== 'ultra' && <p className="text-sm text-fg-secondary"><Link href="/pricing" onClick={() => onOpenChange(false)} className="font-semibold text-accent-soft underline underline-offset-4">Xem Ultra có gì</Link> hoặc <Link href="/redeem" onClick={() => onOpenChange(false)} className="font-semibold text-accent-soft underline underline-offset-4">nhập mã vé</Link> để mở hết.</p>}
       </DialogContent>
     </Dialog>
   )

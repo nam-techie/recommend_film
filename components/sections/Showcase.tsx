@@ -8,7 +8,9 @@ import { Info, Play } from 'lucide-react'
 import { MovieSection, type MovieSectionProps } from '@/components/sections/MovieSection'
 import { SectionHeading } from '@/components/sections/SectionHeading'
 import { Button } from '@/components/ui/button'
+import { useAppearance } from '@/hooks/useAppearance'
 import { useNearViewport, useShowcase } from '@/hooks/useShowcase'
+import { SITE_THEMES } from '@/lib/appearance'
 import { episodeLabel, getImageUrl, movieScore, type Movie } from '@/lib/api'
 import imageLoader from '@/lib/image-loader'
 import type { ShowcaseId } from '@/lib/plan-capability-types'
@@ -29,12 +31,13 @@ const facts = (movie: Movie) => {
 function Stage({ kind, movies, title }: { kind: Kind; movies: Movie[]; title: string }) {
   const router = useRouter()
   const [active, setActive] = useState(0)
+  const colours = SITE_THEMES[useAppearance().theme]
   const open = (index: number) => { const movie = movies[index]; if (movie) router.push(`/movie/${movie.slug}`) }
 
   const accordion = useMemo(() => movies.slice(0, 7).map((movie) => ({ image: picture(movie.thumb_url || movie.poster_url, 640), label: movie.name, detail: facts(movie), link: `/movie/${movie.slug}`, alt: movie.name })), [movies])
   const posters = useMemo(() => movies.map((movie) => ({ image: picture(movie.poster_url, 384), alt: movie.name })), [movies])
 
-  if (kind === 'accordion') return <AccordionGallery items={accordion} height={420} expandRatio={0.42} overlayColor="#070910" accentColor="#e879f9" defaultIndex={0} ariaLabel={title} />
+  if (kind === 'accordion') return <AccordionGallery items={accordion} height={420} expandRatio={0.42} overlayColor={colours.bg} accentColor={colours.accent} defaultIndex={0} ariaLabel={title} />
 
   const current = movies[active] || movies[0]
   // The depth stack leans to the right, so its details sit on the left to balance it.
@@ -49,7 +52,7 @@ function Stage({ kind, movies, title }: { kind: Kind; movies: Movie[]; title: st
         </div>
       </div>
       <div className="h-full min-w-0">
-        <DepthCarousel items={posters} cardWidth={260} cardHeight={390} spread={130} tint="#070910" showIndicators={false} onChange={setActive} onSelect={open} />
+        <DepthCarousel items={posters} cardWidth={260} cardHeight={390} spread={130} tint={colours.bg} showIndicators={false} onChange={setActive} onSelect={open} />
       </div>
     </div>
   )
