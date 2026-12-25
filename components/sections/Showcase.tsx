@@ -37,14 +37,14 @@ function Stage({ kind, movies, title }: { kind: Kind; movies: Movie[]; title: st
   const accordion = useMemo(() => movies.slice(0, 7).map((movie) => ({ image: picture(movie.thumb_url || movie.poster_url, 640), label: movie.name, detail: facts(movie), link: `/movie/${movie.slug}`, alt: movie.name })), [movies])
   const posters = useMemo(() => movies.map((movie) => ({ image: picture(movie.poster_url, 384), alt: movie.name })), [movies])
 
-  if (kind === 'accordion') return <AccordionGallery items={accordion} height={420} expandRatio={0.42} overlayColor={colours.bg} accentColor={colours.accent} defaultIndex={0} ariaLabel={title} />
+  if (kind === 'accordion') return <AccordionGallery items={accordion} height={420} expandRatio={0.42} overlayColor={colours.bg} accentColor={colours.accent} grayscale={false} defaultIndex={0} ariaLabel={title} />
 
   const current = movies[active] || movies[0]
-  // The depth stack leans to the right, so its details sit on the left to balance it.
+  // The stack starts beside its details and fans out to the right edge.
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-6">
       <div className="flex min-w-0 flex-col items-start gap-3 pl-6">
-        <p className="max-w-full truncate font-display text-3xl font-bold text-fg" aria-live="polite">{current.name}</p>
+        <p className="flex min-h-[5rem] max-w-full items-end font-display text-3xl font-bold leading-tight text-fg" aria-live="polite"><span className="line-clamp-2">{current.name}</span></p>
         <p className="max-w-full truncate text-sm text-fg-muted">{facts(current)}</p>
         <div className="flex items-center gap-3">
           <Button asChild size="sm" variant="play" className="rounded-full px-5"><Link href={`/movie/${current.slug}?watch=1`}><Play className="h-4 w-4 fill-current" />Xem ngay</Link></Button>
@@ -52,7 +52,7 @@ function Stage({ kind, movies, title }: { kind: Kind; movies: Movie[]; title: st
         </div>
       </div>
       <div className="h-full min-w-0">
-        <DepthCarousel items={posters} cardWidth={260} cardHeight={390} spread={130} tint={colours.bg} showIndicators={false} onChange={setActive} onSelect={open} />
+        <DepthCarousel items={posters} cardWidth={280} cardHeight={420} lead={72} spread={160} visibleCards={6} falloff={0.09} blur={2} tint={colours.bg} showIndicators={false} ariaLabel={title} onChange={setActive} onSelect={open} />
       </div>
     </div>
   )
