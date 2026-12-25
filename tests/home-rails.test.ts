@@ -6,7 +6,7 @@ import imageLoader, { sameOriginImage } from '@/lib/image-loader'
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/server/content', () => ({ getPublicHomeContent: vi.fn() }))
 
-const movie = (slug: string, more: object = {}) => ({ slug, name: slug, poster_url: 'p', thumb_url: `${slug}.jpg`, actor: ['x'], content: 'long', ...more }) as unknown as Movie
+const movie = (slug: string, more: object = {}) => ({ slug, name: slug, poster_url: 'p', thumb_url: `uploads/${slug}.jpg`, actor: ['x'], content: 'long', ...more }) as unknown as Movie
 const imdb = (vote_average: number, vote_count = 5000) => ({ imdb: { id: 'tt', vote_average, vote_count } })
 
 describe('home rails', () => {
@@ -25,6 +25,12 @@ describe('home rails', () => {
   it('gives each genre its own picture and skips genres without a film', () => {
     const genre = (slug: string) => ({ category: [{ slug }] })
     expect(homeTopics([movie('a', genre('hanh-dong')), movie('b', genre('kinh-di'))]).map((topic) => [topic.href, topic.image.endsWith('a.jpg') || topic.image.endsWith('b.jpg')])).toEqual([['/genre/hanh-dong', true], ['/genre/kinh-di', true]])
+  })
+
+  it('passes over films whose picture path was copied from another site', () => {
+    const action = { category: [{ slug: 'hanh-dong' }] }
+    const films = [movie('gone', { ...action, thumb_url: 'https://phimimg.com/wikipedia/en/gone.jpeg' }), movie('kept', { ...action, thumb_url: 'https://phimimg.com/uploads/kept.webp' })]
+    expect(homeTopics(films).map((topic) => topic.image)).toEqual(['https://phimimg.com/uploads/kept.webp'])
   })
 })
 

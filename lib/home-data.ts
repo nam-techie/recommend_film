@@ -11,6 +11,7 @@ import {
   fetchUSUKMovies,
   fetchVietnameseMovies,
   getImageUrl,
+  hasOwnPicture,
   movieScore,
   type CategoryApiResponse,
   type Movie,
@@ -80,7 +81,7 @@ export function bannerPicks(cinema: Movie[], size = 8): Movie[] {
 export function homeTopics(movies: Movie[]): Topic[] {
   const used = new Set<string>()
   return HOME_TOPICS.flatMap(([name, slug]) => {
-    const movie = movies.find((item) => item.thumb_url && !used.has(item.slug) && item.category?.some((category) => category.slug === slug))
+    const movie = movies.find((item) => hasOwnPicture(item) && !used.has(item.slug) && item.category?.some((category) => category.slug === slug))
     if (!movie) return []
     used.add(movie.slug)
     return [{ name, href: `/genre/${slug}`, image: getImageUrl(movie.thumb_url), count: 0 }]

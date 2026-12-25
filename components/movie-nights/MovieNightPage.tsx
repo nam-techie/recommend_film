@@ -17,7 +17,7 @@ export function MovieNightPage({ ownerUid, id }: { ownerUid: string; id: string 
   const { user, loading } = useAuth(), { entitlement } = useEntitlement()
   return <div className="page-shell py-8 lg:py-12"><Link href="/movie-nights" className="inline-flex min-h-11 items-center text-sm text-fg-secondary underline underline-offset-4">Tất cả nhóm phim</Link>
     {loading ? <p role="status" className="mt-6">Đang tải tài khoản…</p> : user ? <NightRequest key={user.uid + ':' + (entitlement?.uid === user.uid ? entitlement.plan : 'normal') + ':' + ownerUid + ':' + id} user={user} owner={ownerUid} id={id} />
-      : <div className="mt-6"><h1 className="text-title-1 text-fg">Nhóm phim riêng tư</h1><Link href={'/login?returnUrl=' + encodeURIComponent('/movie-nights/' + ownerUid + '/' + id)} className="mt-4 inline-flex min-h-11 items-center text-accent-soft underline underline-offset-4">Đăng nhập để mở lời mời</Link></div>}
+      : <div className="mt-6 rounded-lg border border-border bg-surface-1 px-6 py-14 text-center"><h1 className="text-title-1 text-fg">Bạn được mời vào một nhóm phim</h1><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-fg-secondary">Đăng nhập để xem nhóm đang chọn phim gì và bình chọn cùng.</p><Button asChild variant="play" className="mt-5 h-11 rounded-full px-6"><Link href={'/login?returnUrl=' + encodeURIComponent('/movie-nights/' + ownerUid + '/' + id)}>Đăng nhập</Link></Button></div>}
   </div>
 }
 function NightRequest({ user, owner, id }: { user: Pick<User, 'uid' | 'getIdToken'>; owner: string; id: string }) {
@@ -64,6 +64,7 @@ function NightRequest({ user, owner, id }: { user: Pick<User, 'uid' | 'getIdToke
     } finally { pending.current = false; setBusy(false) }
   }
   return <div className="mt-5">
+    {!night && error && <h1 className="text-title-1 mb-2 text-fg">Chưa mở được nhóm này</h1>}
     {error && <p role="alert" className="mb-4 text-sm leading-6 text-warn">{error} {night && 'Thông tin đang hiển thị có thể đã cũ.'}</p>}
     {warning && <p role="status" className="mb-4 text-sm leading-6 text-warn">{warning}</p>}
     <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void load()}>Tải lại nhóm</Button>

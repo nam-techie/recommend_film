@@ -10,7 +10,7 @@
   color-scheme: dark;
   color: var(--stage-ink);
   background: var(--stage-bg);
-  max-width: 1280px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 40px 32px 28px;
   isolation: isolate;

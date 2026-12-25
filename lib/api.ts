@@ -166,6 +166,9 @@ export function getImageUrl(path: string): string {
   return `${CDN_IMAGE_URL}/${path}`
 }
 
+/** Working pictures all sit under upload/ or uploads/; a few films carry a path copied from another site. A tile shows one picture, so it takes a safe one. */
+export const hasOwnPicture = ({ thumb_url }: Pick<Movie, 'thumb_url'>) => /(^|\/)uploads?\//.test(thumb_url || '')
+
 /** A score only once enough people voted; three votes do not make a "10.0". */
 export function movieScore({ imdb, tmdb }: Pick<Movie, 'imdb' | 'tmdb'>): { value: number; source: 'IMDb' | 'TMDB' } | null {
   if (imdb?.vote_average && (imdb.vote_count || 0) >= 1000) return { value: imdb.vote_average, source: 'IMDb' }

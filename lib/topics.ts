@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { fetchMoviesByCategory, fetchMoviesByCountry, fetchTheaterMovies, getImageUrl, type CategoryApiResponse, type Movie } from '@/lib/api'
+import { fetchMoviesByCategory, fetchMoviesByCountry, fetchTheaterMovies, getImageUrl, hasOwnPicture, type CategoryApiResponse, type Movie } from '@/lib/api'
 import { toCard, topRated } from '@/lib/home-data'
 import { getNavigationData } from '@/lib/navigation-data'
 
@@ -27,7 +27,7 @@ async function withPictures(base: string, items: Array<{ name: string; slug: str
     const list = lists[index]
     const count = list?.data?.params?.pagination?.totalItems || 0
     if (list && !count) return []
-    const movies: Movie[] = (list?.data?.items || []).filter((movie: Movie) => movie.thumb_url)
+    const movies: Movie[] = (list?.data?.items || []).filter(hasOwnPicture)
     const movie = movies.find((candidate) => !used.has(candidate.slug)) || movies[0]
     if (movie) used.add(movie.slug)
     return [{ name: item.name, href: `${base}/${item.slug}`, image: movie ? getImageUrl(movie.thumb_url) : '', count }]
