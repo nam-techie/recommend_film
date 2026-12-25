@@ -38,7 +38,7 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
   }, [movies.length, paused, userPaused])
 
   if (!movies.length) {
-    return <div className="hero-shell flex items-center justify-center bg-slate-950 text-fg-secondary">Chưa có phim nổi bật.</div>
+    return <div className="hero-shell flex items-center justify-center bg-surface-2 text-fg-secondary">Chưa có phim nổi bật.</div>
   }
 
   const movie = movies[currentIndex]
@@ -70,8 +70,8 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
           <MorphSlider items={slides} activeIndex={currentIndex} onReady={() => setMorphReady(true)} radius={0} drift={0.2} overlayColor="#070910" showCaptions={false} showControls={false} showIndicators={false} />
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-r from-[#080911] via-[#080911]/75 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#080911] via-transparent to-black/25" />
+      <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/75 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-black/25" />
 
       <div className="relative z-10 flex h-full items-end px-4 pb-14 pt-28 sm:px-8 sm:pb-16 lg:items-center lg:px-12 xl:px-20">
         {/* Full width even without a description: the masked title sizes itself from this box. */}

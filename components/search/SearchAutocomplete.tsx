@@ -111,7 +111,7 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
 
   return (
     <form ref={rootRef} onSubmit={submit} className={cn('relative', variant === 'hero' ? 'w-full max-w-4xl' : variant === 'header' ? 'w-[250px] 2xl:w-[360px]' : 'w-full')}>
-      <div className={cn('group relative flex items-center border bg-[#121522]/95 transition-[border-color,box-shadow,background-color] focus-within:border-accent/70 focus-within:bg-[#151827]', variant === 'hero' ? 'h-14 rounded-2xl border-white/10 shadow-2xl focus-within:shadow-[0_0_0_4px_rgba(217,70,239,.08)] sm:h-16' : 'h-10 rounded-full border-white/10')}>
+      <div className={cn('group relative flex items-center border bg-surface-1/95 transition-[border-color,box-shadow,background-color] focus-within:border-accent/70 focus-within:bg-surface-2', variant === 'hero' ? 'h-14 rounded-2xl border-white/10 shadow-2xl focus-within:shadow-[0_0_0_4px_hsl(var(--accent)/.08)] sm:h-16' : 'h-10 rounded-full border-white/10')}>
         <Search className={cn('pointer-events-none absolute text-fg-muted group-focus-within:text-accent-soft', variant === 'hero' ? 'left-5 h-5 w-5' : 'left-3.5 h-4 w-4')} />
         <input
           autoFocus={autoFocus}
@@ -134,7 +134,7 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
         {variant === 'hero' && <button type="submit" className="absolute right-1.5 flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-strong sm:h-12 sm:px-7"><Search className="h-4 w-4" /><span className="hidden sm:inline">Tìm kiếm</span></button>}
       </div>
 
-      {showPanel && <div className={cn('absolute z-[80] overflow-hidden rounded-2xl border border-white/10 bg-[#111522]/[.98] p-2 shadow-[0_24px_70px_rgba(0,0,0,.55)] backdrop-blur-xl', variant === 'header' ? 'left-0 top-[calc(100%+12px)] w-[min(430px,calc(100vw-2rem))]' : 'inset-x-0 top-[calc(100%+10px)]')}>
+      {showPanel && <div className={cn('absolute z-[80] overflow-hidden rounded-2xl border border-white/10 bg-surface-1/95 p-2 shadow-[0_24px_70px_rgba(0,0,0,.55)] backdrop-blur-xl', variant === 'header' ? 'left-0 top-[calc(100%+12px)] w-[min(430px,calc(100vw-2rem))]' : 'inset-x-0 top-[calc(100%+10px)]')}>
         {showResults && <div id={listboxId} role="listbox" aria-label="Phim gợi ý">
         {loading && !suggestions.length && <div className="flex h-20 items-center justify-center gap-2 text-sm text-fg-muted"><LoaderCircle className="h-4 w-4 animate-spin" /> Đang tìm trong kho phim…</div>}
         {!loading && searchError && <div role="status" className="px-4 py-6 text-center text-sm text-bad">Không thể tải gợi ý. Bạn vẫn có thể bấm Tìm kiếm.</div>}
@@ -150,7 +150,7 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
           onClick={(event) => clickMovie(event, movie)}
           className={cn('flex items-center gap-3 rounded-xl p-2.5 outline-none transition-colors hover:bg-white/[0.065]', activeIndex === index && 'bg-accent/10')}
         >
-          <span className="relative h-[62px] w-11 shrink-0 overflow-hidden rounded-lg bg-slate-900 ring-1 ring-white/10"><MovieImage src={getImageUrl(movie.poster_url || movie.thumb_url)} alt="" fill sizes="44px" className="object-cover" /></span>
+          <span className="relative h-[62px] w-11 shrink-0 overflow-hidden rounded-lg bg-surface-2 ring-1 ring-white/10"><MovieImage src={getImageUrl(movie.poster_url || movie.thumb_url)} alt="" fill sizes="44px" className="object-cover" /></span>
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-fg">{movie.name}</span><span className="mt-1 block truncate text-xs text-fg-muted">{movie.origin_name || 'Đang cập nhật'}{movie.year ? ` · ${movie.year}` : ''}</span><span className="mt-1.5 flex gap-1.5 text-xs font-bold uppercase"><span className="rounded bg-accent/15 px-1.5 py-0.5 text-accent-soft">{movie.quality || 'HD'}</span>{movie.episode_current && <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-fg-secondary">{movie.episode_current}</span>}</span></span>
         </Link>)}
         </div>}

@@ -10,7 +10,7 @@ const badgeStyles: Record<AccountPlan, { icon: LucideIcon; className: string; ic
   },
   premium: {
     icon: Sparkles,
-    className: 'border-accent/35 bg-gradient-to-r from-accent/[0.18] to-accent-strong/[0.08] text-accent-soft shadow-[0_8px_24px_rgba(217,70,239,.12)]',
+    className: 'border-accent/35 bg-gradient-to-r from-accent/[0.18] to-accent-strong/[0.08] text-accent-soft shadow-[0_8px_24px_hsl(var(--accent)/.12)]',
     iconClassName: 'bg-accent/20 text-accent-soft',
   },
   ultra: {

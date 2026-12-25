@@ -59,10 +59,10 @@ export function AuthPanel({ initialMode = 'login', compact = false, onAuthentica
   const switchMode = (next: AuthMode) => { setMode(next); setError(null); setNotice(null); setPassword(''); setConfirmation('') }
   const onPasswordKey = (event: KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'))
 
-  return <div className={cn('w-full text-fg', !compact && 'rounded-3xl border border-white/10 bg-[#0b0f1a] p-5 shadow-2xl sm:p-8')}>
+  return <div className={cn('w-full text-fg', !compact && 'rounded-3xl border border-white/10 bg-surface-1 p-5 shadow-2xl sm:p-8')}>
     <div className="mb-6 text-center">
       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent-soft"><ShieldCheck className="h-6 w-6" /></div>
-      <h1 className="text-2xl font-bold">{mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản CineMind' : 'Đặt lại mật khẩu'}</h1>
+      <h1 className="text-title-1">{mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản CineMind' : 'Đặt lại mật khẩu'}</h1>
       <p className="mt-2 text-sm text-fg-secondary">{mode === 'forgot' ? 'Nhập email để nhận hướng dẫn khôi phục.' : 'Lưu phim, đồng bộ lịch sử và kết nối với bạn xem.'}</p>
     </div>
 

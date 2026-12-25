@@ -2,16 +2,16 @@ import { getPlanCapabilities } from './plan-capabilities.mjs'
 import type { AccountPlan } from './plan-capability-types'
 
 export const PLAN_POSITIONING: Record<AccountPlan, { headline: string; roadmap: string }> = {
-  normal: { headline: 'Khám phá CineMind', roadmap: 'Hồ sơ, lịch sử, watchlist và cộng đồng luôn có trong gói miễn phí.' },
+  normal: { headline: 'Khám phá CineMind', roadmap: 'Hồ sơ, lịch sử, danh sách phim và cộng đồng luôn miễn phí.' },
   premium: { headline: 'CineMind hiểu gu của bạn', roadmap: 'Matching gu nhóm nâng cao đang trong roadmap. Chưa bao gồm trong quyền lợi đang mở.' },
   ultra: { headline: 'Rạp phim riêng của bạn', roadmap: 'Lịch Movie Night, co-host và Guest Pass đang được thử nghiệm.' },
 }
 
 export function getPersonalizationBenefit(plan: AccountPlan): string {
   const policy = getPlanCapabilities(plan).personalization
-  return policy.recentBehavior ? 'Gợi ý theo gu, thư viện và lịch sử gần đây; đa dạng thể loại'
+  return policy.recentBehavior ? 'Gợi ý theo gu, thư viện và phim xem gần đây'
     : policy.profilePreferences ? 'Gợi ý theo lịch sử, thể loại yêu thích và thư viện'
-    : 'Gợi ý cơ bản từ lịch sử xem hợp lệ'
+    : 'Gợi ý theo phim đã xem'
 }
 
 // Only verified UI benefits belong here. Remote handset source exists, but its
@@ -20,18 +20,18 @@ export function getPlanHighlights(plan: AccountPlan): string[] {
   const c = getPlanCapabilities(plan)
   const benefits = [
     c.moviesPerDay === null ? 'Xem phim không giới hạn' : `${c.moviesPerDay} phim/ngày · ${c.episodesPerMoviePerDay} tập/phim/ngày`,
-    'Watchlist, lịch sử, hồ sơ và cộng đồng',
+    'Danh sách phim, lịch sử, hồ sơ và cộng đồng',
     getPersonalizationBenefit(plan),
-    c.personalization.movieDna === 'preview' ? 'Movie DNA: xem trước 2 thể loại' : c.personalization.movieDna === 'advanced' ? 'Movie DNA: gu phim, khung giờ và xu hướng gần đây' : 'Movie DNA: gu phim, khung giờ và mức hoàn tất',
-    c.canCreateRoom ? `Tạo phòng ${c.roomAccessModes.length > 1 ? 'công khai, link hoặc mật khẩu' : 'bằng link'} · ${c.roomMaxMembers} người` : 'Tham gia Watch Party, chat và reaction cơ bản',
-    c.cinema.vipCharacter ? 'Nhân vật VIP và ghế VIP trong Cinema 3D' : 'Tham gia Cinema 3D với nhân vật cơ bản',
-    `Share Card · ${c.identity.shareCardThemes.length} phong cách`,
+    c.personalization.movieDna === 'preview' ? 'Gu phim: xem trước 2 thể loại' : c.personalization.movieDna === 'advanced' ? 'Gu phim: thể loại, giờ xem và thay đổi gần đây' : 'Gu phim: thể loại, giờ xem và mức xem hết',
+    c.canCreateRoom ? `Tạo phòng ${c.roomAccessModes.length > 1 ? 'công khai, link hoặc mật khẩu' : 'bằng link'} · ${c.roomMaxMembers} người` : 'Vào phòng xem chung, nhắn tin và thả biểu cảm',
+    c.cinema.vipCharacter ? 'Nhân vật VIP và ghế VIP trong rạp 3D' : 'Vào rạp 3D với nhân vật cơ bản',
+    `Thẻ chia sẻ · ${c.identity.shareCardThemes.length} phong cách`,
   ]
-  benefits.push(c.personalization.smartLists ? 'Smart Lists: bộ lọc tự cập nhật trong thư viện' : 'Danh sách phim tự tạo, riêng tư')
+  benefits.push(c.personalization.smartLists ? 'Danh sách phim tự cập nhật theo điều kiện' : 'Danh sách phim tự tạo, riêng tư')
   if (c.canUseVoice) benefits.push('Bật mic tại ghế VIP khi chủ phòng cho phép')
-  if (c.appearance.showcases.length) benefits.push(c.appearance.liquidGlass ? 'Giao diện VIP: mọi hiệu ứng trình diễn, kính lỏng, thẻ Premiere' : 'Giao diện Plus: trình diễn phim 3D, kiểu chữ, thẻ thành viên')
+  if (c.appearance.showcases.length) benefits.push(c.appearance.liquidGlass ? 'Giao diện VIP: mọi hiệu ứng trình diễn, kính lỏng, thẻ vàng' : 'Giao diện Plus: trình diễn phim 3D, kiểu chữ, thẻ thành viên')
   const cadence = c.affiliate.everyEligibleSessions
-  benefits.push(cadence === null ? 'Không có nội dung tài trợ CineMind' : cadence === 1 ? 'Nội dung tài trợ theo chính sách hiện tại' : `Giảm tài trợ: mỗi ${cadence} phiên đủ điều kiện`)
+  benefits.push(cadence === null ? 'Không có quảng cáo từ CineMind' : cadence === 1 ? 'Có quảng cáo trước phim' : `Ít quảng cáo hơn: ${cadence} lần xem mới có một lần`)
   return benefits
 }
 

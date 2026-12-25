@@ -25,7 +25,7 @@ export function useRoomGovernance(socketRef: RefObject<Socket | null>, roomId: s
       socket.timeout(6000).emit('room:governance_sync', {}, (error: Error | null, result?: GovernanceResult) => {
         busy = false; if (!active) return
         if (!error && result?.ok) apply(result.snapshot)
-        else { current.current = null; setGovernance(null); setError('Chưa xác minh được quyền phòng. Hãy tải lại.') }
+        else { current.current = null; setGovernance(null); setError('Chưa tải được quyền trong phòng. Hãy tải lại.') }
       })
     }
     const focus = () => { if (!document.hidden) sync() }

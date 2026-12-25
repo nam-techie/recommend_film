@@ -32,7 +32,7 @@ export function MovieSocialPanel({ movie }: { movie: { slug: string; title: stri
     return onValue(
       ref(database, `reviews/${movie.slug}`),
       (snapshot) => setReviews(Object.values((snapshot.val() || {}) as Record<string, SocialReview>).sort((a, b) => b.updatedAt - a.updatedAt)),
-      () => { setReviews([]); setNoticeError(true); setNotice('Không tải được đánh giá. Hãy kiểm tra Firebase Rules.') },
+      () => { setReviews([]); setNoticeError(true); setNotice('Chưa tải được đánh giá. Hãy thử lại sau.') },
     )
   }, [movie.slug])
 
@@ -52,7 +52,7 @@ export function MovieSocialPanel({ movie }: { movie: { slug: string; title: stri
       setNotice('Đã lưu đánh giá.')
     } catch (error) {
       setNoticeError(true)
-      setNotice(error instanceof Error && /permission/i.test(error.message) ? 'Firebase đang từ chối quyền ghi. Hãy publish Rules mới.' : error instanceof Error ? error.message : 'Chưa lưu được đánh giá.')
+      setNotice(error instanceof Error && /permission/i.test(error.message) ? 'Chưa gửi được đánh giá. Hãy thử lại sau.' : error instanceof Error ? error.message : 'Chưa lưu được đánh giá.')
     } finally { setSaving(false) }
   }
 

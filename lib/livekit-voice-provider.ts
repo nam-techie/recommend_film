@@ -140,7 +140,7 @@ export class LiveKitVoiceProvider implements VoiceProvider {
     room.on(RoomEvent.AudioPlaybackStatusChanged, () => this.update({ audioPlaybackBlocked: !room.canPlaybackAudio }))
     room.on(RoomEvent.Disconnected, (reason) => {
       if (this.intentionalDisconnect) return
-      const message = reason === DisconnectReason.ROOM_DELETED ? 'Host đã tắt voice của phòng.' : 'Kết nối voice đã bị ngắt.'
+      const message = reason === DisconnectReason.ROOM_DELETED ? 'Chủ phòng đã tắt mic của phòng.' : 'Mất kết nối mic.'
       this.update({ connectionState: 'failed', micEnabled: false, error: message })
     })
   }
@@ -168,7 +168,7 @@ export class LiveKitVoiceProvider implements VoiceProvider {
       this.update({ connectionState: 'ready', audioPlaybackBlocked: !room.canPlaybackAudio, error: null })
     } catch (error) {
       await this.disconnect()
-      this.update({ connectionState: 'failed', error: error instanceof Error ? error.message : 'Không thể kết nối voice.' })
+      this.update({ connectionState: 'failed', error: error instanceof Error ? error.message : 'Chưa kết nối được mic.' })
       throw error
     }
   }
@@ -185,7 +185,7 @@ export class LiveKitVoiceProvider implements VoiceProvider {
   }
 
   async enableMicrophone() {
-    if (!this.room) throw new Error('Voice chưa kết nối.')
+    if (!this.room) throw new Error('Mic chưa kết nối.')
     try {
       // The server changes this participant's publishing grant after the VIP check.
       const room = this.room

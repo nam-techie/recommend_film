@@ -70,7 +70,7 @@ export function MovieDnaDetails({ data }: { data: MovieDnaResponse }) {
   if (data.state === 'collecting') return <div className="mt-5"><h3 className="font-semibold">Gu phim cần thêm thời gian</h3><p className="mt-2 text-sm leading-6 text-fg-secondary">Cần ít nhất 3 phim khác nhau và 60 phút xem hợp lệ trong 180 ngày để tránh kết luận từ quá ít dữ liệu.</p><p className="mt-2 text-sm text-fg-secondary">Hiện có {data.sample.titles} phim · {data.sample.minutes} phút.</p><Link href="/search" className="mt-3 inline-block py-2 text-sm text-accent-soft underline underline-offset-4">Khám phá phim</Link></div>
   return <div className="mt-6 space-y-6">
     <p className="text-sm text-fg-secondary">{MOVIE_DNA_LABELS[data.level]} · {data.sample.titles} phim · {data.sample.minutes} phút xem hợp lệ / 180 ngày</p>
-    <div className="grid gap-8 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
       <div><h3 className="font-semibold">Thể loại nổi bật</h3><GenreList genres={data.genres} /><p className="mt-3 text-xs leading-5 text-fg-muted">Điểm tương đối theo thời gian xem; thể loại cao nhất là 100. Không phải xác suất thích phim.</p></div>
       {data.full && <div className="space-y-6">
         <div><h3 className="font-semibold">Khung giờ thường xem</h3><dl className="mt-3 space-y-2">{data.full.timeBands.map(band => <div key={band.name} className="flex justify-between gap-3 text-sm"><dt className="text-fg-secondary">{DNA_TIME_LABELS[band.name]}</dt><dd className="tabular-nums">{band.percent}%</dd></div>)}</dl><p className="mt-2 text-xs leading-5 text-fg-muted">Theo giờ bắt đầu phiên tại Việt Nam, tính tỷ trọng thời gian xem; số làm tròn có thể lệch 100%.</p></div>

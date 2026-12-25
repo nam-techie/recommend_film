@@ -23,7 +23,7 @@ export function CatalogPage({ title, description, movies, query, totalItems = mo
   const next = query.page < totalPages ? `?${catalogQueryString(query, { page: query.page + 1 })}` : null
   return <div className="mx-auto min-h-[70vh] max-w-shell px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
     {showSearch ? (
-      <section className="relative mb-9 overflow-visible rounded-xl border border-white/[0.06] bg-[radial-gradient(circle_at_top_left,rgba(192,38,211,.12),transparent_40%)] px-5 py-5 sm:px-8 sm:py-6">
+      <section className="relative mb-9 overflow-visible rounded-xl border border-white/[0.06] bg-[radial-gradient(circle_at_top_left,hsl(var(--accent)/.12),transparent_40%)] px-5 py-5 sm:px-8 sm:py-6">
         <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-accent-soft"><Sparkles className="h-4 w-4" /> Kho phim CineMind</div>
         <h1 className="text-title-1 text-fg">{query.keyword ? `Kết quả cho “${query.keyword}”` : 'Thư viện Điện ảnh'}</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base">{description || 'Gõ từ khóa và kết hợp bộ lọc thông minh để tìm bộ phim hợp gu nhất.'}</p>

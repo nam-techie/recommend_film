@@ -51,7 +51,7 @@ export function ListEditor({ api, list, canUseSmart, onCancel, onSaved }: { api:
     {kind === 'smart' ? <fieldset disabled={busy || !canUseSmart}><legend className="text-sm font-semibold">Phim phải khớp tất cả bộ lọc đã chọn</legend>
       <div className="mt-3 space-y-1">{(Object.entries(SMART_RULE_LABELS) as [SmartRule, string][]).map(([rule, label]) => <label key={rule} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg-secondary">
         <input type="checkbox" className="h-4 w-4 accent-accent" checked={rules.includes(rule)} onChange={event => setRules(values => event.target.checked ? [...values, rule] : values.filter(value => value !== rule))} />{label}</label>)}</div>
-      <p className="mt-3 text-xs leading-5 text-fg-muted">Cần ít nhất một bộ lọc. “Chưa xem” dựa trên trạng thái bạn đánh dấu, không suy từ lịch sử phát. Thời lượng chỉ nhận phim lẻ có số phút rõ ràng. Thiếu metadata thì không khớp bộ lọc tương ứng; dữ liệu nguồn có thể trễ tối đa 10 phút.</p>
+      <p className="mt-3 text-xs leading-5 text-fg-muted">Chọn ít nhất một điều kiện. “Chưa xem” tính theo trạng thái bạn đánh dấu. Phim thiếu thông tin sẽ không được đưa vào.</p>
     </fieldset> : <div>
       <h4 className="text-sm font-semibold">Phim đã chọn · {movies.length}/{LIST_MOVIE_LIMIT}</h4>
       {movies.length > 0 && <ul className="mt-2 max-h-48 overflow-y-auto divide-y divide-white/10">{movies.map(slug => <li key={slug} className="flex items-center justify-between gap-3 py-1 text-sm">

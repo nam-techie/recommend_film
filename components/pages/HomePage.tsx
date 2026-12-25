@@ -15,7 +15,7 @@ export function HomePage({ data }: { data: HomePageData }) {
       {/* Pulled up so the artwork runs behind the see-through header. */}
       <div className="-mt-16 lg:-mt-[72px]"><HeroSection movies={data.hero} /></div>
 
-      <div className="mx-auto mt-6 max-w-shell space-y-10 px-4 sm:px-6 lg:space-y-14 lg:px-8">
+      <div className="page-shell mt-6 space-y-10 lg:space-y-14">
         <DeferredContinueWatching />
         <TopicTiles />
         <PersonalizedMovieSection />

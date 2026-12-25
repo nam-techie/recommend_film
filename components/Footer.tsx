@@ -1,7 +1,6 @@
-'use client'
-
 import Link from '@/components/AppLink'
 import { Film, Github, Instagram, Linkedin, Mail, MessageCircle, Music2 } from 'lucide-react'
+import { GithubStarButton } from '@/components/GithubStarButton'
 
 const socialLinks = [
   { href: 'https://github.com/nam-techie', label: 'GitHub', icon: Github },
@@ -12,23 +11,43 @@ const socialLinks = [
   { href: 'mailto:nam.dpwork04@gmail.com', label: 'Email', icon: Mail },
 ]
 
+const linkGroups = [
+  { title: 'Tìm phim', links: [['/search', 'Mới cập nhật'], ['/top-rated', 'Điểm cao'], ['/genres', 'Thể loại'], ['/countries', 'Quốc gia'], ['/ai-recommender', 'Tìm theo mô tả']] },
+  { title: 'Cùng bạn bè', links: [['/watch-party', 'Xem chung'], ['/karaoke', 'Karaoke'], ['/movie-nights', 'Nhóm phim'], ['/community', 'Cộng đồng']] },
+  { title: 'CineMind', links: [['/pricing', 'Gói tài khoản'], ['/privacy', 'Chính sách riêng tư'], ['/terms', 'Điều khoản sử dụng']] },
+] as const
+
+const linkClass = 'inline-flex min-h-9 items-center gap-2 text-sm text-fg-secondary transition-colors hover:text-fg'
+
 export default function Footer() {
-  return <footer className="relative mt-12 overflow-hidden border-t border-white/[0.06] bg-[#07080d] text-fg sm:mt-16">
-    <div className="pointer-events-none absolute left-1/2 top-0 h-px w-2/3 -translate-x-1/2 bg-gradient-to-r from-transparent via-accent/50 to-transparent" />
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent-soft"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Phim hay, cảm xúc đúng</div>
-
-      <div className="mt-7 flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-strong to-accent shadow-[0_0_28px_rgba(168,85,247,.3)]"><Film className="h-6 w-6" /></span><div><p className="text-2xl font-black tracking-tight">CineMind</p><p className="text-sm text-fg-muted">Cinema meets Mind</p></div></div>
-        <div className="flex flex-wrap gap-2">{socialLinks.map(({ href, label, icon: Icon }) => <a key={label} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel={href.startsWith('http') ? 'noopener noreferrer' : undefined} aria-label={label} title={label} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.045] text-fg-secondary transition hover:-translate-y-0.5 hover:bg-white/10 hover:text-fg"><Icon className="h-4 w-4" /></a>)}</div>
+  return (
+    <footer className="mt-12 border-t border-white/[0.06] text-fg sm:mt-16">
+      <div className="page-shell py-10 sm:py-14">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+          <div className="md:col-span-2 lg:col-span-1">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-accent-strong"><Film className="h-5 w-5 text-accent-fg" aria-hidden /></span>
+              <p className="text-xl font-black tracking-tight">CineMind</p>
+            </div>
+            <p className="mt-4 max-w-sm text-sm leading-6 text-fg-muted">Tìm phim hợp tâm trạng, lưu lại phim thích và xem cùng bạn bè. Phim được tổng hợp từ nguồn công khai, CineMind không lưu video.</p>
+            <ul className="mt-5 flex flex-wrap gap-1">
+              {socialLinks.map(({ href, label, icon: Icon }) => (
+                <li key={label}><a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel={href.startsWith('http') ? 'noopener noreferrer' : undefined} aria-label={label} title={label} className="touch-target flex items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-white/[0.06] hover:text-fg"><Icon className="h-5 w-5" aria-hidden /></a></li>
+              ))}
+            </ul>
+          </div>
+          {linkGroups.map((group) => (
+            <nav key={group.title} aria-label={group.title}>
+              <h2 className="text-sm font-semibold text-fg">{group.title}</h2>
+              <ul className="mt-3">
+                {group.links.map(([href, label]) => <li key={href}><Link href={href} className={linkClass}>{label}</Link></li>)}
+                {group.title === 'CineMind' && <li><GithubStarButton className={linkClass} /></li>}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <p className="mt-10 border-t border-white/[0.06] pt-5 text-xs text-fg-muted">© {new Date().getFullYear()} CineMind. Dữ liệu phim: KKPhim.</p>
       </div>
-
-      <nav className="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/[0.06] pt-7 text-sm font-medium text-fg-secondary" aria-label="Liên kết cuối trang">
-        <Link href="/">Trang chủ</Link><Link href="/ai-recommender">Tìm phim theo yêu cầu</Link><Link href="/watch-party">Xem chung</Link><Link href="/genres">Thể loại</Link><Link href="/countries">Quốc gia</Link><Link href="/privacy">Chính sách bảo mật</Link><Link href="/terms">Điều khoản sử dụng</Link>
-      </nav>
-
-      <p className="mt-6 max-w-3xl text-sm leading-7 text-fg-muted">CineMind giúp bạn khám phá phim theo cảm xúc, lưu danh sách yêu thích và xem chung cùng bạn bè. Nội dung phim được tổng hợp từ các nguồn công khai; CineMind không lưu trữ video trên máy chủ.</p>
-      <div className="mt-7 flex flex-col gap-2 border-t border-white/[0.06] pt-5 text-xs text-fg-muted sm:flex-row sm:items-center sm:justify-between"><p>© {new Date().getFullYear()} CineMind</p><p>Powered by PhimAPI · Made for movie lovers</p></div>
-    </div>
-  </footer>
+    </footer>
+  )
 }

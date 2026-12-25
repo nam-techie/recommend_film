@@ -40,7 +40,7 @@ export function CommunityPage() {
 
   return <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
     <header className="max-w-3xl"><p className="text-eyebrow text-accent-soft">Cộng đồng</p><h1 className="mt-3 text-title-1">Bàn về phim, không tạo thêm một mạng xã hội ồn ào.</h1><p className="mt-3 text-sm leading-7 text-fg-secondary">Review, hoạt động và phòng xem chung công khai. Lịch sử xem chính xác của bạn không xuất hiện trong feed.</p></header>
-    <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section><div role="tablist" aria-label="Community feed" className="flex gap-1 border-b border-white/[0.08]">{([['trending','Đang được bàn luận'],['following','Bạn bè & theo dõi']] as const).map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-12 border-b-2 px-4 text-sm font-semibold ${tab === id ? 'border-accent text-accent-soft' : 'border-transparent text-fg-muted hover:text-fg'}`}>{label}</button>)}</div>
         {error && <p role="status" className="mt-4 border border-info/20 bg-info/[0.06] px-4 py-3 text-sm text-info-soft">{error}</p>}
         {loading && !data ? <div className="flex min-h-52 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-accent" /></div> : data?.items.length ? <div className="divide-y divide-white/[0.07]">{data.items.map((item) => {

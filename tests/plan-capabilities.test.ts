@@ -54,7 +54,7 @@ describe('single capability runtime', () => {
       expect(c.social.sharedWatchlist).toBe(id !== 'normal')
       expect(c.social.groupVoting).toBe(id !== 'normal')
       expect(c.simultaneousDevices).toBeNull()
-      expect(getPlanHighlights(id).join(' ')).toContain('Movie DNA')
+      expect(getPlanHighlights(id).join(' ')).toContain('Gu phim')
       expect(getPlanHighlights(id).join(' ')).not.toMatch(/co-host|Guest Pass|Remote/)
     }
   })

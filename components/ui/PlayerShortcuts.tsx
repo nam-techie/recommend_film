@@ -52,7 +52,7 @@ export function PlayerShortcuts({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           {GROUPS.map((group) => (
             <div key={group.title}>
               <p className="text-eyebrow mb-2.5 text-accent-soft">{group.title}</p>
@@ -71,7 +71,7 @@ export function PlayerShortcuts({ onClose }: { onClose: () => void }) {
         </div>
 
         <p className="mt-5 border-t border-border pt-3 text-xs text-fg-muted">
-          Trong phòng xem chung, các phím điều khiển phim chỉ hoạt động với host.
+          Trong phòng xem chung, chỉ chủ phòng dùng được các phím này.
         </p>
       </div>
     </div>

@@ -89,6 +89,8 @@
 
   html {
     scroll-behavior: smooth;
+    /* Ô tích, thanh trượt của trình duyệt theo màu của trang. */
+    accent-color: hsl(var(--accent));
   }
 
   body {
@@ -180,6 +182,17 @@
 /* ============================================================================
    Components
    ========================================================================= */
+
+/* Khung nội dung duy nhất: header, footer và mọi trang cùng một mép trái. */
+.page-shell {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1600px;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) { .page-shell { padding-inline: 1.5rem; } }
+@media (min-width: 1024px) { .page-shell { padding-inline: 2rem; } }
 
 /* --- Hero ---------------------------------------------------------------- */
 .hero-shell {

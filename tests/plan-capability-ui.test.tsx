@@ -25,7 +25,7 @@ describe('capability presentation', () => {
     expect(screen.getByText('CineMind hiểu gu của bạn')).toBeInTheDocument()
     expect(screen.getByText('Rạp phim riêng của bạn')).toBeInTheDocument()
     expect(screen.getByText(/Matching gu nhóm nâng cao.*Chưa bao gồm/)).toBeInTheDocument()
-    expect(screen.getByText('Movie DNA: xem trước 2 thể loại')).toBeInTheDocument()
+    expect(screen.getByText('Gu phim: xem trước 2 thể loại')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Chọn CinePass Plus' })).toHaveAttribute('href', '/checkout?plan=premium&cycle=monthly')
     fireEvent.click(screen.getByRole('button', { name: /Theo năm/ }))
     expect(screen.getByRole('link', { name: 'Chọn CinePass Plus' })).toHaveAttribute('href', '/checkout?plan=premium&cycle=annual')
@@ -34,7 +34,7 @@ describe('capability presentation', () => {
     state.plan = plan
     render(<AccountPlanCard />)
     expect(screen.getByRole('heading', { name: PLAN_DEFINITIONS[plan].name })).toBeInTheDocument()
-    expect(screen.getByText(new RegExp('Share Card: ' + PLAN_CAPABILITIES[plan].identity.shareCardThemes.length))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp('Thẻ chia sẻ: ' + PLAN_CAPABILITIES[plan].identity.shareCardThemes.length))).toBeInTheDocument()
     if (plan === 'normal') expect(screen.getByText('3 phim/ngày · 5 tập/phim')).toBeInTheDocument()
   })
   it('admin shows all 41 capability rows and is read-only', () => {

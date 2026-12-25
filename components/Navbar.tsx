@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import { SearchAutocomplete } from '@/components/search/SearchAutocomplete'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AuthDialog } from '@/components/auth/AuthDialog'
-import { GithubRepoControl } from '@/components/GithubRepoControl'
 import type { Country, Genre } from '@/lib/api'
 
 const AccountControls = dynamic(() => import('@/components/account/AccountControls'), { ssr: false })
@@ -53,13 +52,13 @@ export default function Navbar({ genres }: { genres: Genre[]; countries: Country
   const toggle = (panel: Exclude<OpenPanel, null>) => setOpenPanel((current) => current === panel ? null : panel)
 
   return <header ref={headerRef} className={`sticky top-0 z-50 w-full border-b transition-[background-color,border-color] duration-300 ${overlay ? 'border-transparent bg-gradient-to-b from-black/80 to-transparent bg-no-repeat bg-origin-border' : 'border-white/[0.07] bg-bg/95 backdrop-blur-xl'}`}>
-    <div className="relative mx-auto flex h-16 max-w-shell items-center gap-2 px-3 sm:px-5 lg:h-[72px] lg:px-7">
+    <div className="page-shell relative flex h-16 items-center gap-2 lg:h-[72px]">
       <button type="button" className="touch-target -ml-2 flex items-center justify-center text-fg-secondary xl:hidden" aria-label={openPanel === 'nav' ? 'Đóng menu' : 'Mở menu'} aria-expanded={openPanel === 'nav'} onClick={() => toggle('nav')}>{openPanel === 'nav' ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
       <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="CineMind - Trang chủ"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-accent-strong"><Film className="h-5 w-5 text-fg" /></span><span className="hidden text-xl font-black tracking-tight text-fg sm:block">Cine<span className="text-accent">Mind</span></span></Link>
 
       <div className="ml-2 hidden min-w-[180px] max-w-[280px] flex-1 xl:block"><SearchAutocomplete variant="header" initialValue={initialSearch} preservedQuery={preservedQuery} /></div>
       <nav className="ml-1 hidden shrink-0 items-center gap-0.5 xl:flex" aria-label="Điều hướng chính">
-        <NavLink href="/search?type=phim-le">Phim lẻ</NavLink><NavLink href="/tv-series">Phim bộ</NavLink><NavLink href="/search?type=tv-shows">TV Shows</NavLink>
+        <NavLink href="/search?type=phim-le">Phim lẻ</NavLink><NavLink href="/tv-series">Phim bộ</NavLink><NavLink href="/search?type=tv-shows">Chương trình TV</NavLink>
         <NavLink href="/community"><Users className="mr-1.5 h-4 w-4" />Cộng đồng</NavLink>
         <MenuDropdown label="Thể loại" open={openPanel === 'genres'} onToggle={() => toggle('genres')} items={genres} base="/genre" allHref="/genres" />
         <VipDropdown open={openPanel === 'vip'} onToggle={() => toggle('vip')} onClose={() => setOpenPanel(null)} pathname={pathname} />
@@ -67,7 +66,6 @@ export default function Navbar({ genres }: { genres: Genre[]; countries: Country
 
       <div className="ml-auto flex items-center gap-1.5">
         <button type="button" className="touch-target flex items-center justify-center text-fg-secondary xl:hidden" aria-label="Tìm kiếm" aria-expanded={openPanel === 'search'} onClick={() => toggle('search')}><Search className="h-5 w-5" /></button>
-        <GithubRepoControl compact={false} />
         <button type="button" className="touch-target flex items-center justify-center rounded-full text-fg-secondary hover:bg-white/10 hover:text-fg" aria-label="Giao diện" aria-haspopup="dialog" onClick={() => setAppearanceOpen(true)}><Palette className="h-5 w-5" /></button>
         {appearanceOpen && <AppearanceDialog open={appearanceOpen} onOpenChange={setAppearanceOpen} />}
         {!authLoading && user && <FeedbackLauncher />}
@@ -76,7 +74,7 @@ export default function Navbar({ genres }: { genres: Genre[]; countries: Country
     </div>
 
     {openPanel === 'search' && <div className="border-t border-white/[0.06] px-4 py-3 xl:hidden"><div className="mx-auto max-w-xl"><SearchAutocomplete variant="mobile" initialValue={initialSearch} preservedQuery={preservedQuery} autoFocus /></div></div>}
-    {openPanel === 'nav' && <nav className="border-t border-white/[0.07] bg-[#0b0d17] px-4 py-4 xl:hidden" aria-label="Menu di động"><div className="grid grid-cols-2 gap-2"><MobileLink href="/search?type=phim-le" icon={Film}>Phim lẻ</MobileLink><MobileLink href="/tv-series" icon={Tv}>Phim bộ</MobileLink><MobileLink href="/genres" icon={Sparkles}>Thể loại</MobileLink><MobileLink href="/community" icon={Users}>Cộng đồng</MobileLink><MobileLink href="/ai-recommender" icon={Sparkles}>Tìm theo yêu cầu</MobileLink><details className="col-span-2 rounded-xl border border-white/[0.06] bg-surface-1"><summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-accent-soft [&::-webkit-details-marker]:hidden"><Crown className="h-4 w-4" aria-hidden="true" />VIP<ChevronDown className="ml-auto h-4 w-4" aria-hidden="true" /></summary><div className="border-t border-white/[0.06] p-2"><VipLinks pathname={pathname} onNavigate={() => setOpenPanel(null)} /></div></details>{user && <button type="button" onClick={() => window.dispatchEvent(new Event('cinemind:open-feedback'))} className="col-span-2 flex min-h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 text-sm font-medium text-fg-secondary hover:bg-white/[0.06]"><MessageSquarePlus className="h-4 w-4 text-accent-soft" />Góp ý</button>}</div></nav>}
+    {openPanel === 'nav' && <nav className="border-t border-white/[0.07] bg-bg px-4 py-4 xl:hidden" aria-label="Menu di động"><div className="grid grid-cols-2 gap-2"><MobileLink href="/search?type=phim-le" icon={Film}>Phim lẻ</MobileLink><MobileLink href="/tv-series" icon={Tv}>Phim bộ</MobileLink><MobileLink href="/genres" icon={Sparkles}>Thể loại</MobileLink><MobileLink href="/community" icon={Users}>Cộng đồng</MobileLink><MobileLink href="/ai-recommender" icon={Sparkles}>Tìm theo yêu cầu</MobileLink><details className="col-span-2 rounded-xl border border-white/[0.06] bg-surface-1"><summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-accent-soft [&::-webkit-details-marker]:hidden"><Crown className="h-4 w-4" aria-hidden="true" />VIP<ChevronDown className="ml-auto h-4 w-4" aria-hidden="true" /></summary><div className="border-t border-white/[0.06] p-2"><VipLinks pathname={pathname} onNavigate={() => setOpenPanel(null)} /></div></details>{user && <button type="button" onClick={() => window.dispatchEvent(new Event('cinemind:open-feedback'))} className="col-span-2 flex min-h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 text-sm font-medium text-fg-secondary hover:bg-white/[0.06]"><MessageSquarePlus className="h-4 w-4 text-accent-soft" />Góp ý</button>}</div></nav>}
   </header>
 }
 

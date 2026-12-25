@@ -285,7 +285,7 @@ export function SyncedHlsPlayer({
       setPlayerState('loading_manifest')
       setDeliveryAttempt({ episodeId: episode.id, index: deliveryIndex + 1 })
     } else if (allowIframeFallback && episode?.linkEmbed) {
-      setSourceError('Nguồn HLS đang lỗi, đã chuyển sang trình phát dự phòng.')
+      setSourceError('Nguồn chính đang lỗi, đã chuyển sang trình phát dự phòng.')
       setPlayerState('fallback_embed')
     } else {
       setSourceError(message)
@@ -308,7 +308,7 @@ export function SyncedHlsPlayer({
     if (!episode) { setPlayerState('idle'); return undefined }
     if (!episode.linkM3u8) {
       setPlayerState(allowIframeFallback && episode.linkEmbed ? 'fallback_embed' : 'fatal_error')
-      if (!allowIframeFallback || !episode.linkEmbed) setSourceError('Tập này không có nguồn HLS để đồng bộ chính xác. Host hãy chọn nguồn khác.')
+      if (!allowIframeFallback || !episode.linkEmbed) setSourceError('Tập này chưa xem chung được. Chủ phòng hãy chọn máy chủ khác.')
       return undefined
     }
 
@@ -316,7 +316,7 @@ export function SyncedHlsPlayer({
     if (!video) return undefined
     const hlsSource = hlsCandidates[deliveryIndex]
     if (!hlsSource) {
-      setSourceError('Không tìm thấy tuyến phát HLS cho tập này.')
+      setSourceError('Tập này chưa có nguồn phát.')
       setPlayerState('fatal_error')
       return undefined
     }
@@ -346,7 +346,7 @@ export function SyncedHlsPlayer({
     const timeoutId = window.setTimeout(() => {
       if (!disposed && ['loading_manifest', 'loading_media', 'idle'].includes(playerStateRef.current)) {
         console.warn('HLS stream load timed out, trying the next watch-party delivery route.')
-        useFallbackOrFail('Nguồn HLS tải quá lâu và không còn tuyến phát dự phòng.')
+        useFallbackOrFail('Nguồn phim tải quá lâu. Hãy thử máy chủ khác.')
       }
     }, 15000)
 
@@ -374,7 +374,7 @@ export function SyncedHlsPlayer({
           hls.recoverMediaError()
           return
         }
-        useFallbackOrFail('Không thể tải tập này — hãy thử server khác.')
+        useFallbackOrFail('Chưa tải được tập này. Hãy thử máy chủ khác.')
       })
       hls.attachMedia(video)
       hls.loadSource(hlsSource)
@@ -382,7 +382,7 @@ export function SyncedHlsPlayer({
       video.src = hlsSource
       video.load()
     } else {
-      useFallbackOrFail('Trình duyệt này không hỗ trợ nguồn HLS.')
+      useFallbackOrFail('Trình duyệt này không phát được phim. Hãy thử Chrome, Edge hoặc Safari.')
     }
 
     return () => {
@@ -441,7 +441,7 @@ export function SyncedHlsPlayer({
     } catch (error) {
       const name = error instanceof DOMException ? error.name : ''
       setPlayerState(name === 'NotAllowedError' ? 'autoplay_blocked' : 'fatal_error')
-      if (name !== 'NotAllowedError') setSourceError('Trình duyệt không thể phát nguồn này — hãy thử server khác.')
+      if (name !== 'NotAllowedError') setSourceError('Trình duyệt không phát được nguồn này. Hãy thử máy chủ khác.')
     } finally {
       window.setTimeout(() => { applyingRemoteRef.current = false }, 250)
     }
@@ -574,7 +574,7 @@ export function SyncedHlsPlayer({
       if (!isHost && !isLocal) {
         if (key === ' ' || key.startsWith('arrow')) {
           event.preventDefault()
-          showGestureFeedback('Host đang điều khiển', 'center')
+          showGestureFeedback('Chủ phòng đang điều khiển', 'center')
         }
         return
       }
@@ -771,14 +771,14 @@ export function SyncedHlsPlayer({
   if (!episode) return <div className="flex h-full min-h-80 items-center justify-center bg-black text-fg-secondary">Chưa có tập phim để phát.</div>
   if (playerState === 'fallback_embed') return <div ref={rootRef} className={cn('relative w-full bg-black', fillContainer ? 'h-full' : 'aspect-video h-full')}>
     <iframe src={episode.linkEmbed} title={episode.name} className="h-full w-full border-0" allowFullScreen allow="autoplay; encrypted-media; picture-in-picture" />
-    <div className="absolute left-3 top-3 max-w-md rounded-lg border border-rating/40 bg-black/90 px-3 py-2 text-sm text-rating">{sourceError || 'Nguồn này chỉ hỗ trợ đồng bộ giới hạn. Chat, reaction và đổi tập vẫn hoạt động.'}</div>
+    <div className="absolute left-3 top-3 max-w-md rounded-lg border border-rating/40 bg-black/90 px-3 py-2 text-sm text-rating">{sourceError || 'Phim này phát, dừng và tua có thể lệch giữa mọi người. Nhắn tin và đổi tập vẫn chạy.'}</div>
     <div className="absolute bottom-3 right-3 flex gap-2">
       {!standalone && onToggleChat && <Button size="icon" variant="outline" aria-label={chatOpen ? 'Ẩn chat' : 'Hiện chat'} onClick={onToggleChat} className="relative h-11 w-11 rounded-full border-white/20 bg-black/60 text-fg hover:bg-white/20"><MessageCircle className="h-5 w-5" />{unreadCount > 0 && <span className="absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold">{Math.min(unreadCount, 99)}</span>}</Button>}
       <Button size="icon" variant="outline" aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'} onClick={toggleFullscreen} className="h-11 w-11 rounded-full border-white/20 bg-black/60 text-fg hover:bg-white/20">{isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}</Button>
     </div>
   </div>
 
-  const connectionText = !isConnected ? 'Mất kết nối' : roomStatus === 'host_reconnecting' ? 'Host đang kết nối lại' : playerState === 'buffering' ? 'Đang tải dữ liệu' : playerState === 'playing' || playerState === 'ready' ? 'Đã đồng bộ' : 'Đang bắt kịp'
+  const connectionText = !isConnected ? 'Mất kết nối' : roomStatus === 'host_reconnecting' ? 'Chủ phòng đang kết nối lại' : playerState === 'buffering' ? 'Đang tải dữ liệu' : playerState === 'playing' || playerState === 'ready' ? 'Đã đồng bộ' : 'Đang bắt kịp'
   const controlsAreVisible = controlsVisible || !isPlaying
   // Nút trong suốt trên nền phim, nhún nhẹ khi bấm. Vùng bấm giữ 44px.
   const iconButtonClass = 'rounded-full border-0 bg-transparent text-fg shadow-none hover:bg-fg/15 hover:text-fg focus-visible:ring-offset-0 disabled:opacity-35'
@@ -845,13 +845,13 @@ export function SyncedHlsPlayer({
     {!standalone && <div className={cn('absolute left-3 top-3 z-30 flex items-center rounded-full bg-black/65 px-3 py-1.5 text-xs transition-opacity duration-200', controlsAreVisible ? 'opacity-100' : 'opacity-0')} aria-live="polite">
       <span className={cn('mr-2 inline-block h-2 w-2 rounded-full', connectionText === 'Đã đồng bộ' ? 'bg-ok' : !isConnected ? 'bg-bad' : 'bg-rating')} />{connectionText}
     </div>}
-    {!standalone && !isHost && <div className={cn('absolute right-3 top-3 z-30 hidden items-center rounded-full bg-black/65 px-3 py-1.5 text-xs transition-opacity duration-200 sm:flex', controlsAreVisible ? 'opacity-100' : 'opacity-0')}><LockKeyhole className="mr-1.5 h-3.5 w-3.5" />Host đang điều khiển</div>}
+    {!standalone && !isHost && <div className={cn('absolute right-3 top-3 z-30 hidden items-center rounded-full bg-black/65 px-3 py-1.5 text-xs transition-opacity duration-200 sm:flex', controlsAreVisible ? 'opacity-100' : 'opacity-0')}><LockKeyhole className="mr-1.5 h-3.5 w-3.5" />Chủ phòng đang điều khiển</div>}
     {!standalone && speakingMembers.length > 0 && <div className="pointer-events-none absolute right-3 top-12 z-30 flex max-w-[70%] flex-wrap justify-end gap-2" aria-live="polite">
       {speakingMembers.slice(0, 4).map((member) => <div key={member.memberId} className="flex items-center gap-2 rounded-full border border-ok/70 bg-black/75 py-1 pl-1 pr-2 shadow-lg"><span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-accent/30 text-xs font-bold ring-2 ring-ok">{memberInitials(member.displayName)}{member.avatar && <img src={member.avatar} alt="" referrerPolicy="no-referrer" onError={(event) => event.currentTarget.remove()} className="absolute inset-0 h-full w-full object-cover" />}</span><span className="max-w-24 truncate text-xs font-medium">{member.displayName}</span><AudioLines className="h-3.5 w-3.5 text-ok" /></div>)}
     </div>}
 
     {!standalone && commandError && <div role="status" className="absolute left-1/2 top-3 z-40 max-w-[80%] -translate-x-1/2 rounded-full border border-rating/30 bg-black/85 px-3 py-1.5 text-center text-xs text-rating">
-      {commandError === 'DISCONNECTED' ? 'Mất kết nối phòng.' : commandError === 'TIMEOUT' ? 'Phòng phản hồi quá lâu. Hãy thử lại.' : commandError === 'HOST_ONLY' ? 'Chỉ host được điều khiển phim.' : 'Thao tác chưa thực hiện được.'}
+      {commandError === 'DISCONNECTED' ? 'Mất kết nối phòng.' : commandError === 'TIMEOUT' ? 'Phòng phản hồi quá lâu. Hãy thử lại.' : commandError === 'HOST_ONLY' ? 'Chỉ chủ phòng điều khiển được phim.' : 'Thao tác chưa thực hiện được.'}
     </div>}
 
     {(playerState === 'loading_manifest' || playerState === 'loading_media') && <div role="status" aria-live="polite" className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-black/70">
@@ -886,7 +886,7 @@ export function SyncedHlsPlayer({
     {showShortcuts && <PlayerShortcuts onClose={() => setShowShortcuts(false)} />}
 
     {!standalone && showReactionTray && <div className="absolute bottom-[5.6rem] right-3 z-40 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/85 p-1.5 shadow-2xl backdrop-blur-sm sm:bottom-24 sm:right-4">
-      {reactionOptions.map((emoji) => <button key={emoji} type="button" aria-label={`Gửi reaction ${emoji}`} disabled={!isConnected} onClick={() => { onSendReaction?.(emoji); setShowReactionTray(false); scheduleControls() }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:opacity-40">{emoji}</button>)}
+      {reactionOptions.map((emoji) => <button key={emoji} type="button" aria-label={`Thả ${emoji}`} disabled={!isConnected} onClick={() => { onSendReaction?.(emoji); setShowReactionTray(false); scheduleControls() }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:opacity-40">{emoji}</button>)}
       {reactionError && <span className="absolute -top-8 right-0 whitespace-nowrap rounded-full bg-black/90 px-2 py-1 text-xs text-rating">{reactionError}</span>}
     </div>}
 
@@ -909,7 +909,7 @@ export function SyncedHlsPlayer({
       <div className="flex flex-wrap gap-2 px-1">
         {PLAYBACK_RATES.map((rate) => <button key={rate} type="button" aria-pressed={userRate === rate} disabled={!standalone && !isHost} onClick={() => { changeRate(rate); setShowSpeed(false) }} className={cn(chipClass, userRate === rate && chipActiveClass, !standalone && !isHost && 'cursor-not-allowed opacity-50')}>{rate === 1 ? 'Chuẩn' : `${rate}×`}</button>)}
       </div>
-      {!standalone && !isHost && <p className="mt-2 px-2 text-xs text-fg-muted">Chỉ host đổi được tốc độ, để cả phòng xem khớp nhau.</p>}
+      {!standalone && !isHost && <p className="mt-2 px-2 text-xs text-fg-muted">Chỉ chủ phòng đổi được tốc độ, để cả phòng xem khớp nhau.</p>}
     </div>}
 
     <div className={cn('absolute inset-x-0 bottom-0 z-30 safe-x bg-gradient-to-t from-black via-black/80 to-transparent px-3 pb-2 pt-14 transition-opacity duration-200 motion-reduce:transition-none sm:px-4 sm:pb-3', controlsAreVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0')}>
@@ -923,7 +923,7 @@ export function SyncedHlsPlayer({
         duration={duration}
         bufferedEnd={bufferedEnd}
         disabled={!isHost || !duration || !isConnected}
-        disabledReason={!isHost ? 'Host đang điều khiển' : undefined}
+        disabledReason={!isHost ? 'Chủ phòng đang điều khiển' : undefined}
         previewUrl={hlsCandidates[deliveryIndex]}
         onScrubStart={() => { scrubbingRef.current = true; setIsScrubbing(true); setScrubTime(currentTime) }}
         onScrubMove={(time) => setScrubTime(time)}
@@ -932,7 +932,7 @@ export function SyncedHlsPlayer({
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
-          <Button size="icon-lg" iconSize="lg" aria-label={isPlaying ? 'Tạm dừng' : 'Phát'} title={!isHost ? 'Host đang điều khiển' : isPlaying ? 'Tạm dừng (Space)' : 'Phát (Space)'} disabled={!isHost || !isConnected || playerState === 'fatal_error'} onClick={togglePlayback} className={primaryButtonClass}>{isPlaying ? <Pause className="fill-current" /> : <Play className="fill-current" />}</Button>
+          <Button size="icon-lg" iconSize="lg" aria-label={isPlaying ? 'Tạm dừng' : 'Phát'} title={!isHost ? 'Chủ phòng đang điều khiển' : isPlaying ? 'Tạm dừng (Space)' : 'Phát (Space)'} disabled={!isHost || !isConnected || playerState === 'fatal_error'} onClick={togglePlayback} className={primaryButtonClass}>{isPlaying ? <Pause className="fill-current" /> : <Play className="fill-current" />}</Button>
           <Button size="icon-lg" iconSize="xl" variant="ghost" aria-label="Lùi 10 giây" title="Lùi 10 giây (J)" disabled={!isHost || !isConnected || !duration} onClick={() => seekBy(-10)} className={iconButtonClass}><SeekIcon direction="back" /></Button>
           <Button size="icon-lg" iconSize="xl" variant="ghost" aria-label="Tiến 10 giây" title="Tiến 10 giây (L)" disabled={!isHost || !isConnected || !duration} onClick={() => seekBy(10)} className={iconButtonClass}><SeekIcon direction="forward" /></Button>
           {onPreviousEpisode && <Button size="icon-lg" variant="ghost" aria-label="Tập trước" title="Tập trước (P)" disabled={!isHost || !previousEpisode || !isConnected} onClick={onPreviousEpisode} className={cn(iconButtonClass, 'hidden sm:inline-flex')}><SkipBack /></Button>}
@@ -951,10 +951,10 @@ export function SyncedHlsPlayer({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          {!standalone && onToggleMic && <Button size="icon-lg" variant="ghost" aria-label={micUnavailableReason || (micEnabled ? 'Tắt mic' : 'Bật mic')} aria-pressed={micEnabled} title={micUnavailableReason || (voiceEnabled ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Host chưa mở voice')} disabled={!voiceEnabled || Boolean(micUnavailableReason)} onClick={onToggleMic} className={cn(iconButtonClass, micEnabled && 'bg-ok/25 text-ok')}>{micEnabled ? <Mic /> : <MicOff />}</Button>}
+          {!standalone && onToggleMic && <Button size="icon-lg" variant="ghost" aria-label={micUnavailableReason || (micEnabled ? 'Tắt mic' : 'Bật mic')} aria-pressed={micEnabled} title={micUnavailableReason || (voiceEnabled ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Chủ phòng chưa mở mic')} disabled={!voiceEnabled || Boolean(micUnavailableReason)} onClick={onToggleMic} className={cn(iconButtonClass, micEnabled && 'bg-ok/25 text-ok')}>{micEnabled ? <Mic /> : <MicOff />}</Button>}
           {!standalone && onToggleSpeaker && <Button size="icon-lg" variant="ghost" aria-label={speakerEnabled ? 'Tắt tiếng phòng' : 'Bật tiếng phòng'} aria-pressed={speakerEnabled} disabled={!voiceEnabled} onClick={onToggleSpeaker} className={cn(iconButtonClass, 'hidden sm:inline-flex')}>{speakerEnabled ? <Headphones /> : <VolumeX />}</Button>}
           {!standalone && <Button size="icon-lg" variant="ghost" aria-label="Đồng bộ lại" title="Đồng bộ lại với phòng" onClick={() => void applyRoomPlayback()} className={cn(iconButtonClass, 'hidden md:inline-flex')}><RefreshCw /></Button>}
-          {!standalone && onSendReaction && <Button size="icon-lg" variant="ghost" aria-label={showReactionTray ? 'Ẩn reaction' : 'Gửi reaction'} onClick={() => { setShowReactionTray((value) => !value); setShowSettings(false); setShowSpeed(false); setControlsVisible(true) }} className={cn(iconButtonClass, showReactionTray && 'bg-fg/20')}><SmilePlus /></Button>}
+          {!standalone && onSendReaction && <Button size="icon-lg" variant="ghost" aria-label={showReactionTray ? 'Ẩn biểu cảm' : 'Thả biểu cảm'} onClick={() => { setShowReactionTray((value) => !value); setShowSettings(false); setShowSpeed(false); setControlsVisible(true) }} className={cn(iconButtonClass, showReactionTray && 'bg-fg/20')}><SmilePlus /></Button>}
           {!standalone && onToggleChat && <Button size="icon-lg" variant="ghost" aria-label={chatOpen ? 'Ẩn chat' : 'Hiện chat'} onClick={onToggleChat} className={cn(iconButtonClass, 'relative', chatOpen && 'bg-fg/20')}><MessageCircle />{unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-accent-fg">{Math.min(unreadCount, 99)}</span>}</Button>}
 
           <Button size="icon-lg" variant="ghost" aria-label="Tốc độ phát" aria-expanded={showSpeed} title={`Tốc độ ${userRate}× (< >)`} onClick={() => { setShowSpeed((value) => !value); setShowSettings(false); setShowReactionTray(false); setControlsVisible(true) }} className={cn(iconButtonClass, 'relative hidden sm:inline-flex', showSpeed && 'bg-fg/20')}>
