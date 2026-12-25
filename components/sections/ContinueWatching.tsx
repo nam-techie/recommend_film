@@ -9,7 +9,7 @@ import { WatchProgressBar } from '@/components/ui/WatchProgressBar'
 import { Button } from '@/components/ui/button'
 import { useCarouselScreen, useNearViewport } from '@/hooks/useShowcase'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
-import imageLoader from '@/lib/image-loader'
+import { sameOriginImage } from '@/lib/image-loader'
 import type { WatchProgress } from '@/lib/watch-party-types'
 
 const FlexCarousel = dynamic(() => import('@/components/effects/FlexCarousel'), { ssr: false })
@@ -31,7 +31,7 @@ function ResumeCarousel({ items }: { items: WatchProgress[] }) {
   const [active, setActive] = useState(0)
   const [ref, near] = useNearViewport()
   const slides = useMemo(() => items.map((item) => ({
-    src: imageLoader({ src: item.poster || '/poster-fallback.svg', width: 640 }),
+    src: sameOriginImage(item.poster || '/poster-fallback.svg', 640),
     title: item.movieTitle,
     alt: item.movieTitle,
     subtitle: `${item.episodeName} · ${timeLeft(item)}`,
@@ -65,19 +65,18 @@ export function ContinueWatching() {
     <section aria-labelledby="continue-watching-heading">
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
-          <p className="text-eyebrow mb-1.5 text-accent-soft">Tiếp tục</p>
-          <h2 id="continue-watching-heading" className="text-title-1 text-fg">Xem tiếp</h2>
+          <h2 id="continue-watching-heading" className="text-title-2 text-fg">Xem tiếp</h2>
         </div>
       </div>
 
       {/* The carousel loops, so with only a few titles it would repeat them on screen. */}
-      {carousel && items.length >= 4 ? <ResumeCarousel items={items} /> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {carousel && items.length >= 4 ? <ResumeCarousel items={items} /> : <div className="movie-rail movie-rail-wide">
         {items.map((item) => {
           return (
             <Link
               key={item.movieSlug}
               href={resumeHref(item)}
-              className="group relative overflow-hidden rounded-lg border border-border bg-surface-1 transition-[transform,border-color,box-shadow] duration-300 hover:z-10 hover:border-accent/50 hover:shadow-raised motion-safe:hover:scale-[1.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="group relative overflow-hidden rounded-lg border border-border bg-surface-1 transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <div className="relative aspect-video overflow-hidden bg-surface-2">
                 <MovieImage

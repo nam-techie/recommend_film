@@ -1,36 +1,36 @@
 import 'server-only'
 
 import {
-  fetchActionMovies,
   fetchAnimeMovies,
   fetchChineseMovies,
-  fetchFeaturedMovies,
-  fetchGenres,
   fetchKoreanMovies,
   fetchMovieDetail,
+  fetchMovieStills,
   fetchNewMovies,
+  fetchTheaterMovies,
   fetchUSUKMovies,
   fetchVietnameseMovies,
-  type Genre,
+  getImageUrl,
+  movieScore,
+  type CategoryApiResponse,
   type Movie,
 } from '@/lib/api'
 import { getPublicHomeContent } from '@/lib/server/content'
 import type { ContentMovieSnapshot } from '@/lib/content'
-
-export interface HomeMovieSection {
-  id: string
-  title: string
-  subtitle: string
-  href: string
-  movies: Movie[]
-  ranked?: boolean
-}
+import type { Topic } from '@/lib/topics'
 
 export interface HomePageData {
   hero: Movie[]
-  sections: HomeMovieSection[]
-  genres: Genre[]
+  cinema: Movie[]
+  top: Movie[]
+  topics: Topic[]
+  countries: Array<{ title: string; href: string; movies: Movie[] }>
+  vietnamese: Movie[]
+  anime: Movie[]
+  latest: Movie[]
 }
+
+const HOME_TOPICS = [['Hành động', 'hanh-dong'], ['Tình cảm', 'tinh-cam'], ['Kinh dị', 'kinh-di'], ['Viễn tưởng', 'vien-tuong'], ['Hài hước', 'hai-huoc'], ['Cổ trang', 'co-trang']] as const
 
 async function safeMovies(load: () => Promise<Movie[]>): Promise<Movie[]> {
   try {
@@ -41,86 +41,104 @@ async function safeMovies(load: () => Promise<Movie[]>): Promise<Movie[]> {
   }
 }
 
-// Only what MovieCard and HeroSection read: everything here is serialized into the page HTML.
-function toCard({ _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, time, tmdb, content, category }: Movie, withContent = false): Movie {
+const listOf = (load: () => Promise<CategoryApiResponse>) => safeMovies(async () => (await load()).data?.items || [])
+
+// Only what the cards and the banner read: everything here is serialized into the page HTML.
+export function toCard(movie: Movie, withContent = false): Movie {
+  const { _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, time, tmdb, imdb, content, category } = movie
+  const score = movieScore(movie)
   return {
     _id, slug, name, origin_name, year, poster_url, thumb_url, episode_current, quality, category: category?.slice(0, 3),
-    ...(tmdb?.vote_average ? { tmdb: { vote_average: tmdb.vote_average } } : {}),
+    ...(score?.source === 'IMDb' ? { imdb } : score ? { tmdb } : {}),
     ...(withContent ? { time, content: content?.replace(/<[^>]*>/g, '').slice(0, 300) } : {}),
   } as Movie
 }
 
-// A title shows up in one rail only; earlier rails win.
-export function uniqueRails(sections: HomeMovieSection[], size = 12): HomeMovieSection[] {
-  const seen = new Set<string>()
-  return sections.map((section) => {
-    const movies = section.movies.filter((movie) => !seen.has(movie.slug)).slice(0, size)
+/** A title shows up in one list only; earlier lists win, and nothing from `taken` comes back. */
+export function uniqueRails(lists: Movie[][], size = 12, taken: Movie[] = []): Movie[][] {
+  const seen = new Set(taken.map((movie) => movie.slug))
+  return lists.map((list) => {
+    const movies = list.filter((movie) => !seen.has(movie.slug)).slice(0, size)
     for (const movie of movies) seen.add(movie.slug)
-    return { ...section, movies: movies.map((movie) => toCard(movie)) }
+    return movies.map((movie) => toCard(movie))
   })
 }
 
-// Ratings with a handful of votes are noise, so require a minimum before ranking.
-export function topRated(movies: Movie[], size = 10, minVotes = 50): Movie[] {
-  const bySlug = new Map(movies.filter((movie) => (movie.tmdb?.vote_count || 0) >= minVotes).map((movie) => [movie.slug, movie]))
-  return [...bySlug.values()].sort((a, b) => (b.tmdb?.vote_average || 0) - (a.tmdb?.vote_average || 0)).slice(0, size)
+/** Best first. Films without a trustworthy score are left out rather than ranked by a handful of votes. */
+export function topRated(movies: Movie[], size = 10): Movie[] {
+  const score = (movie: Movie) => movieScore(movie)?.value || 0
+  const bySlug = new Map(movies.filter(score).map((movie) => [movie.slug, movie]))
+  return [...bySlug.values()].sort((a, b) => score(b) - score(a)).slice(0, size)
 }
+
+/** Films worth the front page: liked, and not filmed off a cinema screen. */
+export function bannerPicks(cinema: Movie[], size = 8): Movie[] {
+  return cinema.filter((movie) => movie.quality !== 'CAM' && (movieScore(movie)?.value || 0) >= 7).slice(0, size)
+}
+
+/** One film picture per genre, taken from lists the page has loaded anyway. */
+export function homeTopics(movies: Movie[]): Topic[] {
+  const used = new Set<string>()
+  return HOME_TOPICS.flatMap(([name, slug]) => {
+    const movie = movies.find((item) => item.thumb_url && !used.has(item.slug) && item.category?.some((category) => category.slug === slug))
+    if (!movie) return []
+    used.add(movie.slug)
+    return [{ name, href: `/genre/${slug}`, image: getImageUrl(movie.thumb_url), count: 0 }]
+  })
+}
+
+async function banner(editorial: Movie[], cinema: Movie[], latest: Movie[]): Promise<Movie[]> {
+  const picks = await Promise.all(bannerPicks(cinema).map(async (movie) => ({ movie, still: (await fetchMovieStills(movie.slug))[0] })))
+  const withStill = picks.filter((pick) => pick.still)
+  const chosen = [...editorial.map((movie) => ({ movie, still: '' })), ...withStill, ...picks.filter((pick) => !pick.still)]
+  const five = (chosen.length ? chosen : latest.map((movie) => ({ movie, still: '' }))).slice(0, 5)
+  return Promise.all(five.map(async ({ movie, still }) => {
+    const [detail, stills] = await Promise.all([
+      fetchMovieDetail(movie.slug).then((answer) => answer.movie).catch(() => movie),
+      still ? [still] : fetchMovieStills(movie.slug),
+    ])
+    // Lists carry the IMDb votes, the film's own page does not always.
+    return toCard({ ...detail, imdb: movie.imdb || detail.imdb, tmdb: movie.tmdb || detail.tmdb, thumb_url: stills[0] || detail.thumb_url || movie.thumb_url }, true)
+  }))
+}
+
+const fromEditor = (movie: ContentMovieSnapshot): Movie => ({
+  _id: movie.providerId || movie.slug, name: movie.title, slug: movie.slug, origin_name: movie.originalTitle,
+  type: 'series', poster_url: movie.poster, thumb_url: movie.thumbnail, is_copyright: false, sub_docquyen: false,
+  chieurap: false, time: '', episode_current: movie.episodeLabel, quality: '', lang: '', year: movie.year || 0,
+  category: movie.genres.map((name) => ({ id: name, name, slug: name.toLocaleLowerCase('vi-VN').replace(/\s+/g, '-') })), country: [],
+})
 
 export async function getHomePageData(): Promise<HomePageData> {
-  const latestPromise = safeMovies(async () => (await fetchNewMovies(1)).items || [])
-
-  const editorialPromise = getPublicHomeContent().catch(() => ({ generatedAt: Date.now(), collections: [] }))
-
-  const [latest, featuredFallback, korean, chinese, usuk, vietnamese, action, anime, genres, editorial] = await Promise.all([
-    latestPromise,
-    safeMovies(async () => (await fetchFeaturedMovies(1)).items || []),
-    safeMovies(async () => (await fetchKoreanMovies(1, 24)).data?.items || []),
-    safeMovies(async () => (await fetchChineseMovies(1, 24)).data?.items || []),
-    safeMovies(async () => (await fetchUSUKMovies(1, 24)).data?.items || []),
-    safeMovies(async () => (await fetchVietnameseMovies(1, 24)).data?.items || []),
-    safeMovies(async () => (await fetchActionMovies(1, 24)).data?.items || []),
-    safeMovies(async () => (await fetchAnimeMovies(1, 24)).data?.items || []),
-    fetchGenres().catch((error) => {
-      console.error('Unable to load genres', error)
-      return []
-    }),
-    editorialPromise,
+  const [cinema, korean, chinese, usuk, vietnamese, anime, latest, editorial] = await Promise.all([
+    listOf(() => fetchTheaterMovies()),
+    listOf(() => fetchKoreanMovies(1, 24)),
+    listOf(() => fetchChineseMovies(1, 24)),
+    listOf(() => fetchUSUKMovies(1, 24)),
+    listOf(() => fetchVietnameseMovies(1, 24)),
+    listOf(() => fetchAnimeMovies(1, 24)),
+    safeMovies(async () => (await fetchNewMovies(1)).items || []),
+    getPublicHomeContent().catch(() => ({ generatedAt: Date.now(), collections: [] })),
   ])
+  const chosenByEditor = (placement: string) => editorial.collections.find((collection) => collection.placement === placement)?.movies.map(fromEditor) || []
 
-  const toMovie = (movie: ContentMovieSnapshot): Movie => ({
-    _id: movie.providerId || movie.slug, name: movie.title, slug: movie.slug, origin_name: movie.originalTitle,
-    type: 'series', poster_url: movie.poster, thumb_url: movie.thumbnail, is_copyright: false, sub_docquyen: false,
-    chieurap: false, time: '', episode_current: movie.episodeLabel, quality: '', lang: '', year: movie.year || 0,
-    category: movie.genres.map((name) => ({ id: name, name, slug: name.toLocaleLowerCase('vi-VN').replace(/\s+/g, '-') })), country: [],
-  })
-  const editorialFeatured = editorial.collections.find((collection) => collection.placement === 'featured_rail')
-  const editorialHero = editorial.collections.find((collection) => collection.placement === 'hero')
-  const featured = editorialFeatured?.movies.map(toMovie) || featuredFallback
-
-  const heroBase = editorialHero?.movies.map(toMovie).slice(0, 5) || latest.slice(0, 5)
-  const hero = await Promise.all(
-    heroBase.map(async (movie) => {
-      try {
-        return (await fetchMovieDetail(movie.slug)).movie
-      } catch {
-        return movie
-      }
-    }),
-  )
+  const hero = await banner(chosenByEditor('hero'), cinema, latest)
+  const top = topRated(cinema)
+  const [cinemaRail, koreanRail, chineseRail, usukRail, vietnameseRail, animeRail, latestRail] = uniqueRails(
+    [[...chosenByEditor('featured_rail'), ...cinema], korean, chinese, usuk, vietnamese, anime, latest], 12, [...hero, ...top])
 
   return {
-    hero: hero.map((movie) => toCard(movie, true)),
-    genres: genres.slice(0, 12),
-    sections: uniqueRails([
-      { id: 'top', title: 'Top 10 điểm cao', subtitle: 'Xếp theo điểm TMDB trong các phim đang cập nhật', href: '/top-rated', ranked: true, movies: topRated([...featured, ...latest, ...korean, ...chinese, ...usuk, ...vietnamese, ...action, ...anime]) },
-      { id: 'featured', title: 'Phim nổi bật', subtitle: 'Những lựa chọn đáng xem lúc này', href: '/top-rated', movies: featured },
-      { id: 'korean', title: 'Phim Hàn Quốc mới', subtitle: 'K-Drama được cập nhật liên tục', href: '/country/han-quoc', movies: korean },
-      { id: 'chinese', title: 'Phim Trung Quốc mới', subtitle: 'Cổ trang, hiện đại và những câu chuyện cuốn hút', href: '/country/trung-quoc', movies: chinese },
-      { id: 'usuk', title: 'Phim Âu Mỹ', subtitle: 'Điện ảnh và series quốc tế nổi bật', href: '/country/au-my', movies: usuk },
-      { id: 'vietnamese', title: 'Phim Việt Nam', subtitle: 'Những câu chuyện gần gũi, giàu cảm xúc', href: '/country/viet-nam', movies: vietnamese },
-      { id: 'action', title: 'Phim hành động', subtitle: 'Gay cấn, tốc độ và kịch tính', href: '/genre/hanh-dong', movies: action },
-      { id: 'anime', title: 'Anime mới nhất', subtitle: 'Thế giới hoạt hình đầy màu sắc', href: '/genre/hoat-hinh', movies: anime },
-      { id: 'latest', title: 'Mới phát hành', subtitle: 'Các phim vừa được cập nhật', href: '/new-releases', movies: latest },
-    ]),
+    hero,
+    cinema: cinemaRail,
+    top: top.map((movie) => toCard(movie)),
+    topics: homeTopics([...cinema, ...korean, ...chinese, ...usuk, ...vietnamese, ...latest]),
+    countries: [
+      { title: 'Phim Hàn Quốc', href: '/country/han-quoc', movies: koreanRail },
+      { title: 'Phim Trung Quốc', href: '/country/trung-quoc', movies: chineseRail },
+      { title: 'Phim Âu Mỹ', href: '/country/au-my', movies: usukRail },
+    ],
+    vietnamese: vietnameseRail,
+    anime: animeRail,
+    latest: latestRail,
   }
 }

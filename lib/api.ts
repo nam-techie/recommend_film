@@ -49,6 +49,8 @@ export interface Movie {
   }
   imdb?: {
     id: string | null
+    vote_average?: number
+    vote_count?: number
   }
 }
 
@@ -164,6 +166,24 @@ export function getImageUrl(path: string): string {
   return `${CDN_IMAGE_URL}/${path}`
 }
 
+/** A score only once enough people voted; three votes do not make a "10.0". */
+export function movieScore({ imdb, tmdb }: Pick<Movie, 'imdb' | 'tmdb'>): { value: number; source: 'IMDb' | 'TMDB' } | null {
+  if (imdb?.vote_average && (imdb.vote_count || 0) >= 1000) return { value: imdb.vote_average, source: 'IMDb' }
+  if (tmdb?.vote_average && tmdb.vote_count >= 100) return { value: tmdb.vote_average, source: 'TMDB' }
+  return null
+}
+
+/** What a poster says about episodes. A finished film ("Full") needs no label. */
+export function episodeLabel({ episode_current = '', quality }: Pick<Movie, 'episode_current' | 'quality'>) {
+  if (quality === 'CAM') return 'Bản quay lén'
+  if (/^full$/i.test(episode_current.trim())) return ''
+  return episode_current.replace(/^hoàn tất\s*\((\d+)\/\1\)$/i, 'Đủ $1 tập')
+}
+
+// How long an answer is reused, in seconds. Lists change with every new episode; names, stills and casts hardly ever.
+const LISTS = 900
+const DAY = 86_400
+
 // Helper function to build API URL
 function buildApiUrl(endpoint: string, params?: Record<string, any>): string {
   const url = new URL(`${API_BASE_URL}${endpoint}`)
@@ -207,7 +227,7 @@ function extractLookupItems<T>(response: any): T[] {
 export async function fetchNewMovies(page: number = 1): Promise<ApiResponse<any>> {
   try {
     const response = await fetch(buildApiUrl('/v1/api/danh-sach', { page }), {
-      next: { revalidate: 300 } // Cache for 5 minutes
+      next: { revalidate: LISTS }
     })
     if (!response.ok) throw new Error('Failed to fetch new movies')
     return normalizeMovieListResponse(await response.json())
@@ -257,7 +277,7 @@ export async function searchMovies(params: SearchParams, options: { signal?: Abo
 
     const response = await fetch(buildApiUrl(endpoint, queryParams), {
       signal: options.signal,
-      next: { revalidate: 300 }
+      next: { revalidate: LISTS }
     })
     if (!response.ok) throw new Error('Failed to search movies')
     return normalizeMovieListResponse(await response.json())
@@ -298,11 +318,12 @@ export async function searchMoviesByMood(params: {
 
 export async function fetchMoviesByCategory(
   categorySlug: string, 
-  params: Omit<SearchParams, 'category'> = {}
+  params: Omit<SearchParams, 'category'> = {},
+  options: { revalidate?: number } = {}
 ): Promise<CategoryApiResponse> {
   try {
     const response = await fetch(buildApiUrl(`/v1/api/the-loai/${categorySlug}`, params), {
-      next: { revalidate: 300 }
+      next: { revalidate: options.revalidate ?? LISTS }
     })
     if (!response.ok) throw new Error('Failed to fetch movies by category')
     return await response.json()
@@ -314,11 +335,12 @@ export async function fetchMoviesByCategory(
 
 export async function fetchMoviesByCountry(
   countrySlug: string, 
-  params: Omit<SearchParams, 'country'> = {}
+  params: Omit<SearchParams, 'country'> = {},
+  options: { revalidate?: number } = {}
 ): Promise<CategoryApiResponse> {
   try {
     const response = await fetch(buildApiUrl(`/v1/api/quoc-gia/${countrySlug}`, params), {
-      next: { revalidate: 300 }
+      next: { revalidate: options.revalidate ?? LISTS }
     })
     if (!response.ok) throw new Error('Failed to fetch movies by country')
     return await response.json()
@@ -328,23 +350,9 @@ export async function fetchMoviesByCountry(
   }
 }
 
-export async function fetchMoviesByYear(
-  year: string, 
-  params: Omit<SearchParams, 'year'> = {}
-): Promise<ApiResponse<any>> {
-  try {
-    const response = await fetch(buildApiUrl(`/v1/api/nam/${year}`, params))
-    if (!response.ok) throw new Error('Failed to fetch movies by year')
-    return normalizeMovieListResponse(await response.json())
-  } catch (error) {
-    console.error('Error fetching movies by year:', error)
-    throw error
-  }
-}
-
 export async function fetchGenres(): Promise<Genre[]> {
   try {
-    const response = await fetch(buildApiUrl('/the-loai'), { next: { revalidate: 3600 } })
+    const response = await fetch(buildApiUrl('/the-loai'), { next: { revalidate: DAY } })
     if (!response.ok) throw new Error('Failed to fetch genres')
     return extractLookupItems<Genre>(await response.json())
   } catch (error) {
@@ -355,7 +363,7 @@ export async function fetchGenres(): Promise<Genre[]> {
 
 export async function fetchCountries(): Promise<Country[]> {
   try {
-    const response = await fetch(buildApiUrl('/quoc-gia'), { next: { revalidate: 3600 } })
+    const response = await fetch(buildApiUrl('/quoc-gia'), { next: { revalidate: DAY } })
     if (!response.ok) throw new Error('Failed to fetch countries')
     const data = await response.json()
     // Current API wraps lookup values in data.items.
@@ -366,39 +374,11 @@ export async function fetchCountries(): Promise<Country[]> {
   }
 }
 
-export async function fetchMoviesByType(
-  typeList: string,
-  params: SearchParams = {}
-): Promise<ApiResponse<any>> {
-  try {
-    const response = await fetch(buildApiUrl(`/v1/api/danh-sach/${typeList}`, params))
-    if (!response.ok) throw new Error('Failed to fetch movies by type')
-    return normalizeMovieListResponse(await response.json())
-  } catch (error) {
-    console.error('Error fetching movies by type:', error)
-    throw error
-  }
-}
-
-// Fetch trending movies (most viewed)
-export async function fetchTrendingMovies(page: number = 1): Promise<ApiResponse<any>> {
-  try {
-    const response = await fetch(buildApiUrl('/v1/api/danh-sach', { page }), {
-      next: { revalidate: 300 }
-    })
-    if (!response.ok) throw new Error('Failed to fetch trending movies')
-    return normalizeMovieListResponse(await response.json())
-  } catch (error) {
-    console.error('Error fetching trending movies:', error)
-    throw error
-  }
-}
-
 // Fetch featured movies (high rated)
 export async function fetchFeaturedMovies(page: number = 1): Promise<ApiResponse<any>> {
   try {
     const response = await fetch(buildApiUrl('/v1/api/danh-sach', { page }), {
-      next: { revalidate: 300 }
+      next: { revalidate: LISTS }
     })
     if (!response.ok) throw new Error('Failed to fetch featured movies')
     return normalizeMovieListResponse(await response.json())
@@ -408,26 +388,9 @@ export async function fetchFeaturedMovies(page: number = 1): Promise<ApiResponse
   }
 }
 
-// Fetch movies by type (phim-le, phim-bo, hoat-hinh)
-export async function fetchMoviesByTypeV3(
-  type: 'phim-le' | 'phim-bo' | 'hoat-hinh',
-  page: number = 1
-): Promise<ApiResponse<any>> {
-  try {
-    const response = await fetch(buildApiUrl(`/v1/api/danh-sach/${type}`, { page }), {
-      next: { revalidate: 300 }
-    })
-    if (!response.ok) throw new Error(`Failed to fetch ${type}`)
-    return normalizeMovieListResponse(await response.json())
-  } catch (error) {
-    console.error(`Error fetching ${type}:`, error)
-    throw error
-  }
-}
-
 // Tổng hợp API - Fetch movies with filters  
 export async function fetchMoviesByFilter(params: {
-  type_list: 'phim-bo' | 'phim-le' | 'tv-shows' | 'hoat-hinh' | 'phim-vietsub' | 'phim-thuyet-minh' | 'phim-long-tieng'
+  type_list: 'phim-bo' | 'phim-le' | 'tv-shows' | 'hoat-hinh' | 'phim-chieu-rap' | 'phim-vietsub' | 'phim-thuyet-minh' | 'phim-long-tieng'
   page?: number
   sort_field?: 'modified.time' | '_id' | 'year'
   sort_type?: 'asc' | 'desc'
@@ -436,12 +399,12 @@ export async function fetchMoviesByFilter(params: {
   country?: string
   year?: string
   limit?: number
-}, options: { signal?: AbortSignal } = {}): Promise<CategoryApiResponse> {
+}, options: { signal?: AbortSignal; revalidate?: number } = {}): Promise<CategoryApiResponse> {
   try {
     const { type_list, ...filterParams } = params
     const response = await fetch(buildApiUrl(`/v1/api/danh-sach/${type_list}`, filterParams), {
       signal: options.signal,
-      next: { revalidate: 300 }
+      next: { revalidate: options.revalidate ?? LISTS }
     })
     if (!response.ok) throw new Error(`Failed to fetch movies by filter`)
     return await response.json()
@@ -467,17 +430,6 @@ export async function fetchChineseMovies(page: number = 1, limit: number = 12): 
   return fetchMoviesByFilter({
     type_list: 'phim-bo',
     country: 'trung-quoc',
-    sort_field: 'modified.time',
-    sort_type: 'desc',
-    page,
-    limit
-  })
-}
-
-export async function fetchJapaneseMovies(page: number = 1, limit: number = 12): Promise<CategoryApiResponse> {
-  return fetchMoviesByFilter({
-    type_list: 'phim-bo',
-    country: 'nhat-ban',
     sort_field: 'modified.time',
     sort_type: 'desc',
     page,
@@ -518,15 +470,37 @@ export async function fetchActionMovies(page: number = 1, limit: number = 12): P
   })
 }
 
-export async function fetchTheaterMovies(page: number = 1, limit: number = 12): Promise<CategoryApiResponse> {
-  return fetchMoviesByFilter({
-    type_list: 'phim-le',
-    sort_field: 'year',
-    sort_type: 'desc',
-    year: '2024',
-    page,
-    limit
-  })
+/** Films that ran in cinemas: the provider's best-kept list, most have real scores and stills. */
+export async function fetchTheaterMovies(page = 1, limit = 64, revalidate?: number): Promise<CategoryApiResponse> {
+  return fetchMoviesByFilter({ type_list: 'phim-chieu-rap', page, limit }, { revalidate })
+}
+
+/** Extras from TMDB. Many titles have none, so an empty list is a normal answer and never breaks a page. */
+async function fetchExtras(slug: string, kind: 'images' | 'peoples'): Promise<Array<Record<string, any>>> {
+  try {
+    const response = await fetch(buildApiUrl(`/v1/api/phim/${slug}/${kind}`), { next: { revalidate: DAY }, signal: AbortSignal.timeout(5000) })
+    const items = response.ok ? (await response.json())?.data?.[kind] : null
+    return Array.isArray(items) ? items : []
+  } catch {
+    return []
+  }
+}
+
+const tmdbImage = (path: string) => `https://image.tmdb.org/t/p/original${path}`
+
+/** Wide stills large enough for a banner. lib/image-loader.ts asks TMDB for the size that is shown. */
+export async function fetchMovieStills(slug: string): Promise<string[]> {
+  return (await fetchExtras(slug, 'images'))
+    .filter((image) => image.type === 'backdrop' && image.width >= 1280 && image.file_path)
+    .map((image) => tmdbImage(image.file_path))
+}
+
+export interface CastMember { name: string; character: string; photo: string | null }
+
+export async function fetchMovieCast(slug: string): Promise<CastMember[]> {
+  return (await fetchExtras(slug, 'peoples'))
+    .filter((person) => person.known_for_department === 'Acting' && person.name)
+    .map((person) => ({ name: person.name, character: person.character || '', photo: person.profile_path ? tmdbImage(person.profile_path) : null }))
 }
 
 export async function fetchAnimeMovies(page: number = 1, limit: number = 12): Promise<CategoryApiResponse> {

@@ -43,5 +43,5 @@ export default async function TvSeries({ searchParams }: { searchParams: Record<
   ])
   const items = response.data?.items || []
   const pagination = response.data?.params?.pagination
-  return <CatalogPage title="Phim bộ" description="Series mới từ Hàn Quốc, Trung Quốc, Âu Mỹ và nhiều quốc gia khác." movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} countries={countries} />
+  return <CatalogPage title="Phim bộ" movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} countries={countries} />
 }

@@ -10,6 +10,13 @@
 // không tiêu quota, chạy được cả trên Vercel lẫn Docker tự host.
 const nextConfig = {
   output: 'standalone',
+  // The film provider has no view counts, so "trending" never was; and /search already lists the newest first.
+  async redirects() {
+    return [
+      { source: '/trending', destination: '/top-rated', permanent: true },
+      { source: '/new-releases', destination: '/search', permanent: true },
+    ]
+  },
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'Content-Security-Policy', value: 'frame-ancestors \'self\'' },

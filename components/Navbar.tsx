@@ -80,8 +80,8 @@ export default function Navbar({ genres }: { genres: Genre[]; countries: Country
 
 function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
   const pathname = usePathname()
-  // Links with a query string (phim lẻ, TV shows) share /search, so they are never marked.
-  const active = pathname === href
+  const type = useSearchParams().get('type')
+  const active = href === (pathname === '/search' && type ? `/search?type=${type}` : pathname)
   return <Link href={href} aria-current={active ? 'page' : undefined} className={`flex min-h-10 items-center rounded-xl px-2.5 text-sm font-semibold hover:bg-white/[0.06] hover:text-fg ${active ? 'bg-white/[0.08] text-fg' : 'text-fg-secondary'}`}>{children}</Link>
 }
 

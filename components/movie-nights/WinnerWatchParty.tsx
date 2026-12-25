@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { fetchMovieDetail, getImageUrl, type MovieDetail } from '@/lib/api'
+import { fetchMovieDetail, getImageUrl, movieScore, type MovieDetail } from '@/lib/api'
 import { buildWatchPartyEpisodes } from '@/hooks/useWatchParty'
 import { CreateWatchPartyDialog } from '@/components/ui/CreateWatchPartyDialog'
 import { Button } from '@/components/ui/button'
@@ -34,7 +34,7 @@ function WinnerRequest({ slug, locked }: { slug: string; locked: boolean }) {
     {!movie ? <Button className="min-h-11" disabled={locked || busy} onClick={() => void prepare()}>{busy ? 'Đang lấy nguồn phim…' : 'Chuẩn bị Watch Party'}</Button>
       : <CreateWatchPartyDialog movieSlug={movie.slug} movieTitle={movie.name} movieOriginalTitle={movie.origin_name} moviePoster={getImageUrl(movie.poster_url)}
         movieYear={movie.year} movieDuration={movie.time} movieType={movie.type} movieGenres={movie.category?.map(genre => genre.name)}
-        movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={movie.tmdb?.vote_average} episodes={buildWatchPartyEpisodes(detail?.episodes)}>
+        movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={movieScore(movie)?.value} episodes={buildWatchPartyEpisodes(detail?.episodes)}>
         <Button className="min-h-11" disabled={locked}>Tạo Watch Party cho nhóm</Button>
       </CreateWatchPartyDialog>}
   </section>

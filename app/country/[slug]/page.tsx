@@ -98,5 +98,5 @@ export default async function CountryPage({ params, searchParams }: PageProps) {
   })
   const items = response.data?.items || []
   const pagination = response.data?.params?.pagination
-  return <CatalogPage title={`Phim ${country.name}`} description={`Khám phá phim ${country.name} mới và đáng xem tại CineMind.`} movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} />
+  return <CatalogPage title={`Phim ${country.name}`} movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} />
 }

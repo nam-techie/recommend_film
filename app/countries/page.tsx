@@ -1,37 +1,9 @@
-import { Metadata } from 'next'
-import { CountriesPage } from '@/components/pages/CountriesPage'
+import { TopicIndexPage } from '@/components/pages/TopicIndexPage'
+import { getCountryTopics } from '@/lib/topics'
 
-export const metadata: Metadata = {
-  title: 'Phim Theo Quốc Gia - CineMind',
-  description: 'Khám phá bộ sưu tập phim từ các quốc gia khác nhau: Hàn Quốc, Trung Quốc, Mỹ, Nhật Bản, Thái Lan và nhiều quốc gia khác. Xem phim quốc tế chất lượng cao với phụ đề tiếng Việt.',
-  keywords: [
-    'phim quốc gia',
-    'phim Hàn Quốc',
-    'phim Trung Quốc', 
-    'phim Mỹ',
-    'phim Nhật Bản',
-    'phim Thái Lan',
-    'xem phim quốc tế',
-    'phim vietsub',
-    'CineMind'
-  ],
-  openGraph: {
-    title: 'Phim Theo Quốc Gia - CineMind',
-    description: 'Khám phá bộ sưu tập phim từ các quốc gia khác nhau với phụ đề tiếng Việt chất lượng cao.',
-    type: 'website',
-    url: '/countries',
-    siteName: 'CineMind'
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Phim Theo Quốc Gia - CineMind',
-    description: 'Khám phá bộ sưu tập phim từ các quốc gia khác nhau với phụ đề tiếng Việt chất lượng cao.',
-  },
-  alternates: {
-    canonical: '/countries'
-  }
+export const revalidate = 86_400
+export const metadata = { title: 'Phim theo quốc gia - CineMind', description: 'Phim Hàn Quốc, Trung Quốc, Âu Mỹ, Nhật Bản, Thái Lan, Việt Nam và nhiều nước khác, có phụ đề tiếng Việt.', alternates: { canonical: '/countries' } }
+
+export default async function Page() {
+  return <TopicIndexPage title="Quốc gia" description="Nước nào nhiều phim nhất thì nằm trước." topics={await getCountryTopics()} />
 }
-
-export default function Countries() {
-  return <CountriesPage />
-} 

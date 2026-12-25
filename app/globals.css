@@ -197,8 +197,10 @@
 /* --- Hero ---------------------------------------------------------------- */
 .hero-shell {
   position: relative;
+  /* Lưới một ô để phần chữ cao bằng banner; height:100% không ăn theo min-height. */
+  display: grid;
   width: 100%;
-  min-height: 470px;
+  min-height: 600px;
   overflow: hidden;
   background: hsl(var(--bg));
 }
@@ -226,9 +228,9 @@
   opacity: 1;
 }
 
-/* Trên thiết bị cảm ứng không có hover → luôn hiện, nếu không sẽ không bấm được. */
+/* Trên thiết bị cảm ứng thì vuốt; mũi tên chỉ che mất chữ. */
 @media (hover: none) {
-  .hero-arrow { opacity: 1; }
+  .hero-arrow { display: none; }
 }
 
 @keyframes heroFade {
@@ -241,9 +243,7 @@
 }
 
 /* --- Movie rail ----------------------------------------------------------
-   Mobile: cuộn ngang có snap.
-   Desktop: 6 cột × 2 hàng khít (data cấp 12 phim/section nên không còn hàng lẻ,
-   và không còn display:none cho item 9-10 như trước — trước đó vẫn tải ảnh rồi ẩn).
+   Một hàng cuộn ngang, có ba cỡ thẻ: poster, ảnh ngang (wide) và Top 10 (ranked).
    ------------------------------------------------------------------------ */
 .movie-rail {
   display: grid;
@@ -259,10 +259,14 @@
 
 .movie-rail::-webkit-scrollbar { display: none; }
 .movie-rail > * { scroll-snap-align: start; }
+.movie-rail-wide { grid-auto-columns: 76vw; }
+.movie-rail-ranked { grid-auto-columns: 54vw; }
 
 @media (min-width: 640px) {
-  .hero-shell { min-height: 560px; }
+  .hero-shell { min-height: 620px; }
   .movie-rail { grid-auto-columns: minmax(160px, 29vw); }
+  .movie-rail-wide { grid-auto-columns: 42vw; }
+  .movie-rail-ranked { grid-auto-columns: 32vw; }
 }
 
 @media (min-width: 1024px) {
@@ -272,11 +276,13 @@
   }
 
   .movie-rail { grid-auto-columns: calc((100% - 5rem) / 6); gap: 1rem; }
+  .movie-rail-wide { grid-auto-columns: calc((100% - 2rem) / 3); }
   .movie-rail-ranked { grid-auto-columns: calc((100% - 3rem) / 4); }
 }
 
 @media (min-width: 1440px) {
   .movie-rail { grid-auto-columns: calc((100% - 6rem) / 7); }
+  .movie-rail-wide { grid-auto-columns: calc((100% - 3rem) / 4); }
   .movie-rail-ranked { grid-auto-columns: calc((100% - 4rem) / 5); }
 }
 
@@ -305,18 +311,17 @@
 
 .rank-number {
   flex: none;
-  /* Fixed column so every poster in the rail keeps the same size, "10" included. */
-  width: 1.05em;
-  text-align: right;
-  letter-spacing: -0.12em;
-  padding-right: 0.08em;
-  padding-bottom: 2.5rem;
   font-family: var(--font-display), system-ui, sans-serif;
-  font-size: clamp(3.5rem, 5.5vw, 6rem);
+  font-size: 3.25rem;
   font-weight: 900;
-  line-height: 0.8;
-  color: hsl(var(--bg));
-  -webkit-text-stroke: 2px hsl(var(--fg-muted));
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  color: transparent;
+  background: linear-gradient(180deg, hsl(var(--fg)) 15%, hsl(var(--accent)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* Chỗ cho nét cuối: chữ tô nền bị cắt đúng ở mép hộp. */
+  padding-right: 0.06em;
 }
 
 /* Chỉ hoãn render các section nằm sâu dưới trang. Áp cho mọi section như trước

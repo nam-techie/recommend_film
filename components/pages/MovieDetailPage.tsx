@@ -16,7 +16,7 @@ import { CreateWatchPartyDialog } from '@/components/ui/CreateWatchPartyDialog'
 import { MovieLibraryActions } from '@/components/account/MovieLibraryActions'
 import { MovieSocialPanel } from '@/components/account/MovieSocialPanel'
 import { cn } from '@/lib/utils'
-import { getImageUrl, type Movie, type MovieDetail } from '@/lib/api'
+import { getImageUrl, movieScore, type Movie, type MovieDetail } from '@/lib/api'
 import { MovieSection } from '@/components/sections/MovieSection'
 import type { WatchPartyPlayback } from '@/lib/watch-party-types'
 import { useAuth } from '@/components/auth/AuthProvider'
@@ -228,7 +228,7 @@ export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: s
     }
   }
 
-  const rating = movie.tmdb?.vote_average || 0
+  const rating = movieScore(movie)?.value || 0
   const content = decodeMovieContent(movie.content || 'Chưa có mô tả chi tiết cho phim này.')
   const videoUrl = currentEpisode?.link_m3u8 || currentEpisode?.link_embed
   const episodeCount = episodes?.reduce((sum, server) => sum + server.server_data.length, 0) || 0

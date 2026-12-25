@@ -12,13 +12,13 @@ const movies = [{ slug: 'a', name: 'Phim A' }, { slug: 'b', name: 'Phim B' }] as
 describe('showcase', () => {
   it('falls back to the plain rail without the plan or screen for it', () => {
     state.enabled = false
-    render(<Showcase kind="flex" title="Hàng" movies={movies} />)
+    render(<Showcase kind="depth" title="Hàng" movies={movies} />)
     expect(screen.getByText('plain rail')).toBeTruthy()
   })
 
   it('keeps every title reachable as a link when the effect is on', () => {
     state.enabled = true
-    render(<Showcase kind="flex" title="Hàng" movies={movies} />)
+    render(<Showcase kind="depth" title="Hàng" movies={movies} />)
     expect(screen.queryByText('plain rail')).toBeNull()
     expect(screen.getByRole('link', { name: 'Phim B' }).getAttribute('href')).toBe('/movie/b')
   })
