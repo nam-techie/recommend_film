@@ -46,9 +46,9 @@ export function ListEditor({ api, list, canUseSmart, onCancel, onSaved }: { api:
     <h3 className="text-lg font-semibold">{list ? 'Chỉnh danh sách' : 'Danh sách mới'}</h3>
     <label className="block text-sm font-medium">Tên danh sách<input autoFocus value={name} onChange={event => setName(event.target.value)} required maxLength={80} className={inputClass} disabled={busy} /></label>
     {!list && <label className="block text-sm font-medium">Cách chọn phim<select value={kind} onChange={event => setKind(event.target.value as ListInput['kind'])} className={inputClass} disabled={busy}>
-      <option value="manual">Tự chọn phim đã lưu</option><option value="smart" disabled={!canUseSmart}>Smart List · Plus / Ultra</option>
+      <option value="manual">Tự chọn phim đã lưu</option><option value="smart" disabled={!canUseSmart}>Tự cập nhật theo điều kiện (Plus, Ultra)</option>
     </select></label>}
-    {kind === 'smart' ? <fieldset disabled={busy || !canUseSmart}><legend className="text-sm font-semibold">Phim phải khớp tất cả bộ lọc đã chọn</legend>
+    {kind === 'smart' ? <fieldset disabled={busy || !canUseSmart}><legend className="text-sm font-semibold">Lấy phim đúng tất cả điều kiện dưới đây</legend>
       <div className="mt-3 space-y-1">{(Object.entries(SMART_RULE_LABELS) as [SmartRule, string][]).map(([rule, label]) => <label key={rule} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg-secondary">
         <input type="checkbox" className="h-4 w-4 accent-accent" checked={rules.includes(rule)} onChange={event => setRules(values => event.target.checked ? [...values, rule] : values.filter(value => value !== rule))} />{label}</label>)}</div>
       <p className="mt-3 text-xs leading-5 text-fg-muted">Chọn ít nhất một điều kiện. “Chưa xem” tính theo trạng thái bạn đánh dấu. Phim thiếu thông tin sẽ không được đưa vào.</p>
@@ -56,16 +56,16 @@ export function ListEditor({ api, list, canUseSmart, onCancel, onSaved }: { api:
       <h4 className="text-sm font-semibold">Phim đã chọn · {movies.length}/{LIST_MOVIE_LIMIT}</h4>
       {movies.length > 0 && <ul className="mt-2 max-h-48 overflow-y-auto divide-y divide-white/10">{movies.map(slug => <li key={slug} className="flex items-center justify-between gap-3 py-1 text-sm">
         <span className="min-w-0 break-words">{library.find(item => item.movieSlug === slug)?.title || slug}</span><Button type="button" variant="ghost" className="min-h-11 shrink-0" disabled={busy} aria-label={'Bỏ ' + slug} onClick={() => setMovies(values => values.filter(value => value !== slug))}>Bỏ</Button></li>)}</ul>}
-      <p className="mt-3 text-xs leading-5 text-fg-muted">Chọn từ thư viện đã lưu. Bỏ khỏi danh sách riêng không xóa phim khỏi thư viện.</p>
+      <p className="mt-3 text-xs leading-5 text-fg-muted">Chọn trong những phim bạn đã lưu.</p>
       {libraryError && <p role="alert" className="mt-3 text-sm text-warn">{libraryError} <button type="button" className="min-h-11 underline" onClick={() => next ? void more() : setRetry(value => value + 1)}>Thử tải thư viện lại</button></p>}
       <div className="mt-3 max-h-64 overflow-y-auto">{library.map(item => <label key={item.movieSlug} className="flex min-h-11 cursor-pointer items-center gap-3 py-2 text-sm text-fg-secondary">
         <input type="checkbox" className="h-4 w-4 shrink-0 accent-accent" checked={movies.includes(item.movieSlug)} disabled={busy || (!movies.includes(item.movieSlug) && movies.length >= LIST_MOVIE_LIMIT)}
           onChange={event => setMovies(values => event.target.checked ? [...values, item.movieSlug] : values.filter(value => value !== item.movieSlug))} /><span className="break-words">{item.title}</span></label>)}</div>
       {loading && <p role="status" className="mt-3 text-sm text-fg-secondary">Đang tải phim đã lưu…</p>}
-      {loaded && !loading && !library.length && <p className="mt-3 text-sm text-fg-secondary">Thư viện đang trống. Bạn có thể tạo danh sách trước rồi lưu phim từ trang chi tiết.</p>}
+      {loaded && !loading && !library.length && <p className="mt-3 text-sm text-fg-secondary">Bạn chưa lưu phim nào. Cứ tạo danh sách trước, thêm phim sau cũng được.</p>}
       {next && <Button type="button" variant="outline" className="mt-3 min-h-11" disabled={loading || busy} onClick={() => void more()}>Tải thêm phim để chọn</Button>}
     </div>}
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}
-    <div className="flex flex-wrap gap-2"><Button type="submit" className="min-h-11" disabled={busy || !name.trim() || (kind === 'smart' && (!rules.length || !canUseSmart))}>{busy ? 'Đang lưu…' : 'Lưu danh sách'}</Button><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={onCancel}>Hủy chỉnh sửa</Button></div>
+    <div className="flex flex-wrap gap-2"><Button type="submit" className="min-h-11" disabled={busy || !name.trim() || (kind === 'smart' && (!rules.length || !canUseSmart))}>{busy ? 'Đang lưu…' : 'Lưu danh sách'}</Button><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={onCancel}>Hủy</Button></div>
   </form>
 }

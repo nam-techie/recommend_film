@@ -34,8 +34,8 @@ describe('capability presentation', () => {
     state.plan = plan
     render(<AccountPlanCard />)
     expect(screen.getByRole('heading', { name: PLAN_DEFINITIONS[plan].name })).toBeInTheDocument()
-    expect(screen.getByText(new RegExp('Thẻ chia sẻ: ' + PLAN_CAPABILITIES[plan].identity.shareCardThemes.length))).toBeInTheDocument()
-    if (plan === 'normal') expect(screen.getByText('3 phim/ngày · 5 tập/phim')).toBeInTheDocument()
+    expect(screen.getByText(new RegExp('Thẻ chia sẻ · ' + PLAN_CAPABILITIES[plan].identity.shareCardThemes.length))).toBeInTheDocument()
+    if (plan === 'normal') expect(screen.getByText('3 phim/ngày · 5 tập/phim/ngày')).toBeInTheDocument()
   })
   it('admin shows all 41 capability rows and is read-only', () => {
     render(<PlanCapabilityOverview />)

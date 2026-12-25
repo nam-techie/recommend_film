@@ -14,8 +14,8 @@ export function NightSchedulePanel({ night, busy, act }: { night: NightView; bus
     if (!Number.isFinite(startsAt)) { setError('Hãy chọn ngày và giờ.'); return }
     if (await act('schedule', { startsAt })) setTime('')
   }
-  return <section className="space-y-3 border-t border-white/10 pt-6" aria-label="Lịch Movie Night">
-    <h2 className="text-xl font-semibold">Lịch Movie Night</h2>
+  return <section className="space-y-3 border-t border-white/10 pt-6" aria-label="Hẹn giờ xem">
+    <h2 className="text-title-2 text-fg">Hẹn giờ xem</h2>
     {schedule && <p role="status" className="text-sm leading-6 text-fg-secondary">
       {schedule.status === 'cancelled' ? 'Đã hủy lịch' : schedule.status === 'active' ? 'Đã đến giờ — chủ nhóm có thể chuẩn bị Watch Party' : 'Đã hẹn'} · {new Date(schedule.startsAt).toLocaleString('vi-VN')} (giờ trên thiết bị của bạn).
     </p>}

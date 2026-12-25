@@ -1,36 +1,13 @@
 'use client'
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from '@/components/AppLink'
 import dynamic from 'next/dynamic'
 import { isVipSeat } from '@/lib/cinema-layout'
 
 import { useRouter } from 'next/navigation'
-import {
-  AudioLines,
-  ChevronDown,
-  Copy,
-  Dices,
-  Film,
-  Headphones,
-  LockKeyhole,
-  Lightbulb,
-  LightbulbOff,
-  LogOut,
-  Mic,
-  MicOff,
-  MessageCircle,
-  MoreHorizontal,
-  Play,
-  Radio,
-  RefreshCw,
-  Send,
-  UserRound,
-  Users,
-  VolumeX,
-  WifiOff,
-  X,
-} from 'lucide-react'
+import { Armchair, AudioLines, ChevronDown, Copy, Dices, Film, Headphones, LockKeyhole, Lightbulb, LightbulbOff, LogOut, Mic, MicOff, MessageCircle, MoreHorizontal, Play, Radio, RefreshCw, Send, UserRound, Users, VolumeX, WifiOff, X } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 
 import { Badge } from '@/components/ui/badge'
@@ -38,7 +15,7 @@ import { MembershipBadge } from '@/components/monetization/MembershipBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { SectionHeader } from '@/components/ui/SectionHeader'
+import { PageHeader } from '@/components/ui/PageHeader'
 import {
   clearWatchPartySession,
   closeOwnedWatchParty,
@@ -452,15 +429,69 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
 
   if (authLoading) return <div className="flex min-h-[70vh] items-center justify-center text-fg"><div className="h-10 w-10 animate-spin rounded-full border-4 border-accent border-t-transparent motion-reduce:animate-none" /></div>
 
-  if (!roomId) return <div className="container mx-auto px-4 py-8">
-    <SectionHeader title="Xem chung" subtitle="Phát đồng bộ, trò chuyện và tương tác cùng bạn bè" icon={Users} showViewAll={false} />
-    <div className="mx-auto mt-10 grid grid-cols-1 max-w-5xl gap-6 md:grid-cols-2">
-      <Card className="border-white/10 bg-black/40"><CardContent className="space-y-5 p-6"><h2 className="text-2xl font-bold text-fg">Tham gia bằng link hoặc mã phòng</h2><div className="flex gap-2"><Input value={joinInput} onChange={(event) => setJoinInput(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && router.push(`/watch-party/${normalizeRoom(joinInput)}`)} placeholder="Ví dụ: ABC123" /><Button disabled={!joinInput.trim()} onClick={() => router.push(`/watch-party/${normalizeRoom(joinInput)}`)}>Vào phòng</Button></div></CardContent></Card>
-      <Card className="border-white/10 bg-black/40"><CardContent className="space-y-4 p-6"><Film className="h-9 w-9 text-accent-strong" /><h2 className="text-xl font-bold text-fg">Tạo phòng mới</h2><p className="text-sm text-fg-secondary">Mở một phim, chọn tập rồi bấm “Xem chung”. Tạo phòng cần CinePass Plus hoặc Ultra.</p><Button asChild variant="outline"><Link href="/">Khám phá phim</Link></Button></CardContent></Card>
+  if (!roomId) return (
+    <div className="page-shell py-8 lg:py-12">
+      <PageHeader title="Xem chung" description="Cả phòng xem cùng một giây, nhắn tin cho nhau và ngồi cạnh nhau trong rạp 3D." />
+
+      <section className="relative grid min-h-[26rem] overflow-hidden rounded-xl bg-black">
+        <Image src="/cinema/from-seat.webp" alt="Rạp 3D của CineMind nhìn từ ghế VIP" fill priority sizes="(max-width: 1600px) 100vw, 1536px" className="object-cover" />
+        <div className="absolute inset-0 bg-black/70 lg:bg-transparent lg:bg-gradient-to-r lg:from-black/90 lg:via-black/55 lg:to-transparent" />
+        <div className="relative flex max-w-xl flex-col justify-end gap-5 p-5 sm:p-8 lg:justify-center lg:p-12">
+          <form onSubmit={(event) => { event.preventDefault(); if (joinInput.trim()) router.push(`/watch-party/${normalizeRoom(joinInput)}`) }}>
+            <label htmlFor="room-code" className="text-title-2 block text-white">Có mã phòng hoặc link mời?</label>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+              <Input id="room-code" value={joinInput} onChange={(event) => setJoinInput(event.target.value)} placeholder="Ví dụ: ABC123" autoComplete="off" spellCheck={false} className="h-12 bg-black/50 text-base" />
+              <Button type="submit" variant="play" disabled={!joinInput.trim()} className="h-12 shrink-0 rounded-full px-7">Vào phòng</Button>
+            </div>
+          </form>
+          <p className="text-sm leading-6 text-white/80">Muốn mở phòng riêng thì chọn một phim rồi bấm “Xem chung”. Cần CinePass Plus hoặc Ultra.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="glass" className="h-11 rounded-full px-5"><Link href="/search"><Film aria-hidden />Chọn phim</Link></Button>
+            <Button asChild variant="glass" className="h-11 rounded-full px-5"><Link href="/watch-party/demo-3d"><Armchair aria-hidden />Vào thử rạp 3D</Link></Button>
+          </div>
+        </div>
+      </section>
+
+      {user && activeOwnedRoom && (
+        <section className="mt-10">
+          <h2 className="text-title-2 mb-4 text-fg">Phòng của bạn</h2>
+          <div className="flex flex-wrap items-center gap-4 rounded-lg border border-accent/40 bg-surface-1 p-4 sm:p-5">
+            <div className="min-w-48 flex-1"><p className="font-semibold text-fg">{activeOwnedRoom.roomName}</p><p className="mt-1 truncate text-sm text-fg-secondary">{activeOwnedRoom.movie.title}. {activeOwnedRoom.userCount} người đang xem, mã phòng <span className="font-mono text-fg">{activeOwnedRoom.id}</span></p></div>
+            <div className="flex gap-2"><Button asChild className="h-11"><Link href={`/watch-party/${activeOwnedRoom.id}`}>Vào lại phòng</Link></Button><Button variant="outline" className="h-11" onClick={async () => { const token = await user.getIdToken(); await closeOwnedWatchParty(activeOwnedRoom.id, token); setActiveOwnedRoom(null) }}>Đóng phòng</Button></div>
+          </div>
+        </section>
+      )}
+
+      <section className="mt-12">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-title-2 text-fg">Phòng đang mở cho mọi người{publicRooms.length > 0 && <span className="ml-3 text-base font-medium text-fg-muted" aria-live="polite">{publicRooms.length} phòng</span>}</h2>
+          <Button type="button" variant="ghost" className="h-11 text-fg-secondary" disabled={roomsLoading} onClick={() => void refreshPublicRooms(true)}><RefreshCw className={cn('h-4 w-4', roomsLoading && 'animate-spin')} aria-hidden />Tải lại</Button>
+        </div>
+        {roomsError && <p role="status" className="mb-4 rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-fg-secondary">{roomsError}</p>}
+        {roomsLoading && !roomsUpdatedAt ? <p className="text-sm text-fg-secondary">Đang tìm phòng…</p> : publicRooms.length === 0 ? (
+          <div className="rounded-lg border border-border bg-surface-1 px-6 py-12 text-center"><h3 className="font-semibold text-fg">Chưa có phòng nào đang mở</h3><p className="mt-1 text-sm text-fg-secondary">Bạn có thể là người mở phòng đầu tiên tối nay.</p></div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {publicRooms.map((item) => (
+              <li key={item.id}>
+                <Link href={`/watch-party/${item.id}`} className="flex h-full gap-4 rounded-lg border border-border bg-surface-1 p-4 transition-colors hover:border-accent/50">
+                  <span className="relative h-24 w-16 shrink-0 overflow-hidden rounded-md bg-surface-2">{item.movie.poster && <img src={item.movie.poster} alt="" className="h-full w-full object-cover" />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-fg">{item.roomName}</span>
+                    <span className="mt-1 block truncate text-sm text-fg-secondary">{item.movie.title}{item.episode && !/^full$/i.test(item.episode.name) ? `, ${item.episode.name}` : ''}</span>
+                    <span className="mt-2 block text-sm text-fg-muted">{item.playback.isPlaying ? 'Đang chiếu' : 'Đang chờ'}, {item.userCount}/{item.maxMembers || '?'} người</span>
+                    <span className="block truncate text-sm text-fg-muted">Chủ phòng: {item.hostName}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="mt-10 text-sm text-fg-muted">Xem trên TV hoặc máy tính? <Link href="/remote" className="font-semibold text-accent-soft underline underline-offset-4">Dùng điện thoại làm điều khiển</Link>.</p>
     </div>
-    {user && activeOwnedRoom && <section className="mx-auto mt-10 max-w-5xl"><h2 className="mb-3 text-xl font-bold text-fg">Phòng của tôi</h2><div className="flex flex-col gap-4 rounded-2xl border border-accent-strong/25 bg-accent/[0.08] p-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="font-semibold text-fg">{activeOwnedRoom.roomName}</p><p className="mt-1 truncate text-sm text-fg-secondary">{activeOwnedRoom.movie.title} · {activeOwnedRoom.userCount} người đang xem</p><p className="mt-1 text-xs text-fg-muted">Mã phòng {activeOwnedRoom.id}</p></div><div className="flex gap-2"><Button asChild><Link href={`/watch-party/${activeOwnedRoom.id}`}>Vào lại phòng</Link></Button><Button variant="destructive" onClick={async () => { const token = await user.getIdToken(); await closeOwnedWatchParty(activeOwnedRoom.id, token); setActiveOwnedRoom(null) }}>Kết thúc</Button></div></div></section>}
-    <section className="mx-auto mt-12 max-w-5xl"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-bold text-fg">Phòng công khai đang hoạt động</h2><p className="mt-1 text-xs text-fg-muted" aria-live="polite">{roomsUpdatedAt ? `${publicRooms.length} phòng · cập nhật lúc ${new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(roomsUpdatedAt)}` : 'Tự cập nhật mỗi 15 giây'}</p></div><Button type="button" size="sm" variant="outline" disabled={roomsLoading} onClick={() => void refreshPublicRooms(true)}><RefreshCw className={cn('h-4 w-4', roomsLoading && 'animate-spin')} />Làm mới</Button></div>{roomsError && <p role="status" className="mb-4 rounded-lg border border-warn/25 bg-warn/10 px-4 py-3 text-sm text-warn">{roomsError}</p>}{roomsLoading && !roomsUpdatedAt ? <p className="text-fg-secondary">Đang tải danh sách phòng…</p> : publicRooms.length === 0 ? <p className="rounded-lg border border-white/10 bg-black/30 p-6 text-center text-fg-secondary">Chưa có phòng công khai nào.</p> : <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">{publicRooms.map((item) => <Link key={item.id} href={`/watch-party/${item.id}`} className="rounded-xl border border-white/10 bg-black/40 p-4 transition hover:border-accent/60"><div className="mb-3 flex gap-3">{item.movie.poster && <img src={item.movie.poster} alt="" className="h-20 w-14 rounded object-cover" />}<div><h3 className="font-semibold text-fg">{item.roomName}</h3><p className="mt-1 line-clamp-1 text-sm text-fg-secondary">{item.movie.title} · {item.episode?.name}</p></div></div><p className="text-xs text-fg-muted">Chủ phòng: {item.hostName} · {item.userCount}/{item.maxMembers || '?'} người · {item.playback.isPlaying ? 'Đang phát' : 'Tạm dừng'}</p></Link>)}</div>}</section>
-  </div>
+  )
 
   if (!session) return <div className="container mx-auto flex min-h-[70vh] items-center justify-center px-4 py-10">
     <Card className="w-full max-w-xl border-white/10 bg-surface-1"><CardContent className="space-y-5 p-5 sm:p-6">

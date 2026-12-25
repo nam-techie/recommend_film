@@ -15,10 +15,10 @@ import { WinnerWatchParty } from './WinnerWatchParty'
 export type NightAction = (action: string, values?: Record<string, unknown>) => Promise<boolean>
 export function MovieNightPage({ ownerUid, id }: { ownerUid: string; id: string }) {
   const { user, loading } = useAuth(), { entitlement } = useEntitlement()
-  return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6"><Link href="/movie-nights" className="inline-flex min-h-11 items-center text-sm text-fg-secondary underline underline-offset-4">Tất cả nhóm phim</Link>
+  return <div className="page-shell py-8 lg:py-12"><Link href="/movie-nights" className="inline-flex min-h-11 items-center text-sm text-fg-secondary underline underline-offset-4">Tất cả nhóm phim</Link>
     {loading ? <p role="status" className="mt-6">Đang tải tài khoản…</p> : user ? <NightRequest key={user.uid + ':' + (entitlement?.uid === user.uid ? entitlement.plan : 'normal') + ':' + ownerUid + ':' + id} user={user} owner={ownerUid} id={id} />
-      : <div className="mt-6"><h1 className="text-2xl font-semibold">Nhóm phim riêng tư</h1><Link href={'/login?returnUrl=' + encodeURIComponent('/movie-nights/' + ownerUid + '/' + id)} className="mt-4 inline-flex min-h-11 items-center text-accent-soft underline underline-offset-4">Đăng nhập để mở lời mời</Link></div>}
-  </main>
+      : <div className="mt-6"><h1 className="text-title-1 text-fg">Nhóm phim riêng tư</h1><Link href={'/login?returnUrl=' + encodeURIComponent('/movie-nights/' + ownerUid + '/' + id)} className="mt-4 inline-flex min-h-11 items-center text-accent-soft underline underline-offset-4">Đăng nhập để mở lời mời</Link></div>}
+  </div>
 }
 function NightRequest({ user, owner, id }: { user: Pick<User, 'uid' | 'getIdToken'>; owner: string; id: string }) {
   const api = useNightApi(user), router = useRouter(), path = '/' + encodeURIComponent(owner) + '/' + encodeURIComponent(id)
@@ -69,7 +69,7 @@ function NightRequest({ user, owner, id }: { user: Pick<User, 'uid' | 'getIdToke
     <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void load()}>Tải lại nhóm</Button>
     {!night && !error && <p role="status" className="mt-5 text-sm text-fg-secondary">Đang tải nhóm phim…</p>}
     {night && <div className="mt-6 space-y-7">
-      <header><h1 className="break-words text-3xl font-semibold">{night.name}</h1><p className="mt-3 text-sm leading-6 text-fg-secondary">{night.ownerName} · {night.kind === 'shared' ? 'Danh sách chung' : 'Movie Night'} · {NIGHT_PHASE_LABELS[night.phase]}</p>
+      <header><h1 className="text-title-1 break-words text-fg">{night.name}</h1><p className="mt-3 text-sm leading-6 text-fg-secondary">{night.ownerName} · {night.kind === 'shared' ? 'Danh sách chung' : 'Buổi xem phim'} · {NIGHT_PHASE_LABELS[night.phase]}</p>
         <p className="mt-2 text-sm leading-6 text-fg-muted">{night.status === 'joined' ? night.members.length + ' thành viên · thành viên thấy tổng phiếu, không thấy lịch sử xem riêng của nhau.' : 'Lời mời có hiệu lực 7 ngày. Chấp nhận để xem phim đề xuất và tham gia bình chọn.'}</p></header>
       {night.locked && <p className="text-sm leading-6 text-warn">Chủ nhóm chưa có Plus/Ultra hiện hành nên nhóm tạm ngưng thao tác. Dữ liệu được giữ; bạn vẫn có thể rời nhóm.{night.isOwner && <> <Link href="/pricing" className="underline underline-offset-4">Xem các gói</Link></>}</p>}
       {night.status === 'invited' ? <div className="flex flex-wrap gap-3"><Button className="min-h-11" disabled={busy || night.locked || night.phase !== 'planning'} onClick={() => void act('join')}>Chấp nhận lời mời</Button><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => void act('decline')}>Từ chối lời mời</Button>{night.phase !== 'planning' && <p className="w-full text-sm text-fg-secondary">Chủ nhóm cần mở lại bước chọn phim trước khi nhận thêm thành viên.</p>}</div> : <>

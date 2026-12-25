@@ -2,15 +2,21 @@
 
 import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Loader2 } from 'lucide-react'
+import { AuthPage } from '@/components/auth/AuthPage'
 import { AuthPanel } from '@/components/auth/AuthPanel'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { safeReturnUrl } from '@/lib/utils'
 
+const waiting = <div className="flex min-h-[70vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-accent" aria-label="Đang tải" /></div>
+
 function LoginContent() {
-  const router = useRouter(); const searchParams = useSearchParams(); const { user, loading } = useAuth(); const returnUrl = safeReturnUrl(searchParams.get('returnUrl'))
+  const router = useRouter()
+  const { user, loading } = useAuth()
+  const returnUrl = safeReturnUrl(useSearchParams().get('returnUrl'))
   useEffect(() => { if (!loading && user) router.replace(returnUrl) }, [loading, returnUrl, router, user])
-  if (loading || user) return <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-bg"><div className="h-10 w-10 animate-spin rounded-full border-4 border-accent border-t-transparent" /></main>
-  return <main className="relative flex min-h-[calc(100dvh-4rem)] items-center justify-center overflow-hidden bg-bg px-4 py-10"><div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,hsl(var(--accent)/.16),transparent_34%),radial-gradient(circle_at_80%_70%,hsl(var(--accent)/.1),transparent_34%)]" /><div className="relative w-full max-w-md"><AuthPanel onAuthenticated={() => router.replace(returnUrl)} /></div></main>
+  if (loading || user) return waiting
+  return <AuthPage><AuthPanel onAuthenticated={() => router.replace(returnUrl)} /></AuthPage>
 }
 
-export default function LoginPage() { return <Suspense fallback={<main className="min-h-screen bg-bg" />}><LoginContent /></Suspense> }
+export default function LoginPage() { return <Suspense fallback={waiting}><LoginContent /></Suspense> }
