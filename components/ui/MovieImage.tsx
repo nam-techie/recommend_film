@@ -6,10 +6,6 @@ import { cn } from '@/lib/utils'
 
 export const POSTER_FALLBACK = '/poster-fallback.svg'
 
-/** Blur 1×1 màu surface-2 — tránh ô đen nhấp nháy trước khi ảnh về. */
-const BLUR_DATA_URL =
-  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjYiPjxyZWN0IHdpZHRoPSI0IiBoZWlnaHQ9IjYiIGZpbGw9IiMxMjE1MWYiLz48L3N2Zz4='
-
 type MovieImageProps = Omit<ImageProps, 'src' | 'onError' | 'placeholder' | 'blurDataURL' | 'unoptimized'> & {
   src?: string | null
   /** Ảnh thay thế khi src lỗi hoặc rỗng. */
@@ -44,8 +40,6 @@ export function MovieImage({
         src={resolved}
         alt={alt}
         unoptimized={isLocalAsset}
-        placeholder="blur"
-        blurDataURL={BLUR_DATA_URL}
         onError={() => setFailed(true)}
         className={cn(className, failed && 'object-contain p-2 opacity-70')}
       />

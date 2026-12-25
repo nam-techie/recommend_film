@@ -1,11 +1,9 @@
 'use client'
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import dynamic from 'next/dynamic'
-import CinemaLiveOverlay from '@/components/cinema/CinemaLiveOverlay'
 import { isVipSeat } from '@/lib/cinema-layout'
-import CinemaPartyTools from '@/components/cinema/CinemaPartyTools'
 
 import { useRouter } from 'next/navigation'
 import {
@@ -34,7 +32,6 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
-import { WatchPartyFriendInviteDialog } from '@/components/account/WatchPartyFriendInviteDialog'
 
 import { Badge } from '@/components/ui/badge'
 import { MembershipBadge } from '@/components/monetization/MembershipBadge'
@@ -42,7 +39,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { SectionHeader } from '@/components/ui/SectionHeader'
-import { SyncedHlsPlayer } from '@/components/ui/SyncedHlsPlayer'
 import {
   clearWatchPartySession,
   closeOwnedWatchParty,
@@ -73,7 +69,15 @@ import { GithubRepoControl } from '@/components/GithubRepoControl'
 import type { PlaybackGrantDescriptor } from '@/lib/analytics'
 import type { WatchAccessResponse } from '@/lib/monetization'
 
-const reactions = ['❤️', '😂', '🔥', '😮', '👏', '😢']
+// Only needed inside a room: keeps hls.js and the room panels out of the lobby bundle.
+const SyncedHlsPlayer = dynamic(() => import('@/components/ui/SyncedHlsPlayer').then((module) => module.SyncedHlsPlayer), { ssr: false, loading: () => <div className="aspect-video w-full animate-pulse bg-surface-2" /> })
+const CinemaLiveOverlay = dynamic(() => import('@/components/cinema/CinemaLiveOverlay'), { ssr: false })
+const CinemaPartyTools = dynamic(() => import('@/components/cinema/CinemaPartyTools'), { ssr: false })
+const CinemaThemePicker = dynamic(() => import('@/components/cinema/CinemaThemePicker'), { ssr: false })
+const RoomManagementPanel = dynamic(() => import('@/components/cinema/RoomManagementPanel'), { ssr: false })
+const RemotePairingPanel = dynamic(() => import('@/components/remote/RemotePairingPanel').then((module) => module.RemotePairingPanel), { ssr: false })
+const WatchPartyFriendInviteDialog = dynamic(() => import('@/components/account/WatchPartyFriendInviteDialog').then((module) => module.WatchPartyFriendInviteDialog), { ssr: false })
+
 const normalizeRoom = (value: string) => {
   const trimmed = value.trim()
   try { return (new URL(trimmed).pathname.split('/').filter(Boolean).at(-1) || '').toUpperCase() }
@@ -187,6 +191,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
   const { entitlement } = useEntitlement()
   const accountPlan = entitlement?.plan || 'normal'
   const capabilities = PLAN_CAPABILITIES[accountPlan]
+  const reactions = [...capabilities.reactions]
   const account = useAccount()
   const { saveProgress } = useWatchProgress()
   const endRef = useRef<HTMLDivElement>(null)
@@ -278,8 +283,8 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
 
   const party = useWatchParty(normalizedRoomId, session)
   const ownCinemaSeat = Object.entries(party.cinema?.seats || {}).find(([, owner]) => owner === session?.member.memberId)?.[0]
-  const canUseVip = accountPlan === 'ultra'
-  const micAllowed = canUseVip && isVipSeat(ownCinemaSeat)
+  const canUseVip = capabilities.cinema.vipSeats || Boolean(party.governance?.ownGuestExpiresAt && party.governance.ownGuestExpiresAt > Date.now())
+  const micAllowed = capabilities.canUseVoice && isVipSeat(ownCinemaSeat) && !party.governance?.ownMicRevoked
   const micUnavailableReason = !canUseVip ? 'Cần CinePass Ultra' : !micAllowed ? 'Vào Room 3D và xác nhận ghế VIP để mở mic' : !party.room?.voiceEnabled ? 'Chủ phòng chưa mở voice' : ''
   const voice = useWatchPartyVoice({ memberId: session?.member.memberId, voiceEnabled: Boolean(party.room?.voiceEnabled), canPublish: micAllowed, authorizeMicrophone: party.authorizeMicrophone, getVoiceCredentials: party.getVoiceCredentials })
   const chatVisible = showCinema ? cinemaChatOpen : showChat
@@ -482,6 +487,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
   const room = party.room
   const cinemaSnapshot = party.cinema
   const hasCinemaSeat = Object.values(cinemaSnapshot?.seats || {}).includes(session.member.memberId)
+  const remotePairing = <RemotePairingPanel roomId={room.id} connected={party.isConnected} available={capabilities.remote.level !== 'none'} pairing={party.pairing} requestCode={party.requestPairCode} />
   const cinemaTools = <CinemaPartyTools
     chatOpen={cinemaChatOpen} unread={unreadCount} userCount={party.userCount}
     onChat={() => { setCinemaChatOpen(value => !value); setUnreadCount(0); setNearChatEnd(true) }}
@@ -491,19 +497,22 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     onCopy={() => void copy()} copied={copied}
     members={<div className="max-h-80 space-y-1 overflow-y-auto p-2">{members.map((member) => { const voiceMember = voice.participantsById.get(member.memberId); return <div key={member.memberId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.04]"><MemberAvatar member={member} /><div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><p className="truncate text-sm font-medium">{member.displayName}{member.isAnonymous ? ' · Ẩn danh' : ''}</p>{!member.isAnonymous && <MembershipBadge plan={member.accountPlan || 'normal'} compact />}</div><p className="text-xs text-fg-muted">{!member.connected ? 'Đã rời phòng' : room.voiceEnabled && !voiceMember ? 'Đang kết nối voice…' : 'Đang online'}</p></div>{voice.speakingMemberIds.has(member.memberId) && <span className="flex items-center gap-1 rounded-full bg-ok/15 px-2 py-1 text-xs font-medium text-ok"><AudioLines className="h-3.5 w-3.5" aria-hidden />Đang nói</span>}{voiceMember?.micEnabled ? <Mic className="h-4 w-4 text-ok" aria-label="Mic đang bật" /> : <MicOff className="h-4 w-4 text-fg-muted" aria-label="Mic đang tắt" />}{member.memberId === room.hostMemberId && <span className="rounded-full bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-soft">Host</span>}</div> })}</div>}
     episodes={<div className="space-y-4">
-      <p className="text-xs text-fg-secondary">{party.isHost ? 'Chọn tập để đổi phim cho cả phòng.' : 'Chủ phòng điều khiển tập đang xem.'}</p>
-      {episodeGroups.map(([server, episodes]) => <div key={server}><h3 className="mb-2 text-sm font-medium text-fg-secondary">{server}</h3><div className="grid grid-cols-3 gap-2">{episodes.map(episode => <Button key={episode.id} size="sm" variant={episode.id === activeEpisode?.id ? 'secondary' : 'outline'} disabled={!party.isHost || !party.isConnected || !episode.linkM3u8 || episode.capability === 'unavailable'} aria-pressed={episode.id === activeEpisode?.id} onClick={() => void party.changeEpisode(episode, { reason: 'episode_list', shouldPlay: room.playback.isPlaying })}>{episode.name}</Button>)}</div></div>)}
+      <p className="text-xs text-fg-secondary">{party.canControlPlayback ? 'Chọn tập để đổi phim cho cả phòng.' : 'Chủ phòng điều khiển tập đang xem.'}</p>
+      {episodeGroups.map(([server, episodes]) => <div key={server}><h3 className="mb-2 text-sm font-medium text-fg-secondary">{server}</h3><div className="grid grid-cols-3 gap-2">{episodes.map(episode => <Button key={episode.id} size="sm" variant={episode.id === activeEpisode?.id ? 'secondary' : 'outline'} disabled={!party.canControlPlayback || !party.isConnected || !episode.linkM3u8 || episode.capability === 'unavailable'} aria-pressed={episode.id === activeEpisode?.id} onClick={() => void party.changeEpisode(episode, { reason: 'episode_list', shouldPlay: room.playback.isPlaying })}>{episode.name}</Button>)}</div></div>)}
     </div>}
     more={<div className="space-y-4">
+      {remotePairing}
+      <CinemaThemePicker snapshot={party.theme} error={party.themeError} owner={user?.uid === room.ownerUid} connected={party.isConnected} onChange={party.changeTheme} onRetry={party.retryTheme} />
+      <RoomManagementPanel snapshot={party.governance} error={party.governanceError} members={members} memberId={session.member.memberId} connected={party.isConnected} onChange={party.changeGovernance} onRetry={party.retryGovernance} />
       <Button variant="outline" size="sm" className="w-full justify-start" disabled={session.member.isAnonymous} onClick={() => setShowFriendInvite(true)}><Users className="h-4 w-4" />{session.member.isAnonymous ? 'Cần tài khoản để mời bạn bè' : 'Mời bạn bè'}</Button>
-      <div><p className="mb-2 text-xs text-fg-secondary">Cảm xúc{!capabilities.canReact && ' · Cần CinePass Plus'}</p><div className="flex justify-between gap-1">{reactions.map(emoji => <button key={emoji} type="button" className="h-10 w-10 rounded-lg text-xl hover:bg-white/10 disabled:opacity-40" disabled={!capabilities.canReact || !party.isConnected} aria-label={`Thả cảm xúc ${emoji}`} onClick={() => void sendReaction(emoji)}>{emoji}</button>)}</div></div>
+      <div><p className="mb-2 text-xs text-fg-secondary">Cảm xúc{!capabilities.canReact && ' · Cần CinePass Plus'}</p><div className="flex flex-wrap gap-1">{reactions.map(emoji => <button key={emoji} type="button" className="h-11 w-11 shrink-0 rounded-lg text-xl hover:bg-white/10 disabled:opacity-40" disabled={!capabilities.canReact || !party.isConnected} aria-label={`Thả cảm xúc ${emoji}`} onClick={() => void sendReaction(emoji)}>{emoji}</button>)}</div></div>
     </div>}
   />
   const cinemaNotices = <>
     {(voice.error || voiceControlError || reactionError || party.commandError) && <p role="status">{voice.error || voiceControlError || reactionError || party.commandError}</p>}
     {voice.audioPlaybackBlocked && room.voiceEnabled && <p role="status">Trình duyệt đang chặn tiếng trò chuyện. <button type="button" onClick={() => void voice.startAudio()}>Bật âm thanh voice</button></p>}
   </>
-  if (showCinema || !hasCinemaSeat) return <><CinemaRoom onCharacterChange={party.changeCharacter} onNextEpisode={party.isHost && adjacentEpisodes.next ? () => void party.changeEpisode(adjacentEpisodes.next!, { reason: 'next', shouldPlay: room.playback.isPlaying }) : undefined} onPreviousEpisode={party.isHost && adjacentEpisodes.previous ? () => void party.changeEpisode(adjacentEpisodes.previous!, { reason: 'previous', shouldPlay: room.playback.isPlaying }) : undefined} onShowSeats={() => setCinemaChatOpen(false)} overlays={<WatchPartyFriendInviteDialog open={showFriendInvite} roomId={room.id} movieSlug={room.movie.slug} onClose={() => setShowFriendInvite(false)} />} canUseVip={canUseVip} liveOverlay={<CinemaLiveOverlay messages={room.messages} speakers={speakingMembers} />} headerTools={cinemaTools} sidePanel={cinemaChatOpen ? <ChatPanel onSeekTo={party.isHost && activeEpisode ? (time) => party.sendPlaybackUpdate({ episodeId: activeEpisode.id, currentTime: time, isPlaying: room.playback.isPlaying, action: 'seek' }) : undefined} messages={room.messages} currentMemberId={session.member.memberId} userCount={party.userCount} isConnected={party.isConnected} canChat={capabilities.canChat} sending={sending} message={message} messageError={messageError} nearChatEnd={nearChatEnd} chatListRef={chatListRef} endRef={endRef} onClose={() => setCinemaChatOpen(false)} onMessageChange={setMessage} onSubmit={(event) => void submitMessage(event)} onNearEndChange={(value) => { setNearChatEnd(value); if (value) setUnreadCount(0) }} /> : undefined} notices={cinemaNotices} sceneOverlay={<div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">{party.reactions.map((reaction, index) => <div key={reaction.id} className="watch-party-reaction absolute bottom-24 text-3xl" style={{ left: `${18 + index * 13 % 64}%` }} title={reaction.displayName}>{reaction.emoji}</div>)}</div>} key={room.id} roomName={room.roomName} movieTitle={room.movie.title} poster={room.movie.poster} media={{ episode: activeEpisode, playback: room.playback, clockOffset: party.clockOffset, isHost: party.isHost, connected: party.isConnected, onPlaybackUpdate: party.sendPlaybackUpdate }} memberId={session.member.memberId} members={Object.values(room.members)} snapshot={cinemaSnapshot} connected={party.isConnected} seatSyncError={party.cinemaError} onRetrySeats={party.retryCinema} canReturn={hasCinemaSeat} onConfirm={party.claimSeat} onEnter={() => setShowCinema(false)} onLeave={async () => { await party.leaveRoom(); setSession(null); setShowCinema(true); router.replace('/watch-party') }} /></>
+if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.registerRemotePlayer} themeId={party.theme?.themeId || 'default'} onCharacterChange={party.changeCharacter} onNextEpisode={party.canControlPlayback && adjacentEpisodes.next ? () => void party.changeEpisode(adjacentEpisodes.next!, { reason: 'next', shouldPlay: room.playback.isPlaying }) : undefined} onPreviousEpisode={party.canControlPlayback && adjacentEpisodes.previous ? () => void party.changeEpisode(adjacentEpisodes.previous!, { reason: 'previous', shouldPlay: room.playback.isPlaying }) : undefined} onShowSeats={() => setCinemaChatOpen(false)} overlays={<WatchPartyFriendInviteDialog open={showFriendInvite} roomId={room.id} movieSlug={room.movie.slug} onClose={() => setShowFriendInvite(false)} />} canUseVip={canUseVip} liveOverlay={<CinemaLiveOverlay messages={room.messages} speakers={speakingMembers} members={room.members} />} headerTools={cinemaTools} sidePanel={cinemaChatOpen ? <ChatPanel onSeekTo={party.canControlPlayback && activeEpisode ? (time) => party.sendPlaybackUpdate({ episodeId: activeEpisode.id, currentTime: time, isPlaying: room.playback.isPlaying, action: 'seek' }) : undefined} messages={room.messages} currentMemberId={session.member.memberId} userCount={party.userCount} isConnected={party.isConnected} canChat={capabilities.canChat} sending={sending} message={message} messageError={messageError} nearChatEnd={nearChatEnd} chatListRef={chatListRef} endRef={endRef} onClose={() => setCinemaChatOpen(false)} onMessageChange={setMessage} onSubmit={(event) => void submitMessage(event)} onNearEndChange={(value) => { setNearChatEnd(value); if (value) setUnreadCount(0) }} /> : undefined} notices={cinemaNotices} sceneOverlay={<div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">{party.reactions.map((reaction, index) => <div key={reaction.id} data-premium={reaction.premium === true} className="watch-party-reaction absolute bottom-24 text-3xl" style={{ left: `${18 + index * 13 % 64}%` }} title={reaction.displayName}>{reaction.emoji}</div>)}</div>} key={room.id} roomName={room.roomName} movieTitle={room.movie.title} poster={room.movie.poster} media={{ episode: activeEpisode, playback: room.playback, clockOffset: party.clockOffset, isHost: party.canControlPlayback, connected: party.isConnected, onPlaybackUpdate: party.sendPlaybackUpdate }} memberId={session.member.memberId} members={Object.values(room.members)} snapshot={cinemaSnapshot} connected={party.isConnected} seatSyncError={party.cinemaError} onRetrySeats={party.retryCinema} canReturn={hasCinemaSeat} onConfirm={party.claimSeat} onEnter={() => setShowCinema(false)} onLeave={async () => { await party.leaveRoom(); setSession(null); setShowCinema(true); router.replace('/watch-party') }} /></>
   const privacyLabel = room.accessMode === 'public' ? 'Công khai' : room.accessMode === 'password' ? 'Có mật khẩu' : 'Chỉ người có link'
   const focusedMode = isFullscreen || isPseudoFullscreen || isTheater
   const chatPanelClass = focusedMode
@@ -539,6 +548,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     </header>}
 
     {showLeaveDialog && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="leave-room-title"><div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111522] p-5 shadow-2xl"><h2 id="leave-room-title" className="text-lg font-semibold">Rời phòng?</h2><p className="mt-2 text-sm leading-relaxed text-fg-secondary">Phòng vẫn được giữ lại. Nếu không còn host, người đầu tiên vào lại sẽ nhận quyền host. Phòng trống sẽ tự xóa sau 5 phút.</p><div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="ghost" onClick={() => setShowLeaveDialog(false)}>Ở lại</Button><Button variant="outline" onClick={async () => { setShowLeaveDialog(false); await party.leaveRoom(); setSession(null); router.replace('/watch-party') }}>Rời phòng</Button></div></div></div>}
+    <details className="border-b border-white/10 px-4 py-2"><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Điện thoại điều khiển</summary><div className="max-w-xl pb-4">{remotePairing}</div></details>
     <WatchPartyFriendInviteDialog open={showFriendInvite} roomId={room.id} movieSlug={room.movie.slug} onClose={() => setShowFriendInvite(false)} />
 
     {showRoomControls && <div className="safe-x fixed inset-x-3 top-[4.5rem] z-50 rounded-2xl border border-white/10 bg-[#111522]/98 p-3 shadow-2xl backdrop-blur md:hidden">
@@ -549,7 +559,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
         <Button variant="ghost" size="icon" aria-label="Mở chat" onClick={() => { setShowRoomControls(false); toggleChat() }} className="relative h-12 w-full rounded-xl"><MessageCircle className="h-5 w-5" />{unreadCount > 0 && <span className="absolute right-1 top-1 rounded-full bg-accent px-1.5 text-xs font-bold">{Math.min(unreadCount, 99)}</span>}</Button>
       </div>
       {party.isHost && <Button variant="ghost" size="sm" disabled={!capabilities.canUseVoice} onClick={() => void toggleVoicePermission()} className="mt-2 h-11 w-full justify-start rounded-xl"><Radio className="h-4 w-4" />{capabilities.canUseVoice ? (room.voiceEnabled ? 'Tắt voice của cả phòng' : 'Cho phép mic tại ghế VIP') : 'Voice cần CinePass Ultra'}</Button>}
-      <div className="mt-2 flex items-center justify-between gap-1 border-t border-white/10 pt-2">{reactions.map((emoji) => <button key={emoji} type="button" disabled={!capabilities.canReact} onClick={() => void sendReaction(emoji)} className="touch-target rounded-xl text-xl transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35" aria-label={`Thả cảm xúc ${emoji}`}>{emoji}</button>)}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/10 pt-2">{reactions.map((emoji) => <button key={emoji} type="button" disabled={!capabilities.canReact || !party.isConnected} onClick={() => void sendReaction(emoji)} className="h-11 w-11 shrink-0 rounded-lg text-xl transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35" aria-label={`Thả cảm xúc ${emoji}`}>{emoji}</button>)}</div>
     </div>}
 
     {(voice.error || voiceControlError) && <div className="bg-rating/10 px-4 py-2 text-center text-xs text-rating" role="status">{voice.error || voiceControlError}</div>}
@@ -562,7 +572,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     <main className="mx-auto w-full max-w-[1920px]">
       <div ref={theaterRef} className={cn('relative grid min-w-0 overflow-hidden bg-black', (isPseudoFullscreen || isTheater) && 'watch-party-pseudo-fullscreen', focusedMode ? 'h-[100dvh] grid-cols-1' : showChat ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : 'grid-cols-1')}>
         <section className={cn('relative min-w-0 bg-black', focusedMode && 'h-[100dvh]')}>
-          <SyncedHlsPlayer poster={room.movie.poster} episode={activeEpisode} previousEpisode={adjacentEpisodes.previous} nextEpisode={adjacentEpisodes.next} playback={room.playback} autoNextEnabled={room.playbackPolicy?.autoNext ?? true} commandError={party.commandError} isHost={party.isHost} isConnected={party.isConnected} clockOffset={party.clockOffset} reactions={party.reactions} roomStatus={room.status} onPlaybackUpdate={party.sendPlaybackUpdate} isFullscreen={focusedMode} chatOpen={showChat} unreadCount={unreadCount} fillContainer={focusedMode} onToggleChat={focusedMode ? undefined : toggleChat} onToggleFullscreen={() => void toggleFullscreen()} onPreviousEpisode={adjacentEpisodes.previous ? () => void party.changeEpisode(adjacentEpisodes.previous!, { reason: 'previous', shouldPlay: room.playback.isPlaying }) : undefined} onNextEpisode={adjacentEpisodes.next ? (reason = 'next') => void party.changeEpisode(adjacentEpisodes.next!, { reason, shouldPlay: reason === 'auto_next' ? true : room.playback.isPlaying }) : undefined} onToggleAutoNext={party.isHost ? () => void party.updatePlaybackPolicy(!(room.playbackPolicy?.autoNext ?? true)) : undefined} voiceEnabled={room.voiceEnabled} micEnabled={voice.micEnabled} speakerEnabled={voice.speakerEnabled} voiceJoined={voice.voiceJoined} speakingMembers={speakingMembers} reactionOptions={reactions} reactionError={reactionError} micUnavailableReason={micUnavailableReason} onToggleMic={() => void voice.toggleMic()} onToggleSpeaker={voice.toggleSpeaker} onToggleVoicePermission={party.isHost ? () => void toggleVoicePermission() : undefined} onSendReaction={(emoji) => void sendReaction(emoji)} onProgress={(time, duration, reason) => {
+          <SyncedHlsPlayer remoteBinding={party.registerRemotePlayer} poster={room.movie.poster} episode={activeEpisode} previousEpisode={adjacentEpisodes.previous} nextEpisode={adjacentEpisodes.next} playback={room.playback} autoNextEnabled={room.playbackPolicy?.autoNext ?? true} commandError={party.commandError} isHost={party.canControlPlayback} isConnected={party.isConnected} clockOffset={party.clockOffset} reactions={party.reactions} roomStatus={room.status} onPlaybackUpdate={party.sendPlaybackUpdate} isFullscreen={focusedMode} chatOpen={showChat} unreadCount={unreadCount} fillContainer={focusedMode} onToggleChat={focusedMode ? undefined : toggleChat} onToggleFullscreen={() => void toggleFullscreen()} onPreviousEpisode={adjacentEpisodes.previous ? () => void party.changeEpisode(adjacentEpisodes.previous!, { reason: 'previous', shouldPlay: room.playback.isPlaying }) : undefined} onNextEpisode={adjacentEpisodes.next ? (reason = 'next') => void party.changeEpisode(adjacentEpisodes.next!, { reason, shouldPlay: reason === 'auto_next' ? true : room.playback.isPlaying }) : undefined} onToggleAutoNext={party.canControlPlayback ? () => void party.updatePlaybackPolicy(!(room.playbackPolicy?.autoNext ?? true)) : undefined} voiceEnabled={room.voiceEnabled} micEnabled={voice.micEnabled} speakerEnabled={voice.speakerEnabled} voiceJoined={voice.voiceJoined} speakingMembers={speakingMembers} reactionOptions={reactions} reactionError={reactionError} micUnavailableReason={micUnavailableReason} onToggleMic={() => void voice.toggleMic()} onToggleSpeaker={voice.toggleSpeaker} onToggleVoicePermission={party.isHost ? () => void toggleVoicePermission() : undefined} onSendReaction={(emoji) => void sendReaction(emoji)} onProgress={(time, duration, reason) => {
             if (!activeEpisode || !Number.isFinite(duration) || duration <= 0) return
             const now = Date.now()
             void trackPartyPlayback({ action: reason === 'pause' ? 'pause' : reason === 'seek' ? 'seek' : 'heartbeat', position: time, duration, isPlaying: reason !== 'pause' })
@@ -575,12 +585,12 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
           {isTheater && <Button variant="secondary" size="sm" onClick={() => setIsTheater(false)} className="absolute right-3 top-3 z-[70] rounded-full bg-black/65 text-fg backdrop-blur hover:bg-black/80"><LightbulbOff className="h-4 w-4" />Bật đèn</Button>}
         </section>
         {showChat && <aside className={chatPanelClass}>
-          <ChatPanel onSeekTo={party.isHost && activeEpisode ? (time) => party.sendPlaybackUpdate({ episodeId: activeEpisode.id, currentTime: time, isPlaying: room.playback.isPlaying, action: 'seek' }) : undefined} messages={room.messages} currentMemberId={session.member.memberId} userCount={party.userCount} isConnected={party.isConnected} canChat={capabilities.canChat} sending={sending} message={message} messageError={messageError} nearChatEnd={nearChatEnd} chatListRef={chatListRef} endRef={endRef} onClose={toggleChat} onMessageChange={setMessage} onSubmit={(event) => void submitMessage(event)} onNearEndChange={(value) => { setNearChatEnd(value); if (value) setUnreadCount(0) }} />
+          <ChatPanel onSeekTo={party.canControlPlayback && activeEpisode ? (time) => party.sendPlaybackUpdate({ episodeId: activeEpisode.id, currentTime: time, isPlaying: room.playback.isPlaying, action: 'seek' }) : undefined} messages={room.messages} currentMemberId={session.member.memberId} userCount={party.userCount} isConnected={party.isConnected} canChat={capabilities.canChat} sending={sending} message={message} messageError={messageError} nearChatEnd={nearChatEnd} chatListRef={chatListRef} endRef={endRef} onClose={toggleChat} onMessageChange={setMessage} onSubmit={(event) => void submitMessage(event)} onNearEndChange={(value) => { setNearChatEnd(value); if (value) setUnreadCount(0) }} />
         </aside>}
       </div>
 
       {!focusedMode && <div className="safe-x flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#090c14] px-3 py-3 sm:px-5">
-        <Button variant="ghost" size="sm" disabled={!party.isHost} title={party.isHost ? 'Tự chuyển sang tập kế tiếp khi tập hiện tại kết thúc' : 'Chỉ host có thể đổi cài đặt này'} onClick={() => void party.updatePlaybackPolicy(!(room.playbackPolicy?.autoNext ?? true))} className={cn('rounded-full', (room.playbackPolicy?.autoNext ?? true) && 'bg-accent/15 text-accent-soft')}><Play className="h-4 w-4" />Tự chuyển tập: {(room.playbackPolicy?.autoNext ?? true) ? 'Bật' : 'Tắt'}</Button>
+        <Button variant="ghost" size="sm" disabled={!party.canControlPlayback} title={party.canControlPlayback ? 'Tự chuyển sang tập kế tiếp khi tập hiện tại kết thúc' : 'Chỉ host có thể đổi cài đặt này'} onClick={() => void party.updatePlaybackPolicy(!(room.playbackPolicy?.autoNext ?? true))} className={cn('rounded-full', (room.playbackPolicy?.autoNext ?? true) && 'bg-accent/15 text-accent-soft')}><Play className="h-4 w-4" />Tự chuyển tập: {(room.playbackPolicy?.autoNext ?? true) ? 'Bật' : 'Tắt'}</Button>
         <Button variant="outline" size="sm" onClick={() => setShowCinema(true)} className="rounded-full"><Users className="h-4 w-4" />Room 3D</Button>
         <Button variant="ghost" size="sm" onClick={() => { setShowChat(false); setShowRoomControls(false); setIsTheater(true) }} className="rounded-full"><Lightbulb className="h-4 w-4" />Rạp phim</Button>
         <Button variant="ghost" size="sm" disabled={session.member.isAnonymous} title={session.member.isAnonymous ? 'Hãy tham gia lại bằng tài khoản để mời bạn bè' : undefined} onClick={() => setShowFriendInvite(true)} className="rounded-full"><Users className="h-4 w-4" />{session.member.isAnonymous ? 'Cần tài khoản để mời' : 'Mời bạn bè'}</Button>
@@ -601,7 +611,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
               {expanded && <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] p-3 min-[360px]:grid-cols-3 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-9 xl:grid-cols-12">{episodes.map((episode) => {
                 const active = episode.id === activeEpisode?.id
                 const unavailable = episode.capability === 'unavailable' || !episode.linkM3u8
-                return <button key={episode.id} type="button" data-active={active} disabled={!party.isHost || !party.isConnected || unavailable} title={unavailable ? 'Nguồn tập này hiện không khả dụng' : !party.isHost ? 'Host đang chọn tập' : episode.name} onClick={() => { void party.changeEpisode(episode, { reason: 'episode_list', shouldPlay: room.playback.isPlaying }); setShowEpisodes(false) }} className={cn('flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-40', active ? 'border-accent-strong bg-accent/25 text-accent-soft' : 'border-white/10 bg-black/20 text-fg-secondary hover:border-white/25 hover:bg-white/[0.05]')}>
+                return <button key={episode.id} type="button" data-active={active} disabled={!party.canControlPlayback || !party.isConnected || unavailable} title={unavailable ? 'Nguồn tập này hiện không khả dụng' : !party.canControlPlayback ? 'Host đang chọn tập' : episode.name} onClick={() => { void party.changeEpisode(episode, { reason: 'episode_list', shouldPlay: room.playback.isPlaying }); setShowEpisodes(false) }} className={cn('flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-40', active ? 'border-accent-strong bg-accent/25 text-accent-soft' : 'border-white/10 bg-black/20 text-fg-secondary hover:border-white/25 hover:bg-white/[0.05]')}>
                   {active && <Play className="h-3.5 w-3.5 shrink-0 fill-current" />}<span className="truncate">{episode.name}</span>
                 </button>
               })}</div>}

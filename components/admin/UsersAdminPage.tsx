@@ -3,7 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ban, ChevronLeft, ChevronRight, KeyRound, Loader2, RefreshCw, Search, ShieldCheck, UserCog, Users } from 'lucide-react'
 import type { AdminUserSummary } from '@/lib/admin-users'
-import type { MonetizationAuditLog } from '@/lib/server/audit'
+import { UserAuditPanel } from '@/components/admin/UserAuditPanel'
+import { UserPreferencesPanel } from '@/components/admin/UserPreferencesPanel'
 import { useAdminLivePresence } from '@/hooks/useAdminLivePresence'
 import { useAdminApi } from '@/hooks/useAdminApi'
 import { AccessDenied, AdminLogin, AdminShell } from '@/components/admin/AdminShell'
@@ -35,7 +36,6 @@ export function UsersAdminPage() {
   const detailRequest = useRef(0)
   const [selected, setSelected] = useState<AdminUserSummary | null>(null)
   const live = useAdminLivePresence(request, Boolean(user), [...usersList.map(item => item.uid), ...(selected ? [selected.uid] : [])], selected?.uid)
-  const [audits, setAudits] = useState<MonetizationAuditLog[]>([])
   const [reason, setReason] = useState('Hỗ trợ tài khoản theo yêu cầu')
   const [busy, setBusy] = useState(false)
   const [loadedAt, setLoadedAt] = useState<number | null>(null)
@@ -69,8 +69,8 @@ export function UsersAdminPage() {
 
   const openDetail = async (item: AdminUserSummary) => {
     const version = ++detailRequest.current
-    setSelected(item); setAudits([]); setInsights(null); setTimeline(null); setLegacyHistory(null); setError(null); setDetailTab('overview')
-    try { const payload = await request<{ user: AdminUserSummary; audits: MonetizationAuditLog[] }>(`/api/admin/users/${encodeURIComponent(item.uid)}`); if (version !== detailRequest.current) return; setSelected(current => current?.uid === item.uid ? payload.user : current); setAudits(payload.audits) }
+    setSelected(item); setInsights(null); setTimeline(null); setLegacyHistory(null); setError(null); setDetailTab('overview')
+    try { const payload = await request<{ user: AdminUserSummary }>(`/api/admin/users/${encodeURIComponent(item.uid)}`); if (version !== detailRequest.current) return; setSelected(current => current?.uid === item.uid ? payload.user : current) }
     catch (nextError) { if (version === detailRequest.current) setError(nextError instanceof Error ? nextError.message : 'Không thể tải chi tiết.') }
   }
 
@@ -78,7 +78,7 @@ export function UsersAdminPage() {
 
   const selectedUid = selected?.uid
   useEffect(() => {
-    if (!selectedUid || (detailTab !== 'activity' && detailTab !== 'preferences')) return
+    if (!selectedUid || detailTab !== 'activity') return
     let cancelled = false
     setInsights(null); setInsightsError(null)
     void request<AdminUserInsights>(`/api/admin/users/${encodeURIComponent(selectedUid)}/insights?range=30d`).then(next => { if (!cancelled) setInsights(next) }).catch(next => { if (!cancelled) setInsightsError(next instanceof Error ? next.message : 'Không thể tải insights.') })
@@ -141,7 +141,7 @@ export function UsersAdminPage() {
   return <AdminShell viewer={{ uid: user.uid, email: user.email }} refreshedAt={loadedAt || Date.now()} refreshing={loading} onRefresh={() => void load()} onLogout={handleLogout}>
     <main className="px-4 py-7 sm:px-6 xl:px-8"><div className="mx-auto max-w-shell">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><p className="text-eyebrow text-accent-soft">Identity & entitlement</p><h1 className="mt-3 text-title-1">Người dùng</h1><p className="mt-2 text-sm text-fg-secondary">Danh sách từ Firebase Authentication, ghép với hồ sơ và gói CinePass hiện tại.</p></div><Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />Làm mới</Button></div>
-      <p role="status" className="mt-3 text-xs text-fg-muted">Online tự cập nhật mỗi 15 giây; ngừng heartbeat quá 90 giây sẽ chuyển offline. “Chưa bị khóa” chỉ là quyền đăng nhập. {live.error ? 'Hiện không thể cập nhật trạng thái trực tuyến.' : live.data ? `Cập nhật ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : ''}</p>
+      <p role="status" className="mt-3 text-xs text-fg-muted">Online tự cập nhật mỗi phút; ngừng heartbeat quá 90 giây sẽ chuyển offline. “Chưa bị khóa” chỉ là quyền đăng nhập. {live.error ? 'Hiện không thể cập nhật trạng thái trực tuyến.' : live.data ? `Cập nhật ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : ''}</p>
       <form onSubmit={(event) => void lookup(event)} className="mt-6 flex max-w-2xl gap-2"><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm chính xác theo Firebase UID hoặc email" className="h-11" /><Button type="submit" variant="outline" className="h-11"><Search className="h-4 w-4" />Tìm</Button></form>
       {(error || notice) && <p role={error ? 'alert' : 'status'} className={cn('mt-4 rounded-xl border p-3 text-sm', error ? 'border-bad/25 bg-bad/10 text-bad' : 'border-ok/25 bg-ok/10 text-ok')}>{error || notice}</p>}
       <section className="mt-5 overflow-hidden rounded-xl border border-white/[0.08] bg-surface-1 shadow-card">
@@ -157,9 +157,9 @@ export function UsersAdminPage() {
       <div className="mt-6 space-y-2"><Label htmlFor="admin-user-reason">Lý do thao tác</Label><Input id="admin-user-reason" value={reason} onChange={(event) => setReason(event.target.value.slice(0, 240))} className="h-11" /></div>
       <div className="mt-5 flex flex-wrap gap-2"><Button variant={selected.disabled ? 'outline' : 'destructive'} disabled={busy || selected.protectedAdmin} onClick={() => void setDisabled()}>{selected.disabled ? <ShieldCheck className="h-4 w-4" /> : <Ban className="h-4 w-4" />}{selected.disabled ? 'Mở khóa' : 'Khóa tài khoản'}</Button><Button variant="outline" disabled={busy} onClick={() => void revokeSessions()}><KeyRound className="h-4 w-4" />Thu hồi phiên</Button></div></>}
       {detailTab === 'activity' && <UserAnalyticsActivity presence={selected ? live.data?.users[selected.uid] || null : null} presenceUnavailable={live.error} insightsError={insightsError} insights={insights} timeline={timeline} legacyHistory={legacyHistory} busy={busy} canOpen={reason.trim().length >= 3} onOpenTimeline={() => void loadSensitiveTimeline()} onOpenLegacy={() => void loadLegacyHistory()} />}
-      {detailTab === 'preferences' && <div className="mt-6 border border-white/[0.08] p-5"><h3 className="font-semibold">Sở thích & cá nhân hóa</h3>{insights ? <><p className="mt-2 text-sm text-fg-secondary">{insights.personalizationEnabled ? insights.eligibleForPersonalization ? 'Đã đủ tín hiệu để cá nhân hóa.' : 'Đã bật nhưng chưa đủ 3 phim và 60 phút xem hợp lệ.' : 'Người dùng đã tắt cá nhân hóa.'}</p><div className="mt-4 flex flex-wrap gap-2">{insights.topGenres.map((item) => <span key={item.genre} className="rounded-full border border-white/[0.1] bg-surface-2 px-3 py-2 text-xs">{item.genre} · {Math.round(item.score * 100)}%</span>)}{!insights.topGenres.length && <span className="text-sm text-fg-muted">Cold start dùng favorite genres, watchlist và biên tập.</span>}</div></> : <p className="mt-2 text-sm text-fg-muted">{insightsError || 'Đang tính user features…'}</p>}</div>}
+      {detailTab === 'preferences' && <UserPreferencesPanel key={selected.uid} uid={selected.uid} request={request} />}
       {detailTab === 'plan' && <EntitlementGrantAdminPanel uid={selected.uid} request={request} onProjection={(entitlement) => updateSelected({ ...selected, entitlement })} />}
-      {detailTab === 'audit' && <section className="mt-6"><h3 className="font-semibold">Audit gần đây</h3><div className="mt-3 space-y-2">{audits.map((audit) => <div key={audit.id} className="rounded-lg border border-white/[0.06] p-3 text-xs"><div className="flex justify-between gap-3"><span className="font-semibold">{audit.action}</span><span className="text-fg-muted">{date(audit.createdAt)}</span></div><p className="mt-1 text-fg-secondary">{audit.reason}</p></div>)}{!audits.length && <p className="text-sm text-fg-muted">Chưa có audit.</p>}</div></section>}
+      {detailTab === 'audit' && <UserAuditPanel key={selected.uid} uid={selected.uid} request={request} />}
     </div></DialogContent>}</Dialog>
   </AdminShell>
 }

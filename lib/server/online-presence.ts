@@ -53,7 +53,7 @@ export async function pruneOnlineSessions() {
   const now = Date.now()
   const snapshot = await database().ref(sessionPath).get()
   await Promise.all(Object.keys(snapshot.val() || {}).map(uid => database().ref(`${sessionPath}/${uid}`).transaction((rows: Record<string, OnlineSession> | null) => {
-    if (!rows) return
+    if (!rows) return rows
     const next = { ...rows }
     for (const [id, row] of Object.entries(next)) {
       if (row.lastHeartbeatAt < now - ONLINE_RETENTION_MS) delete next[id]

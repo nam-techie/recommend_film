@@ -1,0 +1,12 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { RemoteConnection } from '@/components/remote/RemoteControlPage'
+const state=vi.hoisted(()=>({phase:'unpaired',session:null as any,snapshot:null as any,screen:null as any,error:'',pending:false,pair:vi.fn(),command:vi.fn(),reconnect:vi.fn(),forget:vi.fn()}))
+vi.mock('@/hooks/useRemoteHandset',()=>({useRemoteHandset:()=>state}))
+const user={uid:'u',getIdToken:vi.fn()}
+beforeEach(()=>{vi.clearAllMocks();Object.assign(state,{phase:'unpaired',session:null,snapshot:null,screen:null,error:'',pending:false})})
+const connect=()=>{state.phase='connected';state.session={};state.snapshot={title:'Film',roomName:'Room',episodeName:'Tap 2',episodeId:'e1',plan:'premium',isPlaying:false,commands:['play','pause','toggle','seek','seek_relative','resync','episode_previous','episode_next'],previousEpisode:'Tap 1',nextEpisode:'Tap 3'}}
+it('pairs using room/code without sending a client plan',()=>{render(<RemoteConnection user={user}/>);fireEvent.change(screen.getByLabelText('Mã phòng'),{target:{value:'abcdef'}});fireEvent.change(screen.getByLabelText('Mã ghép điện thoại'),{target:{value:'ghjklm'}});fireEvent.click(screen.getByRole('button',{name:'Ghép với màn hình'}));expect(state.pair).toHaveBeenCalledWith('ABCDEF','GHJKLM')})
+it('Plus sends basic/adjacent commands and has no advanced sound controls',()=>{connect();render(<RemoteConnection user={user}/>);fireEvent.click(screen.getByRole('button',{name:'Tập sau'}));expect(state.command).toHaveBeenCalledWith({type:'episode_next'});expect(screen.queryByRole('slider')).not.toBeInTheDocument()})
+it('disables commands while pending and provides recovery after downgrade',()=>{connect();state.pending=true;const view=render(<RemoteConnection user={user}/>);expect(screen.getByRole('button',{name:'Phát'})).toBeDisabled();state.pending=false;state.phase='locked';state.snapshot=null;state.error='Gói đã thay đổi';view.rerender(<RemoteConnection user={user}/>);expect(screen.getByRole('alert')).toHaveTextContent('Gói đã thay đổi');fireEvent.click(screen.getByRole('button',{name:'Kết nối lại'}));expect(state.reconnect).toHaveBeenCalledOnce()})
+it('Ultra shows sound controls and the on-screen fullscreen boundary',()=>{connect();state.snapshot.plan='ultra';state.snapshot.commands.push('volume','mute');render(<RemoteConnection user={user}/>);expect(screen.getByRole('slider')).toBeInTheDocument();expect(screen.getByText(/Toàn màn hình cần bật trực tiếp/)).toBeInTheDocument()})

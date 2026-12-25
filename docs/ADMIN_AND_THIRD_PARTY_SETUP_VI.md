@@ -130,7 +130,7 @@ Ma trận quyền hiện tại:
 
 - **CinePass:** 3 phim khác nhau/ngày, 5 tập trong mỗi phim/ngày; được tham gia phòng ở chế độ xem, không tạo phòng, chat, reaction hoặc voice.
 - **CinePass Plus:** xem không giới hạn; tạo phòng bằng link tối đa 8 người; chat và reaction; không có voice.
-- **CinePass Ultra:** toàn bộ quyền Plus; phòng công khai/link/mật khẩu tối đa 36 người (32 thường + 4 VIP); voice chat.
+- **CinePass Ultra:** toàn bộ quyền Plus; phòng công khai/link/mật khẩu tối đa 36 người (32 ghế thường + 4 VIP); chỉ Ultra được chọn VIP và bật mic tại ghế VIP khi host cho phép.
 
 Sau khi sửa quyền socket server, cần khởi động lại cả Next.js và `socket-server`. Nếu UI đã đổi nhưng tài khoản CinePass vẫn tạo được phòng thì socket server đang chạy bản cũ.
 
@@ -146,6 +146,8 @@ Sau khi sửa quyền socket server, cần khởi động lại cả Next.js và
 Đối chiếu điều khoản hiện hành trước khi bật production tại [Shopee Affiliate Program](https://shopee.vn/affiliate/chuong-trinh-ppp/).
 
 ## 5. QR ngân hàng + SePay — ưu tiên cho MVP thanh toán
+
+> Implementation đã chuyển sang **SePay Payment Gateway chính thức** (`BANK_TRANSFER`, hosted checkout, IPN `X-Secret-Key`) thay cho phương án webhook biến động số dư tự dựng bên dưới. Checklist hiện hành nằm tại [PAYMENT_SETUP_CLOSED_PILOT_VI.md](PAYMENT_SETUP_CLOSED_PILOT_VI.md).
 
 Phương án đề xuất là tài khoản TPBank nhận tiền, QR có số tiền và nội dung chuyển khoản duy nhất theo đơn hàng, SePay gửi webhook khi có giao dịch vào.
 
@@ -173,6 +175,8 @@ Nếu chỉ tải một ảnh QR tĩnh lên web, hệ thống **không thể t�
 TPBank Biz Connex có nhóm dịch vụ Biz QR và thông báo biến động số dư, nhưng cần đăng ký/duyệt với ngân hàng. Có thể xem [tổng hợp sản phẩm Biz Connex của TPBank](https://tpb.vn/wps/wcm/connect/b36cf8fc-3c5b-4e80-8ca5-6ccbc3a6e515/T%E1%BB%95ng%2Bh%E1%BB%A3p%2Bs%E1%BA%A3n%2Bph%E1%BA%A9m%2Bc%E1%BB%A7a%2BBiz%2BConnex_052025.pdf?CVID=pAT5XfT&MOD=AJPERES) và hỏi TPBank về điều kiện merchant hiện tại.
 
 ## 6. VNPAY — phương án cổng thanh toán sau MVP
+
+> VNPAY sandbox và IPN đã được triển khai. Production vẫn khóa cho tới khi merchant được duyệt; xem [PAYMENT_SETUP_CLOSED_PILOT_VI.md](PAYMENT_SETUP_CLOSED_PILOT_VI.md).
 
 Biến môi trường dự kiến:
 
@@ -228,3 +232,11 @@ Xem [MoMo Subscription](https://developers.momo.vn/v3/docs/payment/api/wallet/su
 - [ ] Có log audit cho thay đổi gói, discount và thanh toán.
 - [ ] Link Affiliate chỉ mở sau click chủ động và có nhãn tiếp thị liên kết.
 - [ ] Tách sandbox/production keys và chạy giao dịch nhỏ để nghiệm thu.
+
+## 9. Audit, chuông admin và email giao dịch
+
+- Chuông admin đọc `monetization/auditLogs`, cập nhật mỗi 15 giây khi tab hiển thị; lịch sử đầy đủ ở `/admin/audit`.
+- Gọi `GET /api/cron/transactional-emails` mỗi 1–5 phút với `Authorization: Bearer CRON_SECRET`. Route cũ `/api/cron/payment-receipts` là alias chuyển tiếp và xử lý cả hai outbox.
+- Gọi `GET /api/cron/operational-maintenance` mỗi ngày để xóa audit quá 12 tháng và email đã gửi quá 30 ngày.
+- Production cần `RESEND_API_KEY`, `PAYMENT_RECEIPT_FROM` (hoặc `RESEND_FROM`) và `CRON_SECRET`; không biến nào được có tiền tố `NEXT_PUBLIC_`.
+- Sau deploy, smoke test một account mới, mã giảm 100%, đổi gói, khóa/mở tài khoản và một email thất bại giả lập. Xác nhận chuông xuất hiện trong 15 giây, user nhận thông báo realtime và nghiệp vụ chính không rollback khi Resend lỗi.

@@ -7,6 +7,9 @@ import { estimateClockOffset, makeEpisodeKey } from '@/lib/watch-sync'
 import { auth } from '@/lib/firebase'
 import { applyCharacterUpdate, preserveCharacterUpdates, type CharacterUpdate, type CharacterResult, type CharacterGender } from '@/lib/cinema-character-sync'
 import type { CinemaSeatSnapshot } from '@/lib/cinema-layout'
+import { useCinemaTheme } from '@/hooks/useCinemaTheme'
+import { useRoomGovernance } from '@/hooks/useRoomGovernance'
+import { useRemoteScreen } from '@/hooks/useRemoteScreen'
 
 const DEV_URL = 'http://localhost:4001'
 const normalizeServiceUrl = (value: string) => {
@@ -19,7 +22,7 @@ const normalizeServiceUrl = (value: string) => {
   }
 }
 const apiUrl = () => normalizeServiceUrl(process.env.NEXT_PUBLIC_WATCH_PARTY_API_URL || (process.env.NODE_ENV === 'development' ? DEV_URL : ''))
-const socketUrl = () => normalizeServiceUrl(process.env.NEXT_PUBLIC_WATCH_PARTY_SOCKET_URL || apiUrl())
+export const watchPartySocketUrl = () => normalizeServiceUrl(process.env.NEXT_PUBLIC_WATCH_PARTY_SOCKET_URL || apiUrl())
 const sessionKey = (roomId: string) => `watch_party_session:${roomId.toUpperCase()}`
 
 export class WatchPartyApiError extends Error {
@@ -64,9 +67,17 @@ export const getActiveWatchParty = (firebaseIdToken: string) => request<{ room: 
 export const closeOwnedWatchParty = (roomId: string, firebaseIdToken: string) => request<{ ok: true }>(`/api/rooms/${roomId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${firebaseIdToken}` } })
 export const probeWatchPartyMedia = (source: Pick<WatchPartyEpisode, 'linkM3u8' | 'linkEmbed'>) => request<{ hlsReachable: boolean; contentType?: string; fallbackAvailable: boolean; capability: WatchPartyEpisode['capability'] }>('/api/media/probe', { method: 'POST', body: JSON.stringify(source) })
 
+export async function pairWatchPartyRemote(roomId: string, pairingCode: string, firebaseIdToken: string) {
+  return request<{ roomToken: string; expiresAt: number }>(`/api/rooms/${roomId}/remote/pair`, { method: 'POST', headers: { Authorization: `Bearer ${firebaseIdToken}` }, body: JSON.stringify({ pairingCode }) })
+}
+
 export function useWatchParty(roomId: string, session: WatchPartySession | null) {
   const socketRef = useRef<Socket | null>(null)
+  const screenIdentity = useRef('')
   const [room, setRoom] = useState<WatchPartyRoom | null>(null); const [isConnected, setIsConnected] = useState(false)
+  const remoteScreen = useRemoteScreen(socketRef, isConnected, room)
+  const themeState = useCinemaTheme(socketRef, roomId, isConnected)
+  const governanceState = useRoomGovernance(socketRef, roomId, isConnected)
   const [error, setError] = useState<string | null>(null); const [clockOffset, setClockOffset] = useState(0)
   const [commandError, setCommandError] = useState<string | null>(null)
   const [expiryWarningAt, setExpiryWarningAt] = useState<number | null>(null)
@@ -76,9 +87,9 @@ export function useWatchParty(roomId: string, session: WatchPartySession | null)
   const cinemaSyncRef = useRef<() => void>(() => {})
 
   useEffect(() => {
-    if (!roomId || !session?.roomToken || !socketUrl()) return undefined
+    if (!roomId || !session?.roomToken || !watchPartySocketUrl()) return undefined
     let socket: Socket | null = null
-    setCinema(null); setCinemaError(null)
+    setIsConnected(false); setCinema(null); setCinemaError(null)
     let active = true; const reactionTimers = new Set<number>()
     let seatsSyncing = false
     const applyCinema = (snapshot: CinemaSeatSnapshot) => {
@@ -128,9 +139,14 @@ export function useWatchParty(roomId: string, session: WatchPartySession | null)
     const onVisibilityChange = () => { if (document.visibilityState === 'visible') { socket?.emit('room:resume'); syncCinema(); syncClock() } }
     void auth?.currentUser?.getIdToken().then((firebaseIdToken) => {
       if (!active) return
-      socket = io(socketUrl(), { auth: { roomToken: session.roomToken, firebaseIdToken }, transports: ['websocket', 'polling'] }); socketRef.current = socket
+      if (!screenIdentity.current) screenIdentity.current = crypto.randomUUID()
+      socket = io(watchPartySocketUrl(), { auth: done => {
+        void auth?.currentUser?.getIdToken().then(token => done({ roomToken: session.roomToken, firebaseIdToken: token, screenId: screenIdentity.current })).catch(() => done({ roomToken: session.roomToken, firebaseIdToken: '', screenId: screenIdentity.current }))
+      }, transports: ['websocket', 'polling'] }); socketRef.current = socket
       socket.on('connect', onConnect); socket.on('disconnect', onDisconnect); socket.on('connect_error', onConnectError); socket.on('room:snapshot', applyRoom)
       socket.on('cinema:seats', applyCinema)
+      socket.on('room:removed', () => onWatchBlocked({ error: 'Bạn đã được mời ra hoặc bị chặn khỏi phòng này.' }))
+      socket.on('room:guest_access', ({ memberId, expiresAt }: { memberId: string; expiresAt: number }) => { if (active) setRoom(current => current?.members[memberId] ? { ...current, members: { ...current.members, [memberId]: { ...current.members[memberId], guestPassExpiresAt: expiresAt } } } : current) })
       socket.on('cinema:character', (update: CharacterUpdate) => { if (active) setRoom(current => applyCharacterUpdate(current, update)) })
       socket.on('playback:sync', onPlayback); socket.on('episode:sync', onEpisode); socket.on('host:reconnecting', onHostWaiting); socket.on('host:changed', onHostChanged)
       socket.on('room:member_joined', onJoined); socket.on('room:member_left', onLeft); socket.on('chat:new', onChat); socket.on('reaction:new', onReaction); socket.on('room:closed', onClosed)
@@ -236,5 +252,5 @@ export function useWatchParty(roomId: string, session: WatchPartySession | null)
   }), [])
   const retryCinema = useCallback(() => cinemaSyncRef.current(), [])
   const memberId = session?.member.memberId
-  return useMemo(() => ({ room, cinema, cinemaError, retryCinema, changeCharacter, authorizeMicrophone, claimSeat, isConnected, error, commandError, expiryWarningAt, clockOffset, reactions, sendPlaybackUpdate, changeEpisode, updatePlaybackPolicy, sendMessage, sendReaction, setVoicePermission, getVoiceCredentials, leaveRoom, closeRoom, isHost: Boolean(room && memberId === room.hostMemberId), userCount: room ? Object.values(room.members).filter((member) => member.connected).length : 0 }), [room, cinema, cinemaError, retryCinema, changeCharacter, authorizeMicrophone, claimSeat, isConnected, error, commandError, expiryWarningAt, clockOffset, reactions, sendPlaybackUpdate, changeEpisode, updatePlaybackPolicy, sendMessage, sendReaction, setVoicePermission, getVoiceCredentials, leaveRoom, closeRoom, memberId])
+  return useMemo(() => ({ ...remoteScreen, ...themeState, ...governanceState, canControlPlayback: Boolean(room && (memberId === room.hostMemberId || governanceState.governance?.canControlPlayback)), room, cinema, cinemaError, retryCinema, changeCharacter, authorizeMicrophone, claimSeat, isConnected, error, commandError, expiryWarningAt, clockOffset, reactions, sendPlaybackUpdate, changeEpisode, updatePlaybackPolicy, sendMessage, sendReaction, setVoicePermission, getVoiceCredentials, leaveRoom, closeRoom, isHost: Boolean(room && memberId === room.hostMemberId), userCount: room ? Object.values(room.members).filter((member) => member.connected).length : 0 }), [remoteScreen.registerRemotePlayer, remoteScreen.requestPairCode, remoteScreen.pairing, governanceState.governance, governanceState.governanceError, governanceState.changeGovernance, governanceState.retryGovernance, themeState.theme, themeState.themeError, themeState.changeTheme, themeState.retryTheme, room, cinema, cinemaError, retryCinema, changeCharacter, authorizeMicrophone, claimSeat, isConnected, error, commandError, expiryWarningAt, clockOffset, reactions, sendPlaybackUpdate, changeEpisode, updatePlaybackPolicy, sendMessage, sendReaction, setVoicePermission, getVoiceCredentials, leaveRoom, closeRoom, memberId])
 }

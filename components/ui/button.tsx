@@ -19,6 +19,10 @@ const buttonVariants = cva(
         secondary: "bg-surface-2 text-fg hover:bg-surface-3",
         ghost: "hover:bg-surface-2 hover:text-fg",
         link: "text-accent-soft underline-offset-4 hover:underline",
+        // Main "watch" call to action: solid, crisp, a light sweep on hover (globals.css).
+        play: "btn-shine bg-fg font-bold text-bg shadow-[inset_0_-2px_0_rgb(0_0_0/0.18),0_2px_8px_rgb(0_0_0/0.35)] hover:bg-white",
+        // Secondary action over artwork: frosted, with a thin lit edge.
+        glass: "border border-white/20 bg-white/10 font-semibold text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] backdrop-blur-md hover:border-white/40 hover:bg-white/20",
       },
       size: {
         default: "h-10 px-4 py-2",

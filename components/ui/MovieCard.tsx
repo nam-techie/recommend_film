@@ -1,6 +1,7 @@
-import Link from 'next/link'
-import { Play, Star } from 'lucide-react'
+import Link from '@/components/AppLink'
+import { Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
+import { HoverPreview, type PreviewMovie } from '@/components/ui/HoverPreview'
 import { getImageUrl, type Movie } from '@/lib/api'
 
 export function MovieCard({
@@ -14,7 +15,14 @@ export function MovieCard({
   const rating = movie.tmdb?.vote_average || 0
   const subtitle = movie.origin_name && movie.origin_name !== movie.name ? movie.origin_name : movie.year ? String(movie.year) : null
 
+  // Only these fields cross to the client when a server page renders the card.
+  const preview: PreviewMovie = {
+    slug: movie.slug, name: movie.name, originName: movie.origin_name, backdrop: movie.thumb_url, poster: movie.poster_url,
+    year: movie.year, episode: movie.episode_current, quality: movie.quality, rating, categories: movie.category?.slice(0, 3).map((item) => item.name) || [],
+  }
+
   return (
+    <HoverPreview movie={preview}>
     <article className="min-w-0">
       <Link href={`/movie/${movie.slug}`} className="group block rounded-lg focus-visible:outline-none">
         <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface-2 ring-1 ring-white/[0.07] transition-shadow duration-200 group-hover:ring-accent/50 group-hover:shadow-card">
@@ -36,13 +44,6 @@ export function MovieCard({
             </span>
           )}
 
-          {/* Nút play chỉ là dấu hiệu thị giác — cả card đã là link. */}
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 motion-reduce:transition-none">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent/95 shadow-accent">
-              <Play className="h-5 w-5 fill-current text-accent-fg" aria-hidden />
-            </span>
-          </span>
-
           <div className="absolute inset-x-2 bottom-2 flex flex-wrap items-end gap-1 text-xs font-semibold text-fg">
             {movie.episode_current && (
               <span className="rounded-sm bg-accent/95 px-1.5 py-0.5">{movie.episode_current}</span>
@@ -63,5 +64,6 @@ export function MovieCard({
         {subtitle && <p className="mt-0.5 truncate text-xs text-fg-muted">{subtitle}</p>}
       </Link>
     </article>
+    </HoverPreview>
   )
 }

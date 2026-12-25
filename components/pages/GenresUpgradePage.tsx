@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Grid3X3, Users, MessageCircle, Play, Crown, Clock, Globe, Heart, Star, Filter, SortAsc, SortDesc } from 'lucide-react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { database } from '@/lib/firebase'
 import { ref, onValue, off } from 'firebase/database'
 import { cleanupExpiredRooms } from '@/lib/watch-party-utils'
@@ -267,7 +267,7 @@ export default function GenresUpgradePage() {
                   <Button variant="outline" asChild>
                     <Link href="/ai-recommender">
                       <Star className="h-4 w-4 mr-2" />
-                      AI gợi ý phim
+                      Tìm phim theo yêu cầu
                     </Link>
                   </Button>
                 </div>

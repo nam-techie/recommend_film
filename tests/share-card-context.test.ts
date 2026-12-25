@@ -106,6 +106,13 @@ describe('Share Card context statistics', () => {
     seedBase()
   })
 
+  it.each(['normal', 'premium', 'ultra'] as const)('returns own context for %s without paywalling basic sharing', async (plan) => {
+    state.plan = plan
+    const context = await getOwnShareCardContext(uid, '30d')
+    expect(context.plan).toBe(plan)
+    expect(context.profile.username).toBe('cine_user')
+  })
+
   it('prefers verified activeSeconds and derives collection start from the oldest included day', async () => {
     const currentDay = vietnamDayKey(Date.now())
     const outsideRange = vietnamDayKey(Date.now() - 120 * 86_400_000)

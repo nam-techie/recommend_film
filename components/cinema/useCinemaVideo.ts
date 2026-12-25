@@ -134,5 +134,5 @@ export function useCinemaVideo(media?: CinemaPlayback) {
     const limit = Number.isFinite(video.duration) ? Math.max(0, video.duration - 0.1) : Infinity
     try { video.currentTime = Math.min(limit, Math.max(0, target)); syncRef.current() } catch { /* Wait for a seekable range. */ }
   }, [])
-  return { adjustVolume, seekToRatio, seekBy, resync, video, status, error, muted, resume, toggleSound, toggleRoomPlayback, retry: () => setVersion(value => value + 1), available: Boolean(source) }
+  return { setMuted, adjustVolume, seekToRatio, seekBy, resync, video, status, error, muted, resume, toggleSound, toggleRoomPlayback, retry: () => setVersion(value => value + 1), available: Boolean(source) }
 }

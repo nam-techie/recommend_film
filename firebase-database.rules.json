@@ -1,6 +1,13 @@
 {
   "rules": {
     "karaokeLibraries": { ".read": false, ".write": false },
+    "movieLists": { ".read": false, ".write": false },
+    "movieListRate": { ".read": false, ".write": false },
+    "discoveryRate": { ".read": false, ".write": false },
+    "movieNightsByOwner": { ".read": false, ".write": false },
+    "movieNightScheduleJobs": { ".read": false, ".write": false, ".indexOn": ["dueAt"] },
+    "movieNightRate": { ".read": false, ".write": false },
+    "movieNightIndex": { ".read": false, ".write": false, "$uid": { ".indexOn": ["updatedAt"] } },
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
@@ -163,7 +170,8 @@
       ".read": false,
       ".write": false,
       "auditLogs": { ".indexOn": ["createdAt", "status", "category", "targetUid"] },
-      "transactionalEmailOutbox": { ".indexOn": ["status", "nextAttemptAt"] }
+      "transactionalEmailOutbox": { ".indexOn": ["status", "nextAttemptAt"] },
+      "paymentEmailOutbox": { ".indexOn": ["status", "nextAttemptAt"] }
     },
     "analytics": {
       ".read": false,

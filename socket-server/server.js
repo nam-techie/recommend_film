@@ -1,7 +1,15 @@
-import { registerKaraoke } from './karaoke.js'
+import { consumeMemoryPairing, CONSUME_PAIRING_LUA } from './remote-pairing.js'
 import { CinemaCharacterStore, registerCharacterHandler } from './cinema-characters.js'
+import { CinemaThemeStore, registerThemeHandlers } from './cinema-themes.js'
+import { RoomGovernanceStore, activeGuestPass, isRoomRestricted, mayControlPlayback, registerGovernanceHandlers } from './room-governance.js'
 import http from 'node:http'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { registerKaraoke } from './karaoke.js'
 import crypto from 'node:crypto'
+import { getPlanCapabilities } from './plan-capabilities.mjs'
+import { authorizeRemoteAccess } from './remote-access.js'
+import { registerRemoteHandlers, REMOTE_EVENTS, remoteScreenChannel, remoteHandsetChannel } from './remote-handlers.js'
 import jwt from 'jsonwebtoken'
 import { createClient } from 'redis'
 import { createAdapter } from '@socket.io/redis-adapter'
@@ -11,13 +19,14 @@ import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin
 import { getAuth } from 'firebase-admin/auth'
 import { getDatabase } from 'firebase-admin/database'
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk'
-import { applyVoicePermission, attachDeviceSocket, buildVoiceGrant, chooseHostSuccessor, claimVacantHost, clearRoomHost, connectedMemberCount, createPairingRecord, detachDeviceSocket, findDeniedMediaEpisode, findEligibleInvitingMember, hashRoomPassword, isAllowedClientOrigin, isAllowedMediaUrl, isPairingUsable, isPublicRoomDiscoverable, markRoomEmpty, markRoomOccupied, normalizeRemoteCommand, remoteDeviceCount, REMOTE_PAIRING_TTL_MS, resolveStoredAccountPlan, sanitizeScreenState, shouldCloseEmptyRoom, sourceCapability, verifyRoomPassword, WATCH_PARTY_PLAN_CAPABILITIES } from './watch-party-core.js'
+import { applyVoicePermission, attachDeviceSocket, buildVoiceGrant, chooseHostSuccessor, claimVacantHost, clearRoomHost, connectedMemberCount, createPairingRecord, detachDeviceSocket, findDeniedMediaEpisode, findEligibleInvitingMember, hashRoomPassword, isAllowedClientOrigin, isAllowedMediaUrl, isPairingUsable, isPublicRoomDiscoverable, markRoomEmpty, markRoomOccupied, remoteDeviceCount, REMOTE_PAIRING_TTL_MS, resolveStoredAccountPlan, shouldCloseEmptyRoom, sourceCapability, verifyRoomPassword, WATCH_PARTY_PLAN_CAPABILITIES } from './watch-party-core.js'
 import { directoryProfile, isAnonymousFirebaseActor, requestIp } from './social-core.js'
 import { buildWatchPartyInviteEmail } from './email-templates.js'
 import { createEmailDelivery } from './email-delivery.js'
 import { firebaseAdminConfig } from './service-config.js'
 import dotenv from 'dotenv'
 import { CinemaSeatStore, isVipSeat } from './cinema-seats.js'
+import { createKeyedLock } from './room-lock.js'
 
 if (process.env.NODE_ENV !== 'production') dotenv.config({ path: new URL('../.env', import.meta.url) })
 
@@ -146,7 +155,7 @@ const mailHealth = async () => {
   ])
 }
 
-const allowedReactions = new Set(['❤️', '😂', '🔥', '😮', '👏', '😢'])
+const allowedReactions = new Set(getPlanCapabilities('ultra').reactions)
 const roomKey = (id) => `watch-party:room:${id}`
 const publicRoomsKey = 'watch-party:rooms:public'
 const allRoomsKey = 'watch-party:rooms:all'
@@ -181,6 +190,7 @@ const playbackSchema = z.object({
   action: z.enum(['play', 'pause', 'seek', 'heartbeat']), clientEventId: z.string().min(8).max(100)
 })
 const episodeChangeSchema = z.object({
+  expectedEpisodeId: z.string().min(1).max(120).optional(),
   episodeId: z.string().min(1).max(120),
   reason: z.enum(['episode_list', 'previous', 'next', 'auto_next']).optional().default('episode_list'),
   shouldPlay: z.boolean().optional().default(false),
@@ -201,7 +211,7 @@ class MemoryStore {
   async listAllRooms() { return [...this.rooms.values()].map((room) => structuredClone(room)) }
   async dedupeEvent(roomId, eventId) { const key = `${roomId}:${eventId}`; if (this.dedupe.has(key)) return false; this.dedupe.set(key, Date.now()); return true }
   async setPairing(code, record) { const existing = this.pairings.get(code); if (existing && existing.expiresAt > Date.now()) return false; this.pairings.set(code, record); return true }
-  async consumePairing(code) { const record = this.pairings.get(code) || null; this.pairings.delete(code); return record }
+  async consumePairing(code, roomId, uid) { return consumeMemoryPairing(this.pairings, code, roomId, uid) }
   async allow(key, limit, windowMs) { return rateLimit(key, limit, windowMs) }
 }
 
@@ -238,7 +248,10 @@ class RedisStore {
   }
   async dedupeEvent(roomId, eventId) { return Boolean(await this.client.set(dedupeKey(roomId, eventId), '1', { NX: true, EX: 60 })) }
   async setPairing(code, record) { return Boolean(await this.client.set(pairingKey(code), JSON.stringify(record), { NX: true, EX: Math.max(1, Math.ceil((record.expiresAt - Date.now()) / 1000)) })) }
-  async consumePairing(code) { const value = await this.client.getDel(pairingKey(code)); return value ? JSON.parse(value) : null }
+  async consumePairing(code, roomId, uid) {
+    const value = await this.client.eval(CONSUME_PAIRING_LUA, { keys: [pairingKey(code)], arguments: [roomId, uid, String(Date.now())] })
+    return value ? JSON.parse(value) : null
+  }
   async allow(key, limit, windowMs) {
     const redisKey = `watch-party:rate:${key}:${Math.floor(Date.now() / windowMs)}`
     const count = await this.client.incr(redisKey)
@@ -256,10 +269,28 @@ if (REDIS_URL) {
   store = new RedisStore(redisClient)
 }
 const characters = new CinemaCharacterStore(redisClient)
+const themes = new CinemaThemeStore(redisClient)
+const governance = new RoomGovernanceStore(redisClient)
 const readStoredRoom = store.getRoom.bind(store)
 store.getRoom = async (id) => characters.hydrate(await readStoredRoom(id))
 const deleteStoredRoom = store.deleteRoom.bind(store)
-store.deleteRoom = async (id) => { await deleteStoredRoom(id); await characters.delete(id) }
+store.deleteRoom = async (id) => { await deleteStoredRoom(id); await characters.delete(id); await themes.delete(id); await governance.delete(id) }
+
+async function refreshRoomGuests(room) {
+  const state = await governance.read(room.id)
+  const plan = state.issuedPasses > 0 ? await getAccountPlan(room.ownerUid) : 'normal'
+  for (const member of Object.values(room.members)) {
+    member.guestPassExpiresAt = activeGuestPass(state, member.uid, plan)?.expiresAt || 0
+    // Reconcile reservations even when the affected viewer is idle.
+    const seats = await cinemaSeats.update(room)
+    const vipSeat = Object.entries(seats.snapshot.seats).some(([seat, occupant]) => occupant === member.memberId && isVipSeat(seat))
+    if (vipSeat && !getPlanCapabilities(member.accountPlan).cinema.vipSeats && !member.guestPassExpiresAt) {
+      const released = await cinemaSeats.update(room, 'release', member.memberId)
+      io.to(room.id).emit('cinema:seats', released.snapshot)
+    }
+    io.to(room.id).emit('room:guest_access', { memberId: member.memberId, expiresAt: member.guestPassExpiresAt })
+  }
+}
 
 
 const cinemaSeats = new CinemaSeatStore(redisClient)
@@ -277,7 +308,7 @@ const id = (prefix) => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`
 const roomCode = () => { const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 6 }, () => chars[crypto.randomInt(chars.length)]).join('') }
 const originAllowed = (origin) => isAllowedClientOrigin(origin, CLIENT_ORIGINS)
 const corsOrigin = (origin, callback) => callback(null, originAllowed(origin))
-const signToken = (room, member, deviceRole = 'screen') => jwt.sign({ roomId: room.id, memberId: member.memberId, roleAtIssue: member.role, deviceRole, sessionId: id('session') }, TOKEN_SECRET, { expiresIn: Math.max(1, Math.floor((room.expiresAt - Date.now()) / 1000)) })
+const signToken = (room, member, deviceRole = 'screen', screenId) => jwt.sign({ roomId: room.id, memberId: member.memberId, roleAtIssue: member.role, deviceRole, ...(screenId ? { screenId } : {}), sessionId: id('session') }, TOKEN_SECRET, { expiresIn: Math.max(1, Math.floor((room.expiresAt - Date.now()) / 1000)) })
 const verifyToken = (token) => jwt.verify(token, TOKEN_SECRET)
 const createVoiceToken = async (room, member) => {
   const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { identity: member.memberId, name: member.displayName, ttl: '10m' })
@@ -346,14 +377,10 @@ const refreshMemberPlan = async (member) => {
 // participant after checking the current entitlement and authoritative VIP seat.
 const cinemaPublishers = new Map()
 const publisherKey = (roomId, memberId) => `${roomId}:${memberId}`
-const cinemaMemberLocks = new Map()
-const withCinemaMemberLock = (roomId, memberId, work) => {
-  const key = publisherKey(roomId, memberId)
-  const task = (cinemaMemberLocks.get(key) || Promise.resolve()).catch(() => undefined).then(work)
-  cinemaMemberLocks.set(key, task)
-  void task.finally(() => { if (cinemaMemberLocks.get(key) === task) cinemaMemberLocks.delete(key) }).catch(() => undefined)
-  return task
-}
+const withLock = createKeyedLock()
+const withCinemaMemberLock = (roomId, memberId, work) => withLock(publisherKey(roomId, memberId), work)
+// Take this only at entry points (event, request, timer); helpers called inside must not take it again.
+const withRoomLock = (roomId, work) => withLock(`room:${roomId}`, work)
 const revokeCinemaMic = async (roomId, memberId) => {
   if (!livekitRooms || !cinemaPublishers.has(publisherKey(roomId, memberId))) return
   try {
@@ -374,7 +401,8 @@ setInterval(async () => {
         const seats = room ? (await cinemaSeats.update(room)).snapshot.seats : {}
         const seat = Object.keys(seats).find(id => seats[id] === memberId)
         const plan = member?.uid ? await getAccountPlan(member.uid) : 'normal'
-        if (!room?.voiceEnabled || !member?.connected || !isVipSeat(seat) || plan !== 'ultra') await revokeCinemaMic(roomId, memberId)
+        const restrictions = await governance.read(roomId)
+        if (!room?.voiceEnabled || !member?.connected || isRoomRestricted(restrictions, member) || restrictions.micRevoked[member?.uid] || !isVipSeat(seat) || !getPlanCapabilities(plan).canUseVoice) await revokeCinemaMic(roomId, memberId)
         if (!room || ['closing', 'closed'].includes(room.status)) cinemaPublishers.delete(publisherKey(roomId, memberId))
       } catch {
         // Entitlement checks fail closed; retry revocation on the next pass.
@@ -389,7 +417,8 @@ const vietnamDateKey = (now = Date.now()) => {
   return `${value.year}-${value.month}-${value.day}`
 }
 const claimNormalWatchAccess = async (uid, plan, movieSlug, episodeKey) => {
-  if (plan !== 'normal') return
+  const { moviesPerDay, episodesPerMoviePerDay } = getPlanCapabilities(plan)
+  if (moviesPerDay === null || episodesPerMoviePerDay === null) return
   if (!adminDb) throw firebaseAdminUnavailable()
   const now = Date.now(); const date = vietnamDateKey(now); const movieKey = Buffer.from(movieSlug).toString('base64url')
   const usageRef = adminDb.ref(`monetization/dailyWatchUsage/${date}/${uid}`)
@@ -399,8 +428,8 @@ const claimNormalWatchAccess = async (uid, plan, movieSlug, episodeKey) => {
     const usage = current || initialUsage || { date, movies: [], episodesByMovie: {}, updatedAt: now }
     const movies = Array.isArray(usage.movies) ? usage.movies : []
     const episodes = Array.isArray(usage.episodesByMovie?.[movieKey]) ? usage.episodesByMovie[movieKey] : []
-    if (!movies.includes(movieSlug) && movies.length >= 3) { failure = Object.assign(new Error('CinePass xem tối đa 3 phim khác nhau mỗi ngày.'), { statusCode: 403, code: 'MOVIE_DAILY_LIMIT' }); return }
-    if (!episodes.includes(episodeKey) && episodes.length >= 5) { failure = Object.assign(new Error('CinePass xem tối đa 5 tập trong một phim mỗi ngày.'), { statusCode: 403, code: 'EPISODE_DAILY_LIMIT' }); return }
+    if (!movies.includes(movieSlug) && movies.length >= moviesPerDay) { failure = Object.assign(new Error(`CinePass xem tối đa ${moviesPerDay} phim khác nhau mỗi ngày.`), { statusCode: 403, code: 'MOVIE_DAILY_LIMIT' }); return }
+    if (!episodes.includes(episodeKey) && episodes.length >= episodesPerMoviePerDay) { failure = Object.assign(new Error(`CinePass xem tối đa ${episodesPerMoviePerDay} tập trong một phim mỗi ngày.`), { statusCode: 403, code: 'EPISODE_DAILY_LIMIT' }); return }
     return { date, movies: movies.includes(movieSlug) ? movies : [...movies, movieSlug], episodesByMovie: { ...(usage.episodesByMovie || {}), [movieKey]: episodes.includes(episodeKey) ? episodes : [...episodes, episodeKey] }, updatedAt: now }
   }, undefined, false)
   if (!result.committed) throw failure || Object.assign(new Error('Không thể kiểm tra giới hạn xem.'), { statusCode: 503, code: 'WATCH_ACCESS_FAILED' })
@@ -562,7 +591,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/media/proxy') {
       const sourceUrl = url.searchParams.get('url') || ''
       if (!mediaAllowed(sourceUrl)) return json(res, 403, { code: 'MEDIA_HOST_DENIED', error: 'Nguồn media không được cho phép.' })
+      // Generous: one viewer needs a segment every few seconds, this only stops bulk abuse.
+      if (!(await store.allow(`proxy:${ip}`, 600, 60_000))) return json(res, 429, { code: 'RATE_LIMITED', error: 'Bạn tải video quá nhanh.' })
       const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 20_000)
+      res.once('close', () => controller.abort())
       try {
         const headers = {}; if (req.headers.range) headers.Range = req.headers.range
         const { response: upstream, finalUrl } = await fetchAllowedMedia(sourceUrl, { headers, signal: controller.signal })
@@ -576,7 +608,13 @@ const server = http.createServer(async (req, res) => {
         const contentRange = upstream.headers.get('content-range'); if (contentRange) res.setHeader('Content-Range', contentRange)
         const acceptRanges = upstream.headers.get('accept-ranges'); if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges)
         if (isManifest) return res.end(rewriteHlsManifest(await upstream.text(), finalUrl))
-        return res.end(Buffer.from(await upstream.arrayBuffer()))
+        const length = upstream.headers.get('content-length')
+        // fetch() decompresses, so an encoded upstream length would be wrong here.
+        if (length && !upstream.headers.get('content-encoding')) res.setHeader('Content-Length', length)
+        if (!upstream.body) return res.end()
+        clearTimeout(timer) // the timeout covers the upstream response, not a slow viewer
+        await pipeline(Readable.fromWeb(upstream.body), res).catch((error) => log('media_proxy_interrupted', { error: error.code || error.message }))
+        return
       } finally { clearTimeout(timer) }
     }
     if (req.method === 'POST' && url.pathname === '/api/media/probe') {
@@ -691,9 +729,13 @@ const server = http.createServer(async (req, res) => {
       if (claims.roomId !== roomId) return json(res, 403, { code: 'ROOM_MISMATCH', error: 'Token không thuộc phòng này.' })
       const room = await store.getRoom(roomId); const member = room?.members?.[claims.memberId]
       if (!room || !member) return json(res, 404, { code: 'ROOM_NOT_FOUND', error: 'Phòng hoặc thành viên không còn tồn tại.' })
+      if (isRoomRestricted(await governance.read(room.id), member)) return json(res, 403, { code: 'ROOM_RESTRICTED', error: 'Phiên phòng đã bị thu hồi.' })
       if (!room.voiceEnabled) return json(res, 403, { code: 'VOICE_DISABLED', error: 'Host chưa bật voice cho phòng.' })
       const { plan: memberPlan, changed: memberPlanChanged } = await refreshMemberPlan(member)
-      if (memberPlanChanged) await store.setRoom(room)
+      if (memberPlanChanged) await withRoomLock(roomId, async () => {
+        const latest = await store.getRoom(roomId); if (!latest?.members[member.memberId]) return
+        latest.members[member.memberId].accountPlan = memberPlan; await store.setRoom(latest)
+      })
       if (!member.connected || claims.deviceRole === 'remote') return json(res, 403, { code: 'SCREEN_ONLY', error: 'Hãy tham gia phòng trên thiết bị xem phim.' })
       if (!(await store.allow(`voice-token:${member.memberId}`, 10, 60_000))) return json(res, 429, { code: 'RATE_LIMITED', error: 'Bạn yêu cầu kết nối voice quá nhanh.' })
       try {
@@ -708,13 +750,16 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && remotePairMatch) {
       const roomId = remotePairMatch[1].toUpperCase()
       if (!(await store.allow(`remote-pair:${ip}`, 10, 60_000))) return json(res, 429, { code: 'RATE_LIMITED', error: 'Bạn nhập mã ghép nối quá nhiều lần. Hãy thử lại sau một phút.' })
-      const { pairingCode } = remotePairSchema.parse(await readBody(req))
-      const record = await store.consumePairing(pairingCode)
+      const account = await verifyFirebaseToken(bearer(req) || '')
+      const { pairingCode } = remotePairSchema.strict().parse(await readBody(req))
+      const record = await store.consumePairing(pairingCode, roomId, account.uid)
       if (!isPairingUsable(record, roomId, Date.now())) return json(res, 404, { code: 'PAIRING_INVALID', error: 'Mã ghép nối không đúng hoặc đã hết hạn.' })
       const room = await store.getRoom(roomId); const member = room?.members?.[record.memberId]
-      if (!room || !member) return json(res, 404, { code: 'ROOM_NOT_FOUND', error: 'Phòng không còn tồn tại.' })
+      if (!room || !member || room.expiresAt <= Date.now() || ['closing', 'closed'].includes(room.status)) return json(res, 404, { code: 'ROOM_NOT_FOUND', error: 'Phòng không còn tồn tại.' })
+      if (member.uid !== account.uid || !record.screenId || isRoomRestricted(await governance.read(roomId), member)) return json(res, 403, { code: 'ROOM_RESTRICTED', error: 'Phiên ghép nối không còn hợp lệ.' })
+      await authorizeRemoteAccess(member, getAccountPlan)
       log('remote_paired', { roomId, memberId: member.memberId })
-      return json(res, 200, { roomToken: signToken(room, member, 'remote'), member: clientMember(member), room: publicRoom(room), expiresAt: room.expiresAt })
+      return json(res, 200, { roomToken: signToken(room, member, 'remote', record.screenId), member: clientMember(member), room: publicRoom(room), expiresAt: room.expiresAt })
     }
     if (req.method === 'GET' && url.pathname === '/api/users/me/active-room') {
       const authToken = bearer(req); if (!authToken) return json(res, 401, { code: 'AUTH_REQUIRED', error: 'Bạn cần đăng nhập.' })
@@ -769,11 +814,19 @@ const server = http.createServer(async (req, res) => {
       if (!room) return json(res, 404, { code: 'ROOM_NOT_FOUND', error: 'Phòng không tồn tại hoặc đã hết hạn.' })
       if (Object.keys(room.members).length >= roomMemberLimit(room)) return json(res, 409, { code: 'ROOM_FULL', error: 'Phòng đã đủ người theo giới hạn gói của host.' })
       const account = await verifyFirebaseToken(input.firebaseIdToken)
+      if ((await governance.read(roomId)).bans[account.uid]) return json(res, 403, { code: 'ROOM_BANNED', error: 'Bạn đã bị chặn khỏi phòng này.' })
       const accountPlan = await getAccountPlan(account.uid)
       const joiningEpisode = room.movie.episodes.find((episode) => episode.id === room.playback.episodeId) || room.movie.episodes[0]
       await claimNormalWatchAccess(account.uid, accountPlan, room.movie.slug, joiningEpisode?.slug || joiningEpisode?.id || 'episode-0')
       const now = Date.now(); const member = { memberId: id('member'), displayName: input.displayName, role: 'viewer', uid: account?.uid, accountPlan, avatar: input.anonymous ? undefined : account?.picture, isAnonymous: input.anonymous, joinedAt: now, lastSeenAt: now, connected: false, socketIds: [] }
-      room.members[member.memberId] = member; await store.setRoom(room)
+      const joined = await withRoomLock(roomId, async () => {
+        const latest = await store.getRoom(roomId)
+        if (!latest) return { status: 404, code: 'ROOM_NOT_FOUND', error: 'Phòng không tồn tại hoặc đã hết hạn.' }
+        if (Object.keys(latest.members).length >= roomMemberLimit(latest)) return { status: 409, code: 'ROOM_FULL', error: 'Phòng đã đủ người theo giới hạn gói của host.' }
+        latest.members[member.memberId] = member; await store.setRoom(latest)
+        return { room: latest }
+      })
+      if (!joined.room) return json(res, joined.status, { code: joined.code, error: joined.error })
       if (adminDb) {
         try {
           const inviteSnapshot = await adminDb.ref('watchPartyInvites').orderByChild('recipientUid').equalTo(account.uid).get()
@@ -782,12 +835,14 @@ const server = http.createServer(async (req, res) => {
           if (Object.keys(inviteUpdates).length) await adminDb.ref('watchPartyInvites').update(inviteUpdates)
         } catch (error) { log('invite_accept_update_failed', { roomId, recipientUid: account.uid, error: error instanceof Error ? error.message : String(error) }) }
       }
-      return json(res, 201, { roomToken: signToken(room, member), member, room: publicRoom(room), expiresAt: room.expiresAt })
+      return json(res, 201, { roomToken: signToken(joined.room, member), member, room: publicRoom(joined.room), expiresAt: joined.room.expiresAt })
     }
     const reclaimMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/reclaim-host$/i)
     if (req.method === 'POST' && reclaimMatch) {
       const authToken = bearer(req); if (!authToken) return json(res, 401, { code: 'AUTH_REQUIRED', error: 'Bạn cần đăng nhập lại.' })
-      const owner = await verifyFirebaseToken(authToken); const room = await store.getRoom(reclaimMatch[1].toUpperCase())
+      const owner = await verifyFirebaseToken(authToken); const reclaimId = reclaimMatch[1].toUpperCase()
+      return withRoomLock(reclaimId, async () => {
+      const room = await store.getRoom(reclaimId)
       if (!room) return json(res, 404, { code: 'ROOM_NOT_FOUND', error: 'Phòng không tồn tại hoặc đã hết hạn.' })
       if (room.ownerUid !== owner.uid) return json(res, 403, { code: 'NOT_OWNER', error: 'Tài khoản này không phải chủ phòng.' })
       const member = Object.values(room.members).find((item) => item.uid === owner.uid)
@@ -797,6 +852,7 @@ const server = http.createServer(async (req, res) => {
       member.role = 'host'; room.hostMemberId = member.memberId; room.status = 'active'; room.playback.revision += 1
       await store.setRoom(room); io.to(room.id).emit('host:changed', { hostMemberId: member.memberId, room: clientRoom(room) })
       return json(res, 200, { ok: true, roomToken: signToken(room, member) })
+      })
     }
     const previewMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/preview$/i)
     if (req.method === 'GET' && previewMatch) { const room = await store.getRoom(previewMatch[1].toUpperCase()); return room ? json(res, 200, publicRoom(room)) : json(res, 404, { code: 'ROOM_NOT_FOUND', error: 'Phòng không tồn tại hoặc đã hết hạn.' }) }
@@ -825,18 +881,26 @@ const io = new Server(server, {
   transports: ['websocket', 'polling'],
 })
 if (redisClient) { const sub = redisClient.duplicate(); await sub.connect(); io.adapter(createAdapter(redisClient, sub)) }
+registerKaraoke(io, { verifyFirebaseToken, getAccountPlan, livekit: livekitRooms, credentials: { url: LIVEKIT_URL, key: LIVEKIT_API_KEY, secret: LIVEKIT_API_SECRET } })
 
 io.use(async (socket, next) => {
   try {
     const claims = verifyToken(socket.handshake.auth?.roomToken || '')
     const room = await store.getRoom(claims.roomId); const member = room?.members?.[claims.memberId]
     if (!room || !member) return next(new Error('UNAUTHORIZED'))
+    if (isRoomRestricted(await governance.read(room.id), member)) return next(new Error('ROOM_RESTRICTED'))
     if (member.uid) {
       const firebaseActor = await verifyFirebaseToken(socket.handshake.auth?.firebaseIdToken || '')
       if (firebaseActor.uid !== member.uid) return next(new Error('UNAUTHORIZED'))
     }
-    socket.data.identity = { roomId: room.id, memberId: member.memberId, uid: member.uid || null, deviceRole: claims.deviceRole === 'remote' ? 'remote' : 'screen' }; next()
-  } catch { next(new Error('UNAUTHORIZED')) }
+    if (room.expiresAt <= Date.now() || ['closing', 'closed'].includes(room.status)) return next(new Error('ROOM_NOT_FOUND'))
+    const remote = claims.deviceRole === 'remote'
+    const screenId = remote ? claims.screenId : socket.handshake.auth?.screenId
+    if (remote && (typeof screenId !== 'string' || !/^[a-f0-9-]{36}$/.test(screenId))) return next(new Error('PAIRING_EXPIRED'))
+    if (remote) await authorizeRemoteAccess(member, getAccountPlan)
+    socket.data.identity = { roomId: room.id, memberId: member.memberId, uid: member.uid || null, deviceRole: remote ? 'remote' : 'screen',
+      screenId: typeof screenId === 'string' && /^[a-f0-9-]{36}$/.test(screenId) ? screenId : null, expiresAt: claims.exp * 1000 }; next()
+  } catch (error) { next(new Error(['REMOTE_PLAN_REQUIRED', 'SCREEN_OFFLINE'].includes(error.code) ? error.code : 'UNAUTHORIZED')) }
 })
 
 const hostTimers = new Map()
@@ -857,13 +921,15 @@ async function transferHost(roomId) {
   await store.setRoom(room); io.to(room.id).emit('host:changed', { previousHostMemberId: previous, hostMemberId: room.hostMemberId, room: clientRoom(room) }); log('host_transferred', { roomId, hostMemberId: room.hostMemberId })
 }
 
-registerKaraoke(io, { verifyFirebaseToken, getAccountPlan, livekit: livekitRooms, credentials: { url: LIVEKIT_URL, key: LIVEKIT_API_KEY, secret: LIVEKIT_API_SECRET } })
-
-io.on('connection', async (socket) => {
-  const { roomId, memberId, deviceRole } = socket.data.identity; let room = await store.getRoom(roomId); if (!room) return socket.disconnect(true)
+io.on('connection', (socket) => {
+  const { roomId, memberId, deviceRole } = socket.data.identity
+  const isRemote = deviceRole === 'remote'
+  const onRoom = (event, handler) => socket.on(event, (...args) => withRoomLock(roomId, () => handler(...args))
+    .catch((error) => log('room_event_failed', { roomId, memberId, event, error: error instanceof Error ? error.message : String(error) })))
+  void withRoomLock(roomId, async () => {
+  const room = await store.getRoom(roomId); if (!room?.members[memberId]) return socket.disconnect(true)
   const connectingMember = room.members[memberId]
   if (connectingMember?.uid) connectingMember.accountPlan = await getAccountPlan(connectingMember.uid).catch(() => 'normal')
-  const isRemote = deviceRole === 'remote'
 
   // A paired handset rides on its member's identity but never counts as presence:
   // it joins the fan-out channels, then only relays commands to its own screen.
@@ -871,6 +937,7 @@ io.on('connection', async (socket) => {
     const handsetMember = room.members[memberId]
     attachDeviceSocket(handsetMember, socket.id, 'remote'); handsetMember.lastSeenAt = Date.now()
     socket.join(roomId); socket.join(`${roomId}:${memberId}`)
+    socket.join(remoteHandsetChannel(roomId, memberId, socket.data.identity.screenId))
     await store.setRoom(room)
     socket.emit('room:snapshot', clientRoom(room))
     socket.to(`${roomId}:${memberId}`).emit('remote:attached', { remoteCount: remoteDeviceCount(handsetMember) })
@@ -886,21 +953,60 @@ io.on('connection', async (socket) => {
     if (claimedHost) { io.to(roomId).emit('host:changed', { previousHostMemberId: '', hostMemberId: memberId, room: clientRoom(room) }); log('host_claimed', { roomId, hostMemberId: memberId }) }
   }
 
+  if (!isRemote && socket.data.identity.screenId) socket.join(remoteScreenChannel(roomId, memberId, socket.data.identity.screenId))
+  }).catch((error) => { log('room_connect_failed', { roomId, memberId, error: error instanceof Error ? error.message : String(error) }); socket.disconnect(true) })
+  registerRemoteHandlers(socket, { io, store, governance, getAccountPlan })
   registerCharacterHandler(socket, { io, store, characters })
+  registerThemeHandlers(socket, { io, store, themes, getAccountPlan })
+  registerGovernanceHandlers(socket, { io, store, governance, getAccountPlan,
+    refreshGuests: refreshRoomGuests,
+    revokeMic: async (id, member) => {
+      // Provider revocation works across workers, not only the local publisher map.
+      if (!livekitRooms) return
+      try { await livekitRooms.updateParticipant(id, member, { permission: { canPublish: false, canPublishData: false, canSubscribe: true } }) }
+      catch (error) { if (!['not_found', '404'].includes(String(error?.code || '').toLowerCase()) && error?.status !== 404) throw error }
+    },
+    removeMember: async (current, person) => {
+      io.to(`${current.id}:${person.memberId}`).emit('room:removed', { reason: 'moderation' })
+      io.in(`${current.id}:${person.memberId}`).disconnectSockets(true)
+      await cinemaSeats.update(current, 'release', person.memberId)
+      if (livekitRooms) {
+        try { await livekitRooms.removeParticipant(current.id, person.memberId) }
+        catch (error) { if (!['not_found', '404'].includes(String(error?.code || '').toLowerCase()) && error?.status !== 404) throw error }
+      }
+    },
+  })
+  socket.use(async (packet, next) => {
+    try {
+      if (isRemote && (!REMOTE_EVENTS.has(packet[0]) || socket.data.identity.expiresAt <= Date.now())) {
+        const ack = packet.at(-1); if (typeof ack === 'function') ack({ ok: false, code: socket.data.identity.expiresAt <= Date.now() ? 'PAIRING_EXPIRED' : 'SCREEN_ONLY' }); return
+      }
+      const current = await store.getRoom(roomId), person = current?.members?.[memberId]
+      const state = await governance.read(roomId)
+      if (!current || current.expiresAt <= Date.now() || isRoomRestricted(state, person)) {
+        socket.emit('room:removed', { reason: 'moderation' }); socket.disconnect(true); return
+      }
+      const code = packet[0] === 'chat:send' && state.muted[person.uid] ? 'CHAT_MUTED'
+        : packet[0] === 'voice:microphone' && state.micRevoked[person.uid] ? 'MIC_REVOKED' : null
+      if (code) { const ack = packet.at(-1); if (typeof ack === 'function') ack({ ok: false, code }); return }
+      next()
+    } catch { const ack = packet.at(-1); if (typeof ack === 'function') ack({ ok: false, code: 'GOVERNANCE_UNAVAILABLE' }) }
+  })
   socket.on('room:resume', async (ack) => { const fresh = await store.getRoom(roomId); ack?.({ ok: Boolean(fresh), room: fresh ? clientRoom(fresh) : null }); if (fresh) socket.emit('room:snapshot', clientRoom(fresh)) })
-  socket.on('cinema:sync', async (_payload, ack) => {
+  onRoom('cinema:sync', async (_payload, ack) => {
     try {
       const fresh = await store.getRoom(roomId)
       if (!fresh?.members[memberId] || ['closing', 'closed'].includes(fresh.status)) return ack?.({ ok: false, code: 'ROOM_NOT_FOUND' })
       const member = fresh.members[memberId]
       const plan = await refreshMemberPlan(member)
+      await refreshRoomGuests(fresh)
       if (plan.changed) { await store.setRoom(fresh); io.to(roomId).emit('room:member_joined', clientMember(member)) }
       const result = await cinemaSeats.update(fresh, isRemote ? 'read' : 'renew', memberId)
       io.to(roomId).emit('cinema:seats', result.snapshot)
       ack?.(result)
     } catch { ack?.({ ok: false, code: 'SEAT_SERVICE_UNAVAILABLE' }) }
   })
-  socket.on('cinema:claim', (payload, ack) => withCinemaMemberLock(roomId, memberId, async () => {
+  socket.on('cinema:claim', (payload, ack) => withCinemaMemberLock(roomId, memberId, () => withRoomLock(roomId, async () => {
     try {
       if (isRemote) return ack?.({ ok: false, code: 'SCREEN_ONLY' })
       const fresh = await store.getRoom(roomId)
@@ -909,33 +1015,36 @@ io.on('connection', async (socket) => {
       if (!(await store.allow(`cinema:${memberId}`, 8, 5000))) return ack?.({ ok: false, code: 'RATE_LIMITED' })
       const member = fresh.members[memberId]
       const plan = await refreshMemberPlan(member)
+      await refreshRoomGuests(fresh)
       if (plan.changed) { await store.setRoom(fresh); io.to(roomId).emit('room:member_joined', clientMember(member)) }
-      if (isVipSeat(payload.seatId) && plan.plan !== 'ultra') return ack?.({ ok: false, code: 'ULTRA_REQUIRED' })
+      if (isVipSeat(payload.seatId) && !getPlanCapabilities(plan.plan).cinema.vipSeats && !(member.guestPassExpiresAt > Date.now())) return ack?.({ ok: false, code: 'ULTRA_REQUIRED' })
       if (!isVipSeat(payload.seatId)) await revokeCinemaMic(roomId, memberId)
       const result = await cinemaSeats.update(fresh, 'claim', memberId, payload.seatId)
       io.to(roomId).emit('cinema:seats', result.snapshot)
       ack?.(result)
     } catch { ack?.({ ok: false, code: 'SEAT_SERVICE_UNAVAILABLE' }) }
-  }))
+  })))
   socket.on('sync:request', async (payload, ack) => { const fresh = await store.getRoom(roomId); const response = { serverTime: Date.now(), clientSentAt: payload?.clientSentAt, playback: fresh?.playback }; ack?.(response); socket.emit('sync:pong', response) })
-  socket.on('heartbeat:user', async () => { const fresh = await store.getRoom(roomId); if (fresh?.members[memberId]) { fresh.members[memberId].lastSeenAt = Date.now(); if (!isRemote) fresh.members[memberId].connected = true; await store.setRoom(fresh) } })
-  socket.on('playback:update', async (payload, ack) => {
+  onRoom('heartbeat:user', async () => { const fresh = await store.getRoom(roomId); if (fresh?.members[memberId]) { fresh.members[memberId].lastSeenAt = Date.now(); if (!isRemote) fresh.members[memberId].connected = true; await store.setRoom(fresh) } })
+  onRoom('playback:update', async (payload, ack) => {
     const parsed = playbackSchema.safeParse(payload); const fresh = await store.getRoom(roomId)
     // Handsets steer playback through remote:command so the screen stays the single
     // source of truth for what its <video> element is actually doing.
     if (isRemote) return ack?.({ ok: false, code: 'SCREEN_ONLY' })
     if (!parsed.success) return ack?.({ ok: false, code: 'VALIDATION_ERROR' })
-    if (!fresh || fresh.hostMemberId !== memberId || fresh.status !== 'active') { log('playback_rejected', { roomId, memberId }); return ack?.({ ok: false, code: 'HOST_ONLY' }) }
+    if (!fresh || fresh.status !== 'active' || !(await mayControlPlayback(fresh, memberId, governance, getAccountPlan))) { log('playback_rejected', { roomId, memberId }); return ack?.({ ok: false, code: 'HOST_ONLY' }) }
+    if (parsed.data.episodeId !== fresh.playback.episodeId) return ack?.({ ok: false, code: 'EPISODE_CHANGED' })
     if (!(await store.allow(`playback:${memberId}`, 10, 1000))) return ack?.({ ok: false, code: 'RATE_LIMITED' })
     if (!(await store.dedupeEvent(roomId, parsed.data.clientEventId))) return ack?.({ ok: true, duplicate: true, revision: fresh.playback.revision })
     if (!fresh.movie.episodes.some((episode) => episode.id === parsed.data.episodeId)) return ack?.({ ok: false, code: 'EPISODE_NOT_FOUND' })
     fresh.playback = { ...parsed.data, revision: fresh.playback.revision + 1, serverUpdatedAt: Date.now(), updatedBy: memberId }; delete fresh.playback.clientEventId
     await store.setRoom(fresh); io.to(roomId).emit('playback:sync', fresh.playback); ack?.({ ok: true, revision: fresh.playback.revision, serverUpdatedAt: fresh.playback.serverUpdatedAt })
   })
-  socket.on('episode:change', async (payload, ack) => {
+  onRoom('episode:change', async (payload, ack) => {
     const parsed = episodeChangeSchema.safeParse(payload); const fresh = await store.getRoom(roomId)
     if (!parsed.success) return ack?.({ ok: false, code: 'VALIDATION_ERROR' })
-    if (!fresh || fresh.hostMemberId !== memberId || fresh.status !== 'active') return ack?.({ ok: false, code: 'HOST_ONLY' })
+    if (isRemote || !fresh || fresh.status !== 'active' || !(await mayControlPlayback(fresh, memberId, governance, getAccountPlan))) return ack?.({ ok: false, code: 'HOST_ONLY' })
+    if (parsed.data.expectedEpisodeId && parsed.data.expectedEpisodeId !== fresh.playback.episodeId) return ack?.({ ok: false, code: 'EPISODE_CHANGED' })
     if (!(await store.allow(`episode:${memberId}`, 5, 2000))) return ack?.({ ok: false, code: 'RATE_LIMITED' })
     if (parsed.data.clientEventId && !(await store.dedupeEvent(roomId, parsed.data.clientEventId))) return ack?.({ ok: true, duplicate: true, revision: fresh.playback.revision })
     const episode = fresh.movie.episodes.find((item) => item.id === parsed.data.episodeId); if (!episode) return ack?.({ ok: false, code: 'EPISODE_NOT_FOUND' })
@@ -958,17 +1067,17 @@ io.on('connection', async (socket) => {
     await store.setRoom(fresh); io.to(roomId).emit('episode:sync', { room: clientRoom(fresh), playback: fresh.playback }); ack?.({ ok: true, revision: fresh.playback.revision })
     log('episode_changed', { roomId, memberId, episodeId: episode.id, reason: parsed.data.reason, shouldPlay: parsed.data.shouldPlay })
   })
-  socket.on('room:policy_update', async (payload, ack) => {
+  onRoom('room:policy_update', async (payload, ack) => {
     const parsed = policySchema.safeParse(payload); const fresh = await store.getRoom(roomId)
     if (!parsed.success) return ack?.({ ok: false, code: 'VALIDATION_ERROR' })
-    if (!fresh || fresh.hostMemberId !== memberId || fresh.status !== 'active') return ack?.({ ok: false, code: 'HOST_ONLY' })
+    if (isRemote || !fresh || fresh.status !== 'active' || !(await mayControlPlayback(fresh, memberId, governance, getAccountPlan))) return ack?.({ ok: false, code: 'HOST_ONLY' })
     if (!(await store.dedupeEvent(roomId, parsed.data.clientEventId))) return ack?.({ ok: true, duplicate: true })
     fresh.playbackPolicy = { autoNext: parsed.data.autoNext }
     await store.setRoom(fresh)
     io.to(roomId).emit('room:policy_changed', { playbackPolicy: fresh.playbackPolicy })
     ack?.({ ok: true })
   })
-  socket.on('chat:send', async (payload, ack) => {
+  onRoom('chat:send', async (payload, ack) => {
     const fresh = await store.getRoom(roomId); const sender = fresh?.members[memberId]; const text = String(payload?.text || '').trim().replace(/\s+/g, ' ').slice(0, 200)
     if (!fresh || !sender || !text) return ack?.({ ok: false, code: 'VALIDATION_ERROR' })
     let senderPlan
@@ -978,15 +1087,20 @@ io.on('connection', async (socket) => {
     const message = { id: id('message'), type: 'user', memberId, displayName: sender.displayName, text, timestamp: Date.now(), videoTime: fresh.playback.currentTime }
     fresh.messages = [...fresh.messages.slice(-99), message]; await store.setRoom(fresh); io.to(roomId).emit('chat:new', message); ack?.({ ok: true })
   })
-  socket.on('reaction:send', async (payload, ack) => {
+  onRoom('reaction:send', async (payload, ack) => {
     const fresh = await store.getRoom(roomId); const sender = fresh?.members[memberId]; const emoji = String(payload?.emoji || '')
     if (!fresh || !sender || !allowedReactions.has(emoji)) return ack?.({ ok: false, code: 'VALIDATION_ERROR' })
     let senderPlan; let senderPlanChanged = false
     try { const refreshed = await refreshMemberPlan(sender); senderPlan = refreshed.plan; senderPlanChanged = refreshed.changed } catch { return ack?.({ ok: false, code: 'PLAN_CHECK_FAILED' }) }
     if (!planCapabilities[senderPlan]?.canReact) { await store.setRoom(fresh); return ack?.({ ok: false, code: 'PLAN_REQUIRED' }) }
+    if (!getPlanCapabilities(senderPlan).reactions.includes(emoji)) {
+      if (senderPlanChanged) await store.setRoom(fresh)
+      return ack?.({ ok: false, code: 'PLAN_REQUIRED' })
+    }
     if (!(await store.allow(`reaction:${memberId}`, 5, 5000))) return ack?.({ ok: false, code: 'RATE_LIMITED' })
     if (senderPlanChanged) await store.setRoom(fresh)
-    io.to(roomId).emit('reaction:new', { id: id('reaction'), memberId, displayName: sender.displayName, emoji, timestamp: Date.now() }); ack?.({ ok: true })
+    const premium = senderPlan === 'ultra' && !getPlanCapabilities('premium').reactions.includes(emoji)
+    io.to(roomId).emit('reaction:new', { id: id('reaction'), memberId, displayName: sender.displayName, emoji, premium, timestamp: Date.now() }); ack?.({ ok: true })
   })
   socket.on('voice:microphone', (_payload, ack) => withCinemaMemberLock(roomId, memberId, async () => {
     try {
@@ -997,20 +1111,21 @@ io.on('connection', async (socket) => {
       const { plan } = await refreshMemberPlan(member)
       const seats = (await cinemaSeats.update(fresh, 'renew', memberId)).snapshot.seats
       const seat = Object.keys(seats).find(id => seats[id] === memberId)
-      if (plan !== 'ultra' || !isVipSeat(seat)) { await revokeCinemaMic(roomId, memberId); return ack?.({ ok: false, code: 'VIP_REQUIRED' }) }
+      if (!getPlanCapabilities(plan).canUseVoice || !isVipSeat(seat)) { await revokeCinemaMic(roomId, memberId); return ack?.({ ok: false, code: 'VIP_REQUIRED' }) }
       const key = publisherKey(roomId, memberId)
       cinemaPublishers.set(key, { roomId, memberId })
       await livekitRooms.updateParticipant(roomId, memberId, { permission: { canPublish: true, canSubscribe: true, canPublishData: false, canPublishSources: buildVoiceGrant(roomId, true).canPublishSources } })
       // Recheck after the provider request, in case a seat change raced this grant.
       const current = await store.getRoom(roomId)
       const latestSeats = current ? (await cinemaSeats.update(current)).snapshot.seats : {}
-      if (!current?.voiceEnabled || !Object.entries(latestSeats).some(([id, owner]) => owner === memberId && isVipSeat(id))) {
+      const restrictions = await governance.read(roomId)
+      if (!current?.voiceEnabled || restrictions.micRevoked[member.uid] || isRoomRestricted(restrictions, member) || !Object.entries(latestSeats).some(([id, owner]) => owner === memberId && isVipSeat(id))) {
         await revokeCinemaMic(roomId, memberId); return ack?.({ ok: false, code: 'VIP_REQUIRED' })
       }
       ack?.({ ok: true })
     } catch { ack?.({ ok: false, code: 'VOICE_NOT_READY' }) }
   }))
-  socket.on('voice:permission', async (payload, ack) => {
+  onRoom('voice:permission', async (payload, ack) => {
     const fresh = await store.getRoom(roomId)
     if (!fresh || fresh.hostMemberId !== memberId) return ack?.({ ok: false, code: 'HOST_ONLY' })
     let hostPlan
@@ -1028,35 +1143,23 @@ io.on('connection', async (socket) => {
     if (isRemote) return ack?.({ ok: false, code: 'SCREEN_ONLY' })
     if (!(await store.allow(`remote-code:${memberId}`, 5, 60_000))) return ack?.({ ok: false, code: 'RATE_LIMITED' })
     const fresh = await store.getRoom(roomId)
-    if (!fresh?.members[memberId]) return ack?.({ ok: false, code: 'ROOM_NOT_FOUND' })
-    const record = createPairingRecord(roomId, memberId, Date.now(), REMOTE_PAIRING_TTL_MS)
+    if (!fresh?.members[memberId] || fresh.expiresAt <= Date.now() || ['closing','closed'].includes(fresh.status)) return ack?.({ ok: false, code: 'ROOM_NOT_FOUND' })
+    if (!socket.data.identity.screenId) return ack?.({ ok: false, code: 'SCREEN_RECONNECT_REQUIRED' })
+    try { await authorizeRemoteAccess(fresh.members[memberId], getAccountPlan) }
+    catch (error) { return ack?.({ ok: false, code: error.code || 'PLAN_CHECK_FAILED' }) }
+    const record = { ...createPairingRecord(roomId, memberId, Date.now(), REMOTE_PAIRING_TTL_MS), uid: fresh.members[memberId].uid, screenId: socket.data.identity.screenId }
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const code = roomCode()
       if (await store.setPairing(code, record)) return ack?.({ ok: true, pairingCode: code, expiresAt: record.expiresAt })
     }
     ack?.({ ok: false, code: 'PAIRING_UNAVAILABLE' })
   })
-  socket.on('remote:command', async (payload, ack) => {
-    if (!isRemote) return ack?.({ ok: false, code: 'REMOTE_ONLY' })
-    const command = normalizeRemoteCommand(payload)
-    if (!command) return ack?.({ ok: false, code: 'VALIDATION_ERROR' })
-    if (!(await store.allow(`remote-cmd:${memberId}`, 25, 2000))) return ack?.({ ok: false, code: 'RATE_LIMITED' })
-    socket.to(`${roomId}:${memberId}`).emit('remote:command', { ...command, commandId: id('command'), issuedAt: Date.now() })
-    ack?.({ ok: true })
-  })
-  socket.on('remote:screen_state', async (payload, ack) => {
-    if (isRemote) return ack?.({ ok: false, code: 'SCREEN_ONLY' })
-    const state = sanitizeScreenState(payload)
-    if (!state) return ack?.({ ok: false, code: 'VALIDATION_ERROR' })
-    socket.to(`${roomId}:${memberId}`).emit('remote:screen_state', { ...state, serverTime: Date.now() })
-    ack?.({ ok: true })
-  })
   socket.on('room:close', async (ack) => {
     const fresh = await store.getRoom(roomId)
     if (isRemote) return ack?.({ ok: false, code: 'SCREEN_ONLY' })
     if (!fresh || (fresh.hostMemberId !== memberId && fresh.ownerUid !== fresh.members[memberId]?.uid)) return ack?.({ ok: false, code: 'HOST_ONLY' })
     ack?.({ ok: true })
-    setTimeout(() => { void closeRoom(roomId, 'host_closed') }, 0)
+    setTimeout(() => { void withRoomLock(roomId, () => closeRoom(roomId, 'host_closed')) }, 0)
   })
 
   const disconnectMember = async () => {
@@ -1069,14 +1172,14 @@ io.on('connection', async (socket) => {
     }
     if (!current.connected) socket.to(roomId).emit('room:member_left', { memberId })
     if (memberId === fresh.hostMemberId && !current.connected) {
-      fresh.status = 'host_reconnecting'; fresh.hostReconnectDeadline = Date.now() + HOST_GRACE_SECONDS * 1000; io.to(roomId).emit('host:reconnecting', { graceSeconds: HOST_GRACE_SECONDS }); clearTimeout(hostTimers.get(roomId)); hostTimers.set(roomId, setTimeout(() => transferHost(roomId), HOST_GRACE_SECONDS * 1000))
+      fresh.status = 'host_reconnecting'; fresh.hostReconnectDeadline = Date.now() + HOST_GRACE_SECONDS * 1000; io.to(roomId).emit('host:reconnecting', { graceSeconds: HOST_GRACE_SECONDS }); clearTimeout(hostTimers.get(roomId)); hostTimers.set(roomId, setTimeout(() => void withRoomLock(roomId, () => transferHost(roomId)), HOST_GRACE_SECONDS * 1000))
     }
     if (!Object.values(fresh.members).some((item) => item.connected)) {
       markRoomEmpty(fresh, Date.now(), EMPTY_ROOM_TTL_SECONDS * 1000)
     }
     await store.setRoom(fresh); io.emit('room:list_changed')
   }
-  socket.on('room:leave', async (ack) => {
+  onRoom('room:leave', async (ack) => {
     await disconnectMember()
     const fresh = await store.getRoom(roomId)
     if (fresh && !isRemote && !fresh.members[memberId]?.connected) {
@@ -1086,17 +1189,18 @@ io.on('connection', async (socket) => {
     }
     await transferHost(roomId); ack?.({ ok: true }); setTimeout(() => socket.disconnect(true), 0)
   })
-  socket.on('disconnect', disconnectMember)
+  onRoom('disconnect', disconnectMember)
 })
 
 setInterval(async () => {
   try {
-    for (const room of await store.listAllRooms()) {
+    for (const { id: roomId } of await store.listAllRooms()) await withRoomLock(roomId, async () => {
+      const room = await store.getRoom(roomId); if (!room) return
       if (room.status === 'host_reconnecting' && room.hostReconnectDeadline && room.hostReconnectDeadline <= Date.now()) await transferHost(room.id)
       if (room.lifecycle?.hardExpiresAt && room.lifecycle.hardExpiresAt - Date.now() <= 600_000 && !room.lifecycle.expiryWarningSentAt) { room.lifecycle.expiryWarningSentAt = Date.now(); await store.setRoom(room); io.to(room.id).emit('room:expiry_warning', { expiresAt: room.lifecycle.hardExpiresAt }) }
-      if (room.lifecycle?.hardExpiresAt && room.lifecycle.hardExpiresAt <= Date.now()) { await closeRoom(room.id, 'hard_expired'); continue }
+      if (room.lifecycle?.hardExpiresAt && room.lifecycle.hardExpiresAt <= Date.now()) { return closeRoom(room.id, 'hard_expired') }
       if (shouldCloseEmptyRoom(room, Date.now()) || (room.emptySince && Date.now() - room.emptySince > EMPTY_ROOM_TTL_SECONDS * 1000)) await closeRoom(room.id, 'empty_timeout')
-    }
+    })
   } catch (error) {
     log('room_cleanup_error', { error: error instanceof Error ? error.message : String(error) })
   }
@@ -1110,4 +1214,4 @@ server.on('error', (error) => {
   }
   log('server_error', { error: error.message })
 })
-server.listen(PORT, () => log('server_started', { port: PORT, store: redisClient ? 'redis' : 'memory' }))
+server.listen(PORT, process.env.NODE_ENV === 'development' && process.env.KARAOKE_PILOT_ALLOW_ALL_LOCAL === 'true' ? '127.0.0.1' : undefined, () => log('server_started', { port: PORT, store: redisClient ? 'redis' : 'memory' }))

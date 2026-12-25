@@ -9,8 +9,10 @@ vi.mock('livekit-client', () => ({
     state = 'disconnected'
     handlers: Record<string, (...args: any[]) => void> = {}
     remoteParticipants = new Map()
-    publication = { isMuted: true, track: { mediaStreamTrack: { label: 'USB microphone', getSettings: () => ({ sampleRate: 48000 }) } } }
-    localParticipant = { permissions: { canPublish: true }, getTrackPublication: () => this.publication, setMicrophoneEnabled: vi.fn(async (on: boolean) => { await fixture.enable(on); this.publication.isMuted = !on }) }
+    published = false
+    switchActiveDevice = vi.fn(async () => true)
+    publication = { isMuted: true, track: { restartTrack: vi.fn(async (options: object) => { this.publication.track.mediaStreamTrack = { label: 'Mic ' + (options as any).deviceId, getSettings: () => ({ sampleRate: 48000 }) } }), mediaStreamTrack: { label: 'USB microphone', getSettings: () => ({ sampleRate: 48000 }) } } }
+    localParticipant = { permissions: { canPublish: true }, getTrackPublication: () => this.published ? this.publication : undefined, setMicrophoneEnabled: vi.fn(async (on: boolean) => { await fixture.enable(on); this.published ||= on; this.publication.isMuted = !on }) }
     constructor() { fixture.rooms.push(this) }
     on(event: string, handler: (...args: any[]) => void) { this.handlers[event] = handler; return this }
     async connect() { this.state = 'connecting'; this.handlers.state?.('connecting'); this.state = 'connected'; this.handlers.state?.('connected') }
@@ -26,7 +28,7 @@ describe('karaoke microphone and received-track lifecycle', () => {
   const mount = (initialRoom = room(), uid = 'me') => renderHook(({ r, online }) => useKaraokeVoice(r, uid, online, 70, command), { initialProps: { r: initialRoom as KaraokeRoom | null, online: true } })
   it('keeps prepared mic through the authorization snapshot and start, then mutes on pause', async () => {
     const r = room(), { result, rerender } = mount(r)
-    await act(() => result.current.prepareMic(false))
+    await act(() => result.current.prepareMic())
     expect(result.current.mic).toBe(true); expect(result.current.track?.label).toBe('USB microphone')
     const authorized = { ...r, performance: { ...r.performance!, mics: { me: { authorized: true, revocationPending: false } } } }
     rerender({ r: authorized, online: true }); expect(result.current.mic).toBe(true)
@@ -40,7 +42,7 @@ describe('karaoke microphone and received-track lifecycle', () => {
     fixture.enable.mockImplementation((on: boolean) => on ? new Promise<void>(r => { resolve = r }) : Promise.resolve())
     const r = room(), { result, rerender } = mount(r)
     let preparing!: Promise<unknown>
-    await act(async () => { preparing = result.current.prepareMic(false).catch(e => e); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    await act(async () => { preparing = result.current.prepareMic().catch(e => e); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
     expect(resolve).toBeTypeOf('function')
     rerender({ r: { ...r, performance: { ...r.performance!, performanceId: 'p2', singerMemberId: 'friend' } }, online: true })
     await act(async () => { resolve(); await preparing })
@@ -51,14 +53,14 @@ describe('karaoke microphone and received-track lifecycle', () => {
   it('shows permission recovery and permits an explicit retry', async () => {
     fixture.enable.mockImplementation(async (on: boolean) => { if (on) throw new DOMException('Denied', 'NotAllowedError') })
     const { result } = mount()
-    await act(async () => { await expect(result.current.prepareMic(false)).rejects.toThrow('cài đặt trang') })
-    expect(result.current.micError).toContain('Chuẩn bị mic'); expect(result.current.track).toBeNull()
+    await act(async () => { await expect(result.current.prepareMic()).rejects.toThrow('cài đặt trang') })
+    expect(result.current.micError).toContain('Bật mic'); expect(result.current.track).toBeNull()
     fixture.enable.mockResolvedValue(undefined)
-    await act(() => result.current.prepareMic(true)); expect(result.current.mic).toBe(true); expect(result.current.micError).toBe('')
+    await act(() => result.current.prepareMic()); expect(result.current.mic).toBe(true); expect(result.current.micError).toBe('')
   })
   it('clears the meter on disconnect and does not auto-enable capture after reconnect', async () => {
     const r = room(), { result, rerender } = mount(r)
-    await act(() => result.current.prepareMic(false))
+    await act(() => result.current.prepareMic())
     rerender({ r, online: false }); expect(result.current.track).toBeNull(); expect(result.current.mic).toBe(false)
     rerender({ r, online: true }); expect(fixture.enable.mock.calls.filter(([on]) => on)).toHaveLength(1)
   })
@@ -78,12 +80,33 @@ describe('karaoke microphone and received-track lifecycle', () => {
     expect(result.current.track).toBeNull(); expect(el.isConnected).toBe(false)
     rerender({ r: null, online: true }); expect(v.disconnect).toHaveBeenCalled()
   })
+  it('switches mic and speaker mid-song and applies a mic picked while muted', async () => {
+    const r = room(), capture = { micId: '', speakerId: '', filtered: false }
+    const { result, rerender } = renderHook(({ capture }) => useKaraokeVoice(r, 'me', true, 70, command, undefined, capture), { initialProps: { capture } })
+    await act(() => result.current.prepareMic())
+    const v = fixture.rooms[0]
+    await act(async () => { rerender({ capture: { micId: 'usb', speakerId: 'headset', filtered: false } }) })
+    expect(result.current.mic).toBe(true); expect(result.current.tracks.me.label).toBe('Mic usb')
+    expect(v.switchActiveDevice).toHaveBeenCalledWith('audiooutput', 'headset')
+    act(() => result.current.mute())
+    await act(async () => { rerender({ capture: { micId: '', speakerId: 'headset', filtered: true } }) })
+    expect(v.publication.track.restartTrack).toHaveBeenCalledTimes(1)
+    await act(() => result.current.prepareMic())
+    expect(v.publication.track.restartTrack).toHaveBeenLastCalledWith(expect.objectContaining({ deviceId: 'default', noiseSuppression: true }))
+  })
+  it('gives the mic back when the newly chosen one cannot be opened', async () => {
+    const r = room(), { result, rerender } = renderHook(({ micId }) => useKaraokeVoice(r, 'me', true, 70, command, undefined, { micId, speakerId: '', filtered: false }), { initialProps: { micId: '' } })
+    await act(() => result.current.prepareMic())
+    fixture.rooms[0].publication.track.restartTrack.mockRejectedValueOnce(new DOMException('busy', 'NotReadableError'))
+    await act(async () => { rerender({ micId: 'broken' }) })
+    expect(result.current.mic).toBe(false); expect(result.current.micError).toContain('microphone'); expect(command).toHaveBeenCalledWith('voice:release', { performanceId: 'p1' })
+  })
   it('does not publish after an unmount while microphone permission is pending', async () => {
     let resolve!: () => void
     fixture.enable.mockImplementation((on: boolean) => on ? new Promise<void>(r => { resolve = r }) : Promise.resolve())
     const { result, unmount } = mount()
     let preparing!: Promise<unknown>
-    await act(async () => { preparing = result.current.prepareMic(false).catch(e => e); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    await act(async () => { preparing = result.current.prepareMic().catch(e => e); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
     unmount(); await act(async () => { resolve(); await preparing })
     expect(fixture.enable).toHaveBeenLastCalledWith(false)
   })

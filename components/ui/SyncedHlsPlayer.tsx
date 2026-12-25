@@ -2,6 +2,8 @@
 
 import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
+import { useRemotePlayer } from '@/hooks/useRemotePlayer'
+import type { RemotePlayerBinding } from '@/lib/remote-control'
 import {
   AlertTriangle,
   AudioLines,
@@ -49,6 +51,7 @@ type ProgressReason = 'timeupdate' | 'pause' | 'seek'
 type GestureFeedback = { label: string; side: 'left' | 'center' | 'right' } | null
 
 interface Props {
+  remoteBinding?: RemotePlayerBinding
   episode?: WatchPartyEpisode
   playback: WatchPartyPlayback
   isHost: boolean
@@ -116,6 +119,7 @@ function SeekIcon({ direction }: { direction: 'back' | 'forward' }) {
 }
 
 export function SyncedHlsPlayer({
+  remoteBinding,
   episode,
   playback,
   isHost,
@@ -347,7 +351,7 @@ export function SyncedHlsPlayer({
     }, 15000)
 
     if (Hls.isSupported()) {
-      const hls = new Hls({ enableWorker: true, lowLatencyMode: false })
+      const hls = new Hls({ enableWorker: true, lowLatencyMode: false, capLevelToPlayerSize: true, backBufferLength: 30 })
       hlsRef.current = hls
       hls.on(Hls.Events.MEDIA_ATTACHED, () => { if (!disposed) setPlayerState('loading_media') })
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -444,10 +448,13 @@ export function SyncedHlsPlayer({
   }, [clockOffset])
 
   useEffect(() => {
-    if (standalone || isHost) return
+    // A Remote-controlled host also applies acknowledged room state.
+    if (standalone || isHost && !remoteBinding) return
     if (!['ready', 'playing', 'buffering', 'autoplay_blocked'].includes(playerState)) return
     void applyRoomPlayback()
-  }, [applyRoomPlayback, isHost, playback.revision, playerState, standalone])
+  }, [applyRoomPlayback, isHost, playback.revision, playerState, standalone, remoteBinding])
+
+  useRemotePlayer(remoteBinding, { video: () => videoRef.current, episodeId: episode?.id, status: playerState, volumeWritable, setVolume, setMuted, resync: () => { lastHardSeekAtRef.current = 0; void applyRoomPlayback() } })
 
   useEffect(() => {
     if (standalone || isHost || !isConnected || !['ready', 'playing', 'buffering'].includes(playerState)) return undefined
@@ -824,7 +831,7 @@ export function SyncedHlsPlayer({
     />
 
     {!standalone && <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-live="polite">
-      {reactions.map((reaction, index) => <div key={reaction.id} className="watch-party-reaction absolute flex -translate-x-1/2 flex-col items-center" style={{ left: `${16 + (index * 17) % 68}%`, bottom: `${23 + (index * 9) % 33}%` }}>
+      {reactions.map((reaction, index) => <div key={reaction.id} data-premium={reaction.premium === true} className="watch-party-reaction absolute flex -translate-x-1/2 flex-col items-center" style={{ left: `${16 + (index * 17) % 68}%`, bottom: `${23 + (index * 9) % 33}%` }}>
         <span className="text-4xl drop-shadow-lg sm:text-5xl">{reaction.emoji}</span>
         <span className="mt-1 max-w-28 truncate rounded-full bg-black/70 px-2 py-0.5 text-xs font-medium text-fg/90">{reaction.displayName}</span>
       </div>)}
@@ -878,8 +885,8 @@ export function SyncedHlsPlayer({
 
     {showShortcuts && <PlayerShortcuts onClose={() => setShowShortcuts(false)} />}
 
-    {!standalone && showReactionTray && <div className="absolute bottom-[5.6rem] right-3 z-40 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-xl border border-white/10 bg-black/85 p-1.5 shadow-2xl backdrop-blur-sm sm:bottom-24 sm:right-4">
-      {reactionOptions.map((emoji) => <button key={emoji} type="button" aria-label={`Gửi reaction ${emoji}`} disabled={!isConnected} onClick={() => { onSendReaction?.(emoji); setShowReactionTray(false); scheduleControls() }} className="flex h-10 w-10 items-center justify-center rounded-lg text-xl transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:opacity-40 sm:h-11 sm:w-11">{emoji}</button>)}
+    {!standalone && showReactionTray && <div className="absolute bottom-[5.6rem] right-3 z-40 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/85 p-1.5 shadow-2xl backdrop-blur-sm sm:bottom-24 sm:right-4">
+      {reactionOptions.map((emoji) => <button key={emoji} type="button" aria-label={`Gửi reaction ${emoji}`} disabled={!isConnected} onClick={() => { onSendReaction?.(emoji); setShowReactionTray(false); scheduleControls() }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl transition duration-200 hover:-translate-y-0.5 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:opacity-40">{emoji}</button>)}
       {reactionError && <span className="absolute -top-8 right-0 whitespace-nowrap rounded-full bg-black/90 px-2 py-1 text-xs text-rating">{reactionError}</span>}
     </div>}
 

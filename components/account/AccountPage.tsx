@@ -1,8 +1,9 @@
 
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Activity, AlertTriangle, Bell, Bookmark, Check, ChevronRight, Clock3, Eye, Film, Heart, History, KeyRound, LayoutDashboard, Loader2, Lock, LogOut, RefreshCcw, Save, Settings, Shield, Star, Trash2, UserPlus, UserRound, Users, X } from 'lucide-react'
 import { useAccount } from '@/hooks/useAccount'
@@ -11,16 +12,11 @@ import { AccountPlanCard } from '@/components/account/AccountPlanCard'
 import { MembershipBadge } from '@/components/monetization/MembershipBadge'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
-import { FriendSearchPanel } from '@/components/account/FriendSearchPanel'
 import { EmailNotificationSetting } from '@/components/account/EmailNotificationSetting'
-import { AccountActivityPanel } from '@/components/account/AccountActivityPanel'
 import { PresenceBadge } from '@/components/account/PresenceBadge'
 import { PersonalizationSetting } from '@/components/account/PersonalizationSetting'
-import { GithubStarClaimPanel } from '@/components/account/GithubStarClaimPanel'
-import { FeedbackHistoryPanel } from '@/components/account/FeedbackHistoryPanel'
 import { ProfileCoverPreview } from '@/components/account/ProfileCoverPreview'
 import { ProfileMediaControls } from '@/components/account/ProfileMediaControls'
-import { ShareCardBuilder } from '@/components/account/ShareCardBuilder'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -31,6 +27,17 @@ import { usernameAvailable } from '@/lib/account-service'
 import { auth } from '@/lib/firebase'
 import { cn } from '@/lib/utils'
 import { useEntitlement } from '@/hooks/useEntitlement'
+
+const MovieDnaPanel = dynamic(() => import('@/components/account/MovieDnaPanel').then((module) => module.MovieDnaPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const MonthlyRecapPanel = dynamic(() => import('@/components/account/MonthlyRecapPanel').then((module) => module.MonthlyRecapPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const ViewingAnalyticsPanel = dynamic(() => import('@/components/account/ViewingAnalyticsPanel').then((module) => module.ViewingAnalyticsPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const MovieListsPanel = dynamic(() => import('@/components/account/MovieListsPanel').then((module) => module.MovieListsPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const PaymentHistoryPanel = dynamic(() => import('@/components/account/PaymentHistoryPanel').then((module) => module.PaymentHistoryPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const ShareCardBuilder = dynamic(() => import('@/components/account/ShareCardBuilder').then((module) => module.ShareCardBuilder), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const FriendSearchPanel = dynamic(() => import('@/components/account/FriendSearchPanel').then((module) => module.FriendSearchPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const AccountActivityPanel = dynamic(() => import('@/components/account/AccountActivityPanel').then((module) => module.AccountActivityPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const GithubStarClaimPanel = dynamic(() => import('@/components/account/GithubStarClaimPanel').then((module) => module.GithubStarClaimPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
+const FeedbackHistoryPanel = dynamic(() => import('@/components/account/FeedbackHistoryPanel').then((module) => module.FeedbackHistoryPanel), { ssr: false, loading: () => <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-1" /> })
 
 type Tab = 'overview' | 'profile' | 'movies' | 'activity' | 'friends' | 'notifications' | 'privacy' | 'security'
 type MovieFilter = 'all' | 'watchLater' | 'favorite' | 'watching' | 'completed'
@@ -173,7 +180,12 @@ export function AccountPage() {
 
       <section className="min-w-0">
         {tab === 'privacy' && <PersonalizationSetting enabled={account.settings.personalizationEnabled} />}
-        {tab === 'overview' && <div className="mb-6 space-y-4"><AccountPlanCard /><GithubStarClaimPanel /><FeedbackHistoryPanel /></div>}
+        {tab === 'movies' && <MovieDnaPanel />}
+        {tab === 'movies' && <ViewingAnalyticsPanel />}
+        {tab === 'movies' && <MonthlyRecapPanel />}
+        {tab === 'movies' && <MovieListsPanel libraryVersion={Object.values(account.watchlist).map(item => item.movieSlug + ':' + item.updatedAt).sort().join('|')} />}
+        {tab === 'movies' && <section className="mb-7 space-y-3 border-y border-white/10 py-5"><h2 className="text-lg font-semibold">Chọn phim cho lần xem tiếp theo</h2><p className="text-sm leading-6 text-fg-secondary">Tìm phim theo yêu cầu của bạn hoặc rủ bạn bè cùng đề xuất và bình chọn.</p><div className="flex flex-wrap gap-3"><Button asChild variant="outline" className="min-h-11"><Link href="/ai-recommender">Tìm phim theo yêu cầu</Link></Button><Button asChild className="min-h-11"><Link href="/movie-nights">Mở nhóm phim và lời mời</Link></Button></div></section>}
+        {tab === 'overview' && <div className="mb-6 space-y-4"><AccountPlanCard /><PaymentHistoryPanel /><GithubStarClaimPanel /><FeedbackHistoryPanel /></div>}
         {account.error && <div role="alert" className="mb-5 flex flex-col gap-3 rounded-2xl border border-rating/20 bg-rating/[0.07] p-4 text-sm text-rating sm:flex-row sm:items-center"><span className="flex min-w-0 flex-1 items-start gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rating" /><span><strong className="block font-semibold">Đang hiển thị hồ sơ từ tài khoản Google</strong><span className="mt-1 block text-xs leading-5 text-rating/70">{account.error} Dữ liệu phim và thông báo sẽ đồng bộ lại khi kết nối được khôi phục.</span></span></span><Button type="button" size="sm" variant="outline" onClick={account.retry} className="shrink-0 border-rating/30 bg-transparent hover:bg-rating/10"><RefreshCcw className="mr-2 h-4 w-4" />Thử lại</Button></div>}
         {tab === 'security' && <div className="mb-5 max-w-3xl rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h2 className="font-semibold">Phương thức đăng nhập</h2><div className="mt-3 flex flex-wrap gap-2">{user.providerData.map((provider) => <span key={provider.providerId} className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs text-fg-secondary">{provider.providerId === 'google.com' ? <span className="font-black text-info">G</span> : <KeyRound className="h-3.5 w-3.5 text-accent-soft" />}{provider.providerId === 'google.com' ? 'Google' : 'Email và mật khẩu'}</span>)}</div></div>}
         {tab === 'profile' && <div className="mb-5 max-w-3xl rounded-2xl border border-white/10 bg-white/[0.035] p-5 sm:p-6"><h2 className="font-semibold">Thể loại yêu thích</h2><p className="mt-1 text-xs text-fg-muted">Chọn tối đa 8 thể loại để thể hiện gu phim trên hồ sơ.</p><div className="mt-4 flex flex-wrap gap-2">{['Hành động', 'Tình cảm', 'Hài', 'Kinh dị', 'Khoa học viễn tưởng', 'Hoạt hình', 'Tâm lý', 'Hình sự', 'Phiêu lưu', 'Cổ trang', 'Tài liệu', 'Gia đình'].map((genre) => { const selected = draft.favoriteGenres.includes(genre); return <button key={genre} type="button" onClick={() => setDraft({ ...draft, favoriteGenres: selected ? draft.favoriteGenres.filter((item) => item !== genre) : draft.favoriteGenres.length < 8 ? [...draft.favoriteGenres, genre] : draft.favoriteGenres })} className={cn('rounded-full border px-3 py-2 text-xs transition', selected ? 'border-accent-strong bg-accent/15 text-accent-soft' : 'border-white/10 text-fg-secondary hover:border-white/25 hover:text-fg')}>{selected && <Check className="mr-1 inline h-3 w-3" />}{genre}</button> })}</div></div>}

@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { MovieImage } from '@/components/ui/MovieImage'
-import Link from 'next/link'
+import { TitleText } from '@/components/effects/TitleText'
+import imageLoader from '@/lib/image-loader'
+import Link from '@/components/AppLink'
 import { useSearchParams } from 'next/navigation'
-import { CalendarDays, CheckCircle2, Clapperboard, Clock3, Film, Info, Lightbulb, LightbulbOff, ListVideo, Loader2, LockKeyhole, MessageSquareText, Play, PlayCircle, RectangleHorizontal, Sparkles, Star, Users } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clapperboard, Clock3, Film, Info, Lightbulb, LightbulbOff, ListVideo, Loader2, LockKeyhole, MessageSquareText, Play, PlayCircle, RectangleHorizontal, Star, Users } from 'lucide-react'
 import { buildWatchPartyEpisodes } from '@/hooks/useWatchParty'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
 import { usePlaybackAnalytics } from '@/hooks/usePlaybackAnalytics'
@@ -14,7 +16,8 @@ import { CreateWatchPartyDialog } from '@/components/ui/CreateWatchPartyDialog'
 import { MovieLibraryActions } from '@/components/account/MovieLibraryActions'
 import { MovieSocialPanel } from '@/components/account/MovieSocialPanel'
 import { cn } from '@/lib/utils'
-import { getImageUrl, type MovieDetail } from '@/lib/api'
+import { getImageUrl, type Movie, type MovieDetail } from '@/lib/api'
+import { MovieSection } from '@/components/sections/MovieSection'
 import type { WatchPartyPlayback } from '@/lib/watch-party-types'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AffiliateInterstitial } from '@/components/ui/AffiliateInterstitial'
@@ -30,7 +33,7 @@ const SyncedHlsPlayer = dynamic(
 type DetailTab = 'episodes' | 'info' | 'reviews'
 type WatchAccessResult = { allowed: boolean; affiliate: AffiliateCreative | null; plan?: AccountPlan; usage?: DailyUsage | null; playbackGrant?: PlaybackGrantDescriptor }
 
-export function MovieDetailPage({ slug, initialDetail }: { slug: string; initialDetail: MovieDetail }) {
+export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: string; initialDetail: MovieDetail; related?: Movie[] }) {
   const [selectedServer, setSelectedServer] = useState(0)
   const [selectedEpisode, setSelectedEpisode] = useState(0)
   const [showPlayer, setShowPlayer] = useState(false)
@@ -162,6 +165,14 @@ export function MovieDetailPage({ slug, initialDetail }: { slug: string; initial
     return () => window.clearInterval(timer)
   }, [analyticsGrant, embedActive, trackPlayback])
 
+  // Floating decorations step aside while something is playing.
+  useEffect(() => {
+    const watching = showPlayer || Boolean(affiliateGate)
+    document.documentElement.dataset.cinemindWatching = String(watching)
+    window.dispatchEvent(new Event('cinemind:watching-change'))
+    return () => { delete document.documentElement.dataset.cinemindWatching; window.dispatchEvent(new Event('cinemind:watching-change')) }
+  }, [showPlayer, affiliateGate])
+
   useEffect(() => {
     if (!showPlayer) return
     const frame = requestAnimationFrame(() => playerContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
@@ -226,14 +237,14 @@ export function MovieDetailPage({ slug, initialDetail }: { slug: string; initial
   return (
     <div className="min-w-0 max-w-full overflow-x-clip bg-[#070912] pb-14">
       {lightsOff && <button type="button" aria-label="Bật đèn trở lại" onClick={() => setLightsOff(false)} className="fixed inset-0 z-[60] cursor-default bg-black/90" />}
-      <section className="relative min-h-[690px] overflow-hidden bg-[#080911] lg:min-h-[760px]">
+      <section className="relative min-h-[520px] overflow-hidden bg-[#080911] lg:min-h-[600px]">
         <MovieImage src={getImageUrl(movie.thumb_url || movie.poster_url)} alt="" fill priority quality={72} sizes="100vw" className="object-cover object-top" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_35%,transparent_0%,rgba(8,9,17,.24)_34%,rgba(8,9,17,.94)_88%)]" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#080911] via-[#080911]/76 to-[#080911]/20" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#070912] via-transparent to-black/20" />
         <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#070912] to-transparent" />
 
-        <div className="relative mx-auto flex min-h-[690px] max-w-shell items-end gap-8 px-4 pb-16 pt-28 sm:px-6 lg:min-h-[760px] lg:items-center lg:px-8 lg:pb-20 xl:gap-11">
+        <div className="relative mx-auto flex min-h-[520px] max-w-shell items-end gap-8 px-4 pb-10 pt-10 sm:px-6 lg:min-h-[600px] lg:items-center lg:px-8 xl:gap-11">
           <div className="relative hidden aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-slate-950 shadow-[0_30px_80px_rgba(0,0,0,.55)] md:block xl:w-60">
             <MovieImage src={getImageUrl(movie.poster_url)} alt={movie.name} fallbackLabel={movie.name} fill sizes="240px" className="object-cover" />
             <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 to-transparent" />
@@ -241,15 +252,15 @@ export function MovieDetailPage({ slug, initialDetail }: { slug: string; initial
           </div>
 
           <div className="min-w-0 w-full max-w-4xl">
-            <div className="mb-4 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-accent-soft"><Sparkles className="h-4 w-4" /> CineMind Spotlight</div>
+            <nav aria-label="Đường dẫn" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-fg-muted"><Link href="/" className="hover:text-fg">Trang chủ</Link><span aria-hidden>/</span>{movie.category?.[0] && <><Link href={`/genre/${movie.category[0].slug}`} className="hover:text-fg">{movie.category[0].name}</Link><span aria-hidden>/</span></>}<span aria-current="page" className="max-w-full truncate text-fg-secondary">{movie.name}</span></nav>
             <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-black text-fg">
-              <span className="rounded-lg bg-gradient-to-br from-accent to-accent-strong px-2.5 py-1.5 shadow-lg shadow-accent">{movie.quality || 'HD'}</span>
+              <span className="rounded-lg bg-accent px-2.5 py-1.5">{movie.quality || 'HD'}</span>
               {movie.lang && <span className="rounded-lg border border-white/20 bg-black/30 px-2.5 py-1.5 backdrop-blur-md">{movie.lang}</span>}
               {movie.episode_current && <span className="rounded-lg border border-white/20 bg-black/30 px-2.5 py-1.5 backdrop-blur-md">{movie.episode_current}</span>}
               {rating > 0 && <span className="inline-flex items-center gap-1 rounded-lg bg-rating px-2.5 py-1.5 text-black md:hidden"><Star className="h-3.5 w-3.5 fill-current" />{rating.toFixed(1)}</span>}
             </div>
 
-            <h1 className="max-w-4xl text-4xl font-black leading-[.98] tracking-[-0.04em] text-fg drop-shadow-2xl sm:text-6xl lg:text-7xl">{movie.name}</h1>
+            <h1 className="text-display max-w-4xl text-fg drop-shadow-2xl"><TitleText text={movie.name} otherText={movie.origin_name} image={imageLoader({ src: getImageUrl(movie.thumb_url || movie.poster_url), width: 1080 })} /></h1>
             {movie.origin_name && <p className="mt-3 text-lg font-medium text-fg-secondary sm:text-2xl">{movie.origin_name}</p>}
 
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-fg-secondary">
@@ -262,9 +273,9 @@ export function MovieDetailPage({ slug, initialDetail }: { slug: string; initial
             <div className="mt-4 flex flex-wrap gap-2">{movie.category?.slice(0, 5).map((item) => <Link key={item.slug} href={`/genre/${item.slug}`} className="rounded-full border border-white/12 bg-white/[0.055] px-3 py-1.5 text-xs font-semibold text-fg-secondary backdrop-blur-md hover:border-accent/40 hover:text-accent-soft">{item.name}</Link>)}</div>
 
             <div className="mt-7 grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
-              {episodes?.length > 0 && <Button size="lg" onClick={() => selectEpisode(selectedServer, selectedEpisode, true)} className="h-12 w-full rounded-full bg-gradient-to-r from-accent to-accent-strong px-5 font-bold text-fg shadow-xl shadow-accent hover:brightness-110 sm:w-auto sm:px-7"><Play className="h-5 w-5 fill-current" /> Xem ngay</Button>}
-              {episodes?.length > 0 && <CreateWatchPartyDialog movieSlug={movie.slug} movieTitle={movie.name} movieOriginalTitle={movie.origin_name} moviePoster={movie.poster_url ? getImageUrl(movie.poster_url) : undefined} movieYear={movie.year >= 1888 ? movie.year : undefined} movieDuration={movie.time} movieType={movie.type} movieGenres={movie.category?.slice(0, 5).map((item) => item.name)} movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={rating} movieVideoUrl={videoUrl} episodes={watchPartyEpisodes} initialEpisodeId={currentHlsEpisode?.id}><Button size="lg" variant="outline" className="h-12 w-full rounded-full border-white/25 bg-black/25 px-4 text-fg backdrop-blur-md hover:bg-white/10 sm:w-auto sm:px-6"><Users className="h-5 w-5" /> Xem chung</Button></CreateWatchPartyDialog>}
-              {movie.trailer_url && <Button asChild size="lg" variant="outline" className="h-12 w-full rounded-full border-white/25 bg-black/25 px-5 text-fg backdrop-blur-md hover:bg-white/10 sm:w-auto sm:px-6"><a href={movie.trailer_url} target="_blank" rel="noopener noreferrer"><Film className="h-5 w-5" /> Trailer</a></Button>}
+              {episodes?.length > 0 && <Button size="lg" onClick={() => selectEpisode(selectedServer, selectedEpisode, true)} variant="play" className="h-12 w-full rounded-full px-5 sm:w-auto sm:px-7"><Play className="h-5 w-5 fill-current" /> Xem ngay</Button>}
+              {episodes?.length > 0 && <CreateWatchPartyDialog movieSlug={movie.slug} movieTitle={movie.name} movieOriginalTitle={movie.origin_name} moviePoster={movie.poster_url ? getImageUrl(movie.poster_url) : undefined} movieYear={movie.year >= 1888 ? movie.year : undefined} movieDuration={movie.time} movieType={movie.type} movieGenres={movie.category?.slice(0, 5).map((item) => item.name)} movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={rating} movieVideoUrl={videoUrl} episodes={watchPartyEpisodes} initialEpisodeId={currentHlsEpisode?.id}><Button size="lg" variant="glass" className="h-12 w-full rounded-full px-4 sm:w-auto sm:px-6"><Users className="h-5 w-5" /> Xem chung</Button></CreateWatchPartyDialog>}
+              {movie.trailer_url && <Button asChild size="lg" variant="glass" className="h-12 w-full rounded-full px-5 sm:w-auto sm:px-6"><a href={movie.trailer_url} target="_blank" rel="noopener noreferrer"><Film className="h-5 w-5" /> Trailer</a></Button>}
             </div>
             <div className="mt-4 [&_button]:rounded-full [&_button]:border-white/20 [&_button]:bg-black/20 [&_button]:text-fg-secondary [&_button]:backdrop-blur-md [&_button:hover]:bg-white/10"><MovieLibraryActions movie={libraryMovie} compact /></div>
           </div>
@@ -303,12 +314,12 @@ export function MovieDetailPage({ slug, initialDetail }: { slug: string; initial
             </div>
           )}
 
-          {tab === 'info' && <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]"><article className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-6"><div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent-soft"><Clapperboard className="h-4 w-4" /></span><h2 className="text-xl font-black text-fg">Nội dung phim</h2></div><p className="mt-5 leading-7 text-fg-secondary">{content}</p>{movie.actor?.length ? <div className="mt-7 border-t border-white/[0.07] pt-5"><h3 className="font-bold text-fg">Diễn viên</h3><p className="mt-2 text-sm leading-6 text-fg-secondary">{movie.actor.join(', ')}</p></div> : null}</article><dl className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 text-sm">{[['Trạng thái', movie.episode_current], ['Định dạng', movie.quality], ['Năm', String(movie.year)], ['Thời lượng', movie.time], ['Đạo diễn', movie.director?.join(', ') || 'Đang cập nhật'], ['Quốc gia', movie.country?.map((item) => item.name).join(', ')], ['Thể loại', movie.category?.map((item) => item.name).join(', ')]].map(([label, value]) => <div key={label} className="grid grid-cols-[100px_1fr] gap-4 border-b border-white/[0.06] py-3.5 first:pt-0 last:border-0 last:pb-0"><dt className="text-fg-muted">{label}</dt><dd className="font-medium text-fg-secondary">{value}</dd></div>)}</dl></div>}
+          {tab === 'info' && <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]"><article className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-6"><div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent-soft"><Clapperboard className="h-4 w-4" /></span><h2 className="text-xl font-black text-fg">Nội dung phim</h2></div><p className="mt-5 leading-7 text-fg-secondary">{content}</p>{movie.actor?.length ? <div className="mt-7 border-t border-white/[0.07] pt-5"><h3 className="font-bold text-fg">Diễn viên</h3><ul className="mt-3 flex flex-wrap gap-2">{movie.actor.filter((name) => name && name !== 'Đang cập nhật').slice(0, 16).map((name) => <li key={name}><Link href={`/search?keyword=${encodeURIComponent(name)}`} className="inline-flex min-h-9 items-center rounded-full border border-white/10 bg-white/5 px-3 text-sm text-fg-secondary hover:border-accent/50 hover:text-fg">{name}</Link></li>)}</ul></div> : null}</article><dl className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 text-sm">{[['Trạng thái', movie.episode_current], ['Định dạng', movie.quality], ['Năm', String(movie.year)], ['Thời lượng', movie.time], ['Đạo diễn', movie.director?.join(', ') || 'Đang cập nhật'], ['Quốc gia', movie.country?.map((item) => item.name).join(', ')], ['Thể loại', movie.category?.map((item) => item.name).join(', ')]].map(([label, value]) => <div key={label} className="grid grid-cols-[100px_1fr] gap-4 border-b border-white/[0.06] py-3.5 first:pt-0 last:border-0 last:pb-0"><dt className="text-fg-muted">{label}</dt><dd className="font-medium text-fg-secondary">{value}</dd></div>)}</dl></div>}
 
           {tab === 'reviews' && <div className="p-4 sm:p-7"><MovieSocialPanel movie={libraryMovie} /></div>}
         </section>
 
-        <div className="grid gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 text-xs text-fg-muted sm:grid-cols-3"><span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-ok" /> Lưu tiến độ xem tự động</span><span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-ok" /> Tự chuyển tập có thể bật/tắt</span><span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-ok" /> Hỗ trợ xem chung cùng bạn bè</span></div>
+        <MovieSection title="Phim liên quan" subtitle={movie.category?.[0] ? `Cùng thể loại ${movie.category[0].name}` : undefined} href={movie.category?.[0] ? `/genre/${movie.category[0].slug}` : undefined} movies={related} />
       </div>
     </div>
   )

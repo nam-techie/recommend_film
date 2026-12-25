@@ -5,6 +5,7 @@ import { apiError } from '@/lib/server/api-response'
 import { anonymizeFeedbackForDeletedAccount } from '@/lib/server/feedback'
 import { anonymizeGithubStarClaimsForDeletedAccount } from '@/lib/server/github-star'
 import { deleteAllProfileMedia } from '@/lib/server/profile-media'
+import { movieNightAccountDeletionUpdates } from '@/lib/server/movie-night-delivery'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,12 +20,18 @@ export async function DELETE(request: Request) {
       database.ref('reviewLikes').get(), database.ref('reviewReplies').get(), database.ref('friendRequests').get(), database.ref('sentFriendRequests').get(), database.ref('blocks').get(), database.ref('notifications').get(),
     ])
     const updates: Record<string, null> = {
-      [`karaokeLibraries/${identity.uid}`]: null,
       [`accountSessions/${identity.uid}`]: null,
+      [`movieLists/${identity.uid}`]: null,
+      [`karaokeLibraries/${identity.uid}`]: null,
+      [`movieListRate/${identity.uid}`]: null,
+      [`discoveryRate/${identity.uid}`]: null,
       [`analytics/onlineSessions/${identity.uid}`]: null,
+      [`analytics/monetizationSignals/${identity.uid}`]: null,
+      [`monetization/deviceLeases/${identity.uid}`]: null,
       [`analytics/aggregates/userDaily/${identity.uid}`]: null,
       [`personalization/userFeatures/${identity.uid}`]: null,
       [`personalization/recommendationEvents/${identity.uid}`]: null,
+      [`personalization/dismissedMovies/${identity.uid}`]: null,
       [`users/${identity.uid}`]: null, [`publicProfiles/${identity.uid}`]: null, [`watchlists/${identity.uid}`]: null,
       [`publicWatchlists/${identity.uid}`]: null, [`publicRecent/${identity.uid}`]: null, [`following/${identity.uid}`]: null,
       [`followers/${identity.uid}`]: null, [`activities/${identity.uid}`]: null, [`notifications/${identity.uid}`]: null,
@@ -46,6 +53,9 @@ export async function DELETE(request: Request) {
     Object.entries((markers.val() || {}) as Record<string, Record<string, Record<string, boolean>>>).forEach(([day, movies]) => {
       Object.keys(movies || {}).forEach((movieSlug) => { if (movies[movieSlug]?.[identity.uid]) updates[`analytics/aggregates/uniqueViewers/${day}/${movieSlug}/${identity.uid}`] = null })
     })
+    // User-authorized account removal also clears their owned groups and own
+    // memberships/votes; other members' accounts, libraries and votes remain.
+    Object.assign(updates, await movieNightAccountDeletionUpdates(identity.uid))
     await database.ref().update(updates)
     await Promise.all([anonymizeFeedbackForDeletedAccount(identity.uid), anonymizeGithubStarClaimsForDeletedAccount(identity.uid), deleteAllProfileMedia(identity.uid)])
     return NextResponse.json({ deleted: true })

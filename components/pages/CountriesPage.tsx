@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { fetchCountries, Country } from '@/lib/api'
 import { Globe, ChevronRight, MapPin } from 'lucide-react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 
 export function CountriesPage() {
     const [countries, setCountries] = useState<Country[]>([])

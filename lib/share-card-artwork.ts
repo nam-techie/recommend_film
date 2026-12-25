@@ -67,13 +67,13 @@ function rows(value: string, limit: number, maxRows = 2) {
   return output.slice(0, maxRows)
 }
 
-function metric(value: number, fraction = false) {
+export function metric(value: number, fraction = false) {
   if (!Number.isFinite(value)) return '0'
   if (value >= 1000) return `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1).replace('.', ',')}K`
   return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: fraction ? 1 : 0 }).format(value)
 }
 
-function planName(plan: ShareCardContext['plan']) {
+export function planName(plan: ShareCardContext['plan']) {
   if (plan === 'ultra') return 'CinePass Ultra'
   if (plan === 'premium') return 'CinePass Plus'
   return 'CinePass'

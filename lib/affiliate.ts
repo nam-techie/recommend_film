@@ -1,4 +1,5 @@
 import type { AccountPlan } from '@/lib/monetization'
+import { getPlanCapabilities } from './plan-capabilities.mjs'
 
 export type AffiliateLinkStatus = 'active' | 'paused' | 'archived'
 
@@ -87,9 +88,10 @@ export function weightedAffiliatePick<T extends { weight: number }>(items: T[], 
 }
 
 export function shouldShowAffiliate(plan: AccountPlan, nextPlusEligibleCount: number) {
-  if (plan === 'ultra') return false
-  if (plan === 'normal') return true
-  return nextPlusEligibleCount > 0 && nextPlusEligibleCount % 3 === 0
+  const cadence = getPlanCapabilities(plan).affiliate.everyEligibleSessions
+  if (cadence === null) return false
+  if (cadence === 1) return true
+  return nextPlusEligibleCount > 0 && nextPlusEligibleCount % cadence === 0
 }
 
 export function affiliateLinkIsEligible(link: AffiliateLink, now = Date.now()) {

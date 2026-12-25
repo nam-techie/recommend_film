@@ -1,6 +1,8 @@
-import { CINEMA_CAPACITY, CINEMA_REGULAR_SEATS, CINEMA_VIP_SEATS } from './cinema-layout'
+import { getPlanHighlights } from './plan-presentation'
 
-export type AccountPlan = 'normal' | 'premium' | 'ultra'
+import type { AccountPlan } from './plan-capability-types'
+export type { AccountPlan, PlanCapabilities } from './plan-capability-types'
+export { PLAN_CAPABILITIES, getPlanCapabilities } from './plan-capabilities.mjs'
 export type PaidPlan = Exclude<AccountPlan, 'normal'>
 export type BillingCycle = 'monthly' | 'annual'
 export type DiscountStatus = 'active' | 'paused' | 'archived'
@@ -35,17 +37,6 @@ export interface PlanCatalogEntry extends PlanDefinition {
   effectiveAt: number
   saleEnabled: boolean
   source: 'builtin' | 'database' | 'fallback_unavailable'
-}
-
-export interface PlanCapabilities {
-  moviesPerDay: number | null
-  episodesPerMoviePerDay: number | null
-  canCreateRoom: boolean
-  roomAccessModes: Array<'public' | 'link_only' | 'password'>
-  roomMaxMembers: number
-  canChat: boolean
-  canReact: boolean
-  canUseVoice: boolean
 }
 
 export interface DailyUsage {
@@ -114,6 +105,7 @@ export interface DiscountCode {
   billingCycle: BillingCycle
   maxRedemptions: number
   redemptionCount: number
+  reservedCount?: number
   startsAt: number
   endsAt: number
   status: DiscountStatus
@@ -155,33 +147,18 @@ export interface DiscountQuote {
 export const PLAN_DEFINITIONS: Record<AccountPlan, PlanDefinition> = {
   normal: {
     id: 'normal', name: 'CinePass', monthlyPrice: 0, annualPrice: 0,
-    description: 'Khám phá CineMind miễn phí với giới hạn xem mỗi ngày.',
-    highlights: ['3 phim khác nhau mỗi ngày', '5 tập trong mỗi phim mỗi ngày', 'Tham gia phòng xem ở chế độ chỉ xem'],
+    description: 'Khám phá, lưu phim yêu thích và cùng bạn bè tham gia Cinema.',
+    highlights: getPlanHighlights('normal'),
   },
   premium: {
     id: 'premium', name: 'CinePass Plus', monthlyPrice: 39_000, annualPrice: 390_000,
-    description: 'Xem không giới hạn và mở các tính năng phòng riêng.',
-    highlights: ['Xem phim không giới hạn', 'Ít nội dung tài trợ hơn CinePass', 'Phòng link riêng tối đa 8 người', 'Chat, reaction và điều khiển phát'],
+    description: 'Xem thoải mái, tạo phòng riêng và chia sẻ gu điện ảnh.',
+    highlights: getPlanHighlights('premium'),
   },
   ultra: {
     id: 'ultra', name: 'CinePass Ultra', monthlyPrice: 69_000, annualPrice: 690_000,
-    description: 'Trọn bộ trải nghiệm CineMind dành cho người dùng cao cấp.',
-    highlights: ['Toàn bộ quyền lợi CinePass Plus', 'Phòng công khai hoặc có mật khẩu', `Tối đa ${CINEMA_CAPACITY} người: ${CINEMA_REGULAR_SEATS} ghế thường + ${CINEMA_VIP_SEATS} ghế VIP`, 'Chọn ghế VIP dành riêng cho Ultra', 'Bật mic tại ghế VIP khi chủ phòng cho phép', 'Ẩn hoàn toàn nội dung tài trợ'],
-  },
-}
-
-export const PLAN_CAPABILITIES: Record<AccountPlan, PlanCapabilities> = {
-  normal: {
-    moviesPerDay: 3, episodesPerMoviePerDay: 5, canCreateRoom: false,
-    roomAccessModes: [], roomMaxMembers: 0, canChat: false, canReact: false, canUseVoice: false,
-  },
-  premium: {
-    moviesPerDay: null, episodesPerMoviePerDay: null, canCreateRoom: true,
-    roomAccessModes: ['link_only'], roomMaxMembers: 8, canChat: true, canReact: true, canUseVoice: false,
-  },
-  ultra: {
-    moviesPerDay: null, episodesPerMoviePerDay: null, canCreateRoom: true,
-    roomAccessModes: ['public', 'link_only', 'password'], roomMaxMembers: CINEMA_CAPACITY, canChat: true, canReact: true, canUseVoice: true,
+    description: 'Cinema VIP, phòng đông bạn bè và dấu ấn thành viên riêng.',
+    highlights: getPlanHighlights('ultra'),
   },
 }
 
@@ -283,7 +260,7 @@ export function discountAvailability(discount: DiscountCode, uid: string, hasRed
   if (discount.status !== 'active') return 'Mã giảm giá đang tạm dừng.'
   if (discount.startsAt > now) return 'Mã giảm giá chưa bắt đầu.'
   if (discount.endsAt <= now) return 'Mã giảm giá đã hết hạn.'
-  if (discount.redemptionCount >= discount.maxRedemptions) return 'Mã giảm giá đã hết lượt sử dụng.'
+  if (discount.redemptionCount + (discount.reservedCount || 0) >= discount.maxRedemptions) return 'Mã giảm giá đã hết lượt sử dụng hoặc đang được giữ cho đơn hàng khác.'
   if (discount.targetUid && discount.targetUid !== uid) return 'Mã giảm giá không áp dụng cho tài khoản này.'
   if (hasRedeemed) return 'Bạn đã sử dụng mã giảm giá này.'
   return null

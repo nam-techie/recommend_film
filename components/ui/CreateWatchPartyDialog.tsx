@@ -2,7 +2,7 @@
 
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { AlertTriangle, Clock3, Link2, Loader, LockKeyhole, Radio, Users } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AuthDialog } from '@/components/auth/AuthDialog'
@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label'
 import { createWatchParty, getActiveWatchParty, probeWatchPartyMedia, WatchPartyApiError } from '@/hooks/useWatchParty'
 import { WatchPartyAccessMode, WatchPartyEpisode, WatchPartyRoomPreview } from '@/lib/watch-party-types'
 import { useEntitlement } from '@/hooks/useEntitlement'
-import { PLAN_CAPABILITIES, PLAN_DEFINITIONS } from '@/lib/monetization'
+import { PLAN_CAPABILITIES } from '@/lib/monetization'
 import { CINEMA_REGULAR_SEATS, CINEMA_VIP_SEATS } from '@/lib/cinema-layout'
 
 interface Props {
@@ -98,7 +98,7 @@ export function CreateWatchPartyDialog({ children, movieSlug, movieTitle, movieO
       {!selected && <div className="flex gap-2 rounded-lg border border-bad/30 bg-bad/10 p-3 text-sm text-bad"><AlertTriangle className="h-5 w-5 shrink-0" /><span>Phim này chưa có nguồn HLS nên không thể tạo phòng realtime. Iframe chỉ dùng dự phòng khi xem cá nhân.</span></div>}
       {probeCapability === 'unavailable' && <div className="flex gap-2 rounded-lg border border-bad/30 bg-bad/10 p-3 text-sm text-bad"><AlertTriangle className="h-5 w-5 shrink-0" /><span>Máy chủ không truy cập được nguồn HLS hiện tại. Hãy thử lại hoặc chọn nguồn khác.</span></div>}
       {!user && <div className="rounded-lg border border-accent/30 bg-accent/10 p-4"><p className="mb-3 text-sm text-accent-soft">Bạn cần đăng nhập để trở thành host và có thể lấy lại quyền sau khi mất kết nối.</p><AuthDialog><Button type="button" className="w-full" disabled={authLoading}>Đăng nhập hoặc đăng ký</Button></AuthDialog></div>}
-      {user && !entitlementLoading && !canCreateRoom && <div className="rounded-xl border border-warn/25 bg-warn/10 p-4"><p className="text-sm font-semibold text-warn">{PLAN_DEFINITIONS[accountPlan].name} chỉ có thể tham gia phòng ở chế độ xem.</p><p className="mt-1 text-xs leading-5 text-fg-secondary">Nâng lên CinePass Plus để tạo phòng bằng link, chat và reaction.</p><Button asChild size="sm" className="mt-3"><Link href="/pricing">Xem các gói nâng cấp</Link></Button></div>}
+      {user && !entitlementLoading && !canCreateRoom && <div className="rounded-xl border border-warn/25 bg-warn/10 p-4"><p className="text-sm font-semibold text-warn">Tạo phòng xem chung của riêng bạn</p><p className="mt-1 text-xs leading-5 text-fg-secondary">Có trong CinePass Plus: tạo phòng bằng link cho tối đa {PLAN_CAPABILITIES.premium.roomMaxMembers} người. CinePass vẫn tham gia phòng, chat và reaction cơ bản.</p><Button asChild size="sm" className="mt-3"><Link href="/pricing">Xem quyền lợi</Link></Button></div>}
       {user && <p className="text-sm text-gray-300">Host: <span className="font-medium text-fg">{user.displayName || user.email}</span></p>}
       <div className="flex gap-2 rounded-xl border border-info/20 bg-info/[0.08] p-3 text-xs leading-relaxed text-info-soft"><Clock3 className="mt-0.5 h-4 w-4 shrink-0" /><span>Phòng công khai sẽ ẩn ngay khi trống và tự xóa sau 5 phút nếu không ai quay lại. Mỗi phòng hoạt động tối đa 12 giờ.</span></div>
       {activeRoom && <div className="space-y-3 rounded-xl border border-rating/25 bg-rating/[0.08] p-3"><div><p className="text-sm font-semibold text-rating">Bạn đang có phòng {activeRoom.id}</p><p className="mt-1 text-xs text-rating/70">{activeRoom.movie.title} · {activeRoom.userCount} người đang xem</p></div><div className="grid grid-cols-2 gap-2"><Button type="button" variant="outline" onClick={() => { setOpen(false); router.push(`/watch-party/${activeRoom.id}`) }}>Vào phòng cũ</Button><Button type="button" variant="destructive" disabled={isCreating} onClick={() => void create(true)}>Kết thúc và tạo mới</Button></div></div>}

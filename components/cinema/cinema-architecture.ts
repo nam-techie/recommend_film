@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { getCinemaTheme, type CinemaThemeDefinition, type CinemaThemePalette } from '@/lib/cinema-themes'
 
 /** Auditorium shell. Cut away only the surfaces between the orbit camera and room. */
 export function buildCinemaArchitecture(scene: THREE.Scene, rows: number, back: number) {
@@ -40,9 +41,12 @@ export function buildCinemaArchitecture(scene: THREE.Scene, rows: number, back: 
   // Carpet threads follow the direction of walking, as in the supplied room photo.
   const carpetCanvas = document.createElement('canvas'); carpetCanvas.width = 128; carpetCanvas.height = 128
   const carpetContext = carpetCanvas.getContext('2d')!
-  carpetContext.fillStyle = '#201d24'; carpetContext.fillRect(0, 0, 128, 128)
-  for (let x = 0; x < 128; x += 4) { carpetContext.fillStyle = x % 12 === 0 ? '#4a3138' : '#302934'; carpetContext.fillRect(x, 0, 1, 128) }
-  for (let y = 0; y < 128; y += 4) { carpetContext.fillStyle = '#ffffff08'; carpetContext.fillRect(0, y, 128, 1) }
+  const drawCarpet = (palette: Readonly<CinemaThemePalette>) => {
+    carpetContext.fillStyle = palette.carpetBase; carpetContext.fillRect(0, 0, 128, 128)
+    for (let x = 0; x < 128; x += 4) { carpetContext.fillStyle = x % 12 === 0 ? palette.carpetAccent : palette.carpetThread; carpetContext.fillRect(x, 0, 1, 128) }
+    for (let y = 0; y < 128; y += 4) { carpetContext.fillStyle = '#ffffff08'; carpetContext.fillRect(0, y, 128, 1) }
+  }
+  drawCarpet(getCinemaTheme('default').palette)
   const carpetTexture = new THREE.CanvasTexture(carpetCanvas); carpetTexture.wrapS = carpetTexture.wrapT = THREE.RepeatWrapping; carpetTexture.repeat.set(2, 3); carpetTexture.colorSpace = THREE.SRGBColorSpace; textures.add(carpetTexture)
   const aisle = material('#ffffff'); aisle.map = carpetTexture
   for (let row = 0; row < rows; row++) {
@@ -124,7 +128,17 @@ export function buildCinemaArchitecture(scene: THREE.Scene, rows: number, back: 
   box(root, 10.6, 0.025, 0.045, 0, 6.82, -6.86, light)
   label(root, 'C I N E M I N D', 2.15, 0.28, 0, 7.42, -7.16, 0, '#cfb294', '#101217')
 
+  const themedMaterials: Array<[THREE.MeshStandardMaterial, keyof CinemaThemePalette]> = [
+    [wall, 'wall'], [felt, 'felt'], [feltDark, 'feltDark'], [walnut, 'wood'], [bronze, 'trim'], [metal, 'metal'],
+    [dark, 'dark'], [red, 'curtain'], [fabric, 'fabric'], [light, 'warm'], [blueLight, 'cool'],
+  ]
+  const originals = new Map(themedMaterials.map(([material]) => [material, material.color.clone()]))
   return {
+    setTheme(theme: CinemaThemeDefinition) {
+      for (const [material, key] of themedMaterials) material.color.copy(theme.id === 'default' ? originals.get(material)! : new THREE.Color(theme.palette[key]))
+      light.emissive.set(theme.palette.warmEmission); blueLight.emissive.set(theme.palette.coolEmission)
+      drawCarpet(theme.palette); carpetTexture.needsUpdate = true
+    },
     update(camera: THREE.Camera) {
       left.visible = camera.position.x > -5.65
       right.visible = camera.position.x < 5.65

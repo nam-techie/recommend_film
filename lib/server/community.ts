@@ -5,6 +5,8 @@ import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
 import type { PublicProfile, SocialActivity, SocialReview } from '@/lib/account-types'
 import type { CommunityFeedItem, CommunityFeedResponse, CommunityFeedTab, ModerationCase, ModerationStatus } from '@/lib/community'
 import { recordAuditEvent, validateAuditReason } from '@/lib/server/audit'
+import { getUserEntitlement } from '@/lib/server/monetization'
+import { getPlanCapabilities } from '@/lib/plan-capabilities.mjs'
 
 function cleanText(value: string, max: number) { return value.trim().slice(0, max) }
 function cleanKey(value: string) { return value.trim().replace(/[.#$\[\]/]/g, '-').slice(0, 160) }
@@ -32,9 +34,28 @@ export async function getCommunityFeed(uid: string, tab: CommunityFeedTab): Prom
   }))
   const viewer = profiles[uid]
   const favorite = new Set(viewer?.favoriteGenres || [])
-  const tasteMatches = Object.values(profiles).filter((profile) => profile.uid !== uid && profile.isPublic && profile.allowTasteDiscovery)
+  const basicMatches = Object.values(profiles).filter((profile) => profile.uid !== uid && profile.isPublic && profile.allowTasteDiscovery)
     .map((profile) => ({ uid: profile.uid, username: profile.username, displayName: profile.displayName, ...(profile.avatar ? { avatar: profile.avatar } : {}), sharedGenres: (profile.favoriteGenres || []).filter((genre) => favorite.has(genre)) }))
     .filter((profile) => profile.sharedGenres.length > 0).sort((a, b) => b.sharedGenres.length - a.sharedGenres.length).slice(0, 8)
+  const entitlement = await getUserEntitlement(uid).catch(() => null)
+  const advanced = getPlanCapabilities(entitlement?.plan).social.tasteMatch === 'advanced' && viewer?.allowTasteDiscovery === true
+  const reviewRows = (reviewsSnapshot.val() || {}) as Record<string, Record<string, SocialReview>>
+  const tasteMatches = basicMatches.map(profile => {
+    if (!advanced) return profile
+    const target = profiles[profile.uid]
+    const union = new Set([...(viewer?.favoriteGenres || []), ...(target.favoriteGenres || [])])
+    let commonRatings = 0, closeRatings = 0
+    if (visibleAuthor(uid) && visibleAuthor(profile.uid)) for (const rows of Object.values(reviewRows)) {
+      const own = rows[uid], other = rows[profile.uid]
+      if (!own || !other || own.authorUid !== uid || other.authorUid !== profile.uid) continue
+      if ([own, other].some(review => ['hidden', 'removed'].includes(states[`review:${review.id}`]) || !Number.isFinite(review.rating) || review.rating < 1 || review.rating > 10)) continue
+      commonRatings++
+      if (Math.abs(own.rating - other.rating) <= 1) closeRatings++
+    }
+    const insight = `${new Set(profile.sharedGenres).size}/${union.size} thể loại đã chọn là điểm chung.`
+      + (commonRatings >= 3 ? ` ${closeRatings}/${commonRatings} phim cùng đánh giá công khai có điểm chênh không quá 1/10.` : ' Chưa đủ 3 phim cùng đánh giá công khai để so sánh cách chấm điểm.')
+    return { ...profile, insight }
+  })
   return { generatedAt: Date.now(), tab, items: items.sort((a, b) => b.createdAt - a.createdAt).slice(0, 60), tasteMatches }
 }
 

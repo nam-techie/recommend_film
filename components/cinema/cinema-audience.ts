@@ -14,7 +14,7 @@ export function cinemaEntryPath(seat: Seat) {
   return [new THREE.Vector3(4.8, 2.4, 15.5), new THREE.Vector3(0, 2.4, 15.5), new THREE.Vector3(0, seat.y, seat.z - .72), new THREE.Vector3(seat.x, seat.y, seat.z - .72), new THREE.Vector3(seat.x, seat.y, seat.z + characterSeatOffset(seat.vip))]
 }
 
-/** Renders confirmed seat occupants; character choices are currently local to this viewer. */
+/** Renders confirmed seats and server-synchronized character/access state. */
 export function createCinemaAudience(scene: THREE.Scene, render: () => void, badgeTexture: (text: string, color: string, avatar?: string) => THREE.Texture) {
   const actors = new Map<string, Actor>(), templates = new Map<CinemaCharacter, Promise<Template>>()
   const owned = new Set<Template>(), sourceGeometries = new Set<THREE.BufferGeometry>()
@@ -97,9 +97,10 @@ export function createCinemaAudience(scene: THREE.Scene, render: () => void, bad
       const seat = layout.find(item => item.id === seatId)
       if (!seat) return
       const person = members.find(member => member.memberId === id)
-      const variant = id === memberId ? config.character : characterForPlan(person?.characterGender || 'male', person?.accountPlan)
+      const variant = id === memberId ? config.character : characterForPlan(person?.characterGender || 'male', person?.guestPassExpiresAt && person.guestPassExpiresAt > Date.now() ? 'ultra' : person?.accountPlan)
       const initials = person?.displayName.trim().split(/\s+/).map(word => word[0]).slice(-2).join('').toUpperCase() || '?'
-      const avatar = badgeTexture(initials, id === memberId ? '#8ce3bd' : person?.accountPlan === 'ultra' ? '#d7b677' : '#b8c4d1', person?.avatar)
+      const identityColor = person?.accountPlan === 'ultra' ? '#d7b677' : person?.accountPlan === 'premium' ? '#8ce3bd' : '#b8c4d1'
+      const avatar = badgeTexture(initials, identityColor, person?.avatar)
       const existing = actors.get(id)
       existing?.badge.update(avatar)
       if (existing && existing.seat.id === seatId && existing.variant === variant && !(id === memberId && restart)) return

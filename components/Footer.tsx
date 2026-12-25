@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Film, Github, Instagram, Linkedin, Mail, MessageCircle, Music2 } from 'lucide-react'
 
 const socialLinks = [
@@ -24,7 +24,7 @@ export default function Footer() {
       </div>
 
       <nav className="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/[0.06] pt-7 text-sm font-medium text-fg-secondary" aria-label="Liên kết cuối trang">
-        <Link href="/">Trang chủ</Link><Link href="/ai-recommender">AI gợi ý phim</Link><Link href="/watch-party">Xem chung</Link><Link href="/genres">Thể loại</Link><Link href="/countries">Quốc gia</Link><Link href="/privacy">Chính sách bảo mật</Link><Link href="/terms">Điều khoản sử dụng</Link>
+        <Link href="/">Trang chủ</Link><Link href="/ai-recommender">Tìm phim theo yêu cầu</Link><Link href="/watch-party">Xem chung</Link><Link href="/genres">Thể loại</Link><Link href="/countries">Quốc gia</Link><Link href="/privacy">Chính sách bảo mật</Link><Link href="/terms">Điều khoản sử dụng</Link>
       </nav>
 
       <p className="mt-6 max-w-3xl text-sm leading-7 text-fg-muted">CineMind giúp bạn khám phá phim theo cảm xúc, lưu danh sách yêu thích và xem chung cùng bạn bè. Nội dung phim được tổng hợp từ các nguồn công khai; CineMind không lưu trữ video trên máy chủ.</p>

@@ -5,15 +5,20 @@ import { usePathname } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import type { Country, Genre } from '@/lib/api'
+import { MobileTabBar } from '@/components/MobileTabBar'
+import { LanyardDock } from '@/components/lanyard/LanyardDock'
 import { GlobalFloatingActions } from '@/components/GlobalFloatingActions'
 
 export function AppChrome({ children, genres, countries }: { children: ReactNode; genres: Genre[]; countries: Country[] }) {
   const pathname = usePathname()
   const [immersive, setImmersive] = useState(false)
   useEffect(() => { const listener = (event: Event) => setImmersive(Boolean((event as CustomEvent<boolean>).detail)); window.addEventListener('cinemind:immersive-change', listener); return () => window.removeEventListener('cinemind:immersive-change', listener) }, [])
-  const isRoom = /^\/(watch-party|karaoke)\/[^/]+/.test(pathname)
+  const isRoom = /^\/watch-party\/[^/]+/.test(pathname)
+  // Karaoke rooms keep the header: it is the only way back to the site when a room has ended.
+  const isKaraokeRoom = /^\/karaoke\/[^/]+/.test(pathname)
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
   if (isRoom || isAdmin) return <main className="min-h-screen">{children}</main>
+  if (isKaraokeRoom) return <><Suspense fallback={null}><Navbar genres={genres} countries={countries} /></Suspense><main>{children}</main></>
   return (
     <>
       <a
@@ -24,8 +29,10 @@ export function AppChrome({ children, genres, countries }: { children: ReactNode
       </a>
       <div inert={immersive ? true : undefined} aria-hidden={immersive || undefined}><Suspense fallback={null}><Navbar genres={genres} countries={countries} /></Suspense></div>
       <main id="main" className="min-w-0 w-full flex-1 overflow-visible pb-10">{children}</main>
-      <Footer />
+      <div className="pb-14 md:pb-0"><Footer /></div>
       <GlobalFloatingActions />
+      {!immersive && <MobileTabBar />}
+      {!immersive && <LanyardDock />}
     </>
   )
 }

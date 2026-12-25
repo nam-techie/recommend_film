@@ -29,6 +29,7 @@ import { getPaidPlanPrice } from '@/lib/server/plan-catalog'
 import { assignAffiliateForWatch } from '@/lib/server/affiliate'
 import { createPendingAudit, finishAudit, validateAuditReason } from '@/lib/server/audit'
 import { issuePlaybackGrant } from '@/lib/server/analytics'
+import { queueUserOperationalDelivery } from '@/lib/server/operational-delivery'
 export { MonetizationError } from '@/lib/server/monetization-error'
 
 function db() { return getDatabase(getFirebaseAdminApp()) }
@@ -95,7 +96,7 @@ export async function updateDiscountCode(codeValue: string, input: Partial<Pick<
   let failure: MonetizationError | null = null
   try {
     const result = await ref.transaction((current: DiscountCode | null) => {
-    if (!current) { failure = new MonetizationError('NOT_FOUND', 'Không tìm thấy mã giảm giá.', 404); return }
+    if (!current) return current // cold cache: let the server rerun with real data
     const next = { ...current }
     if (input.status && ['active', 'paused', 'archived'].includes(input.status)) next.status = input.status as DiscountStatus
     if (input.maxRedemptions !== undefined) {
@@ -111,6 +112,7 @@ export async function updateDiscountCode(codeValue: string, input: Partial<Pick<
     return JSON.parse(JSON.stringify(next))
     }, undefined, false)
     if (!result.committed) throw failure || new MonetizationError('UPDATE_FAILED', 'Không thể cập nhật mã giảm giá.')
+    if (!result.snapshot.exists()) throw new MonetizationError('NOT_FOUND', 'Không tìm thấy mã giảm giá.', 404)
     const after = result.snapshot.val() as DiscountCode
     await finishAudit(audit.id, 'succeeded', { after })
     return after
@@ -205,13 +207,31 @@ export async function redeemFreeDiscount(codeValue: string, uid: string, expecte
     await rootRef.update({
       [`discountRedemptions/${code}/${uid}`]: redemption,
       [`entitlements/${uid}`]: entitlement,
-      [`auditLogs/${auditKey}`]: { id: auditKey, action: 'discount_redeemed', actorUid: uid, targetUid: uid, code, plan: discount.targetPlan, createdAt: now },
+      [`auditLogs/${auditKey}`]: {
+        id: auditKey, action: 'discount_redeemed', category: 'discount', severity: 'success', status: 'succeeded',
+        actorUid: uid, actorType: 'user', targetUid: uid, targetId: code,
+        reason: 'Người dùng áp dụng mã giảm 100% thành công.',
+        after: { code, plan: discount.targetPlan, billingCycle: discount.billingCycle, expiresAt },
+        createdAt: now, completedAt: now, idempotencyKey: `discount:${code}:${uid}`,
+      },
     })
   } catch (error) {
     await discountRef.transaction((current: DiscountCode | null) => current ? { ...current, redemptionCount: Math.max(0, current.redemptionCount - 1), updatedAt: Date.now() } : current, undefined, false).catch(() => undefined)
     await claimRef.remove().catch(() => undefined)
     throw error
   }
+  const planName = discount.targetPlan === 'ultra' ? 'CinePass Ultra' : 'CinePass Plus'
+  await queueUserOperationalDelivery({
+    eventId: auditKey,
+    uid,
+    notification: {
+      type: 'discount_redeemed', title: 'Áp dụng mã giảm giá thành công',
+      body: `${code} đã kích hoạt ${planName} đến ${new Intl.DateTimeFormat('vi-VN').format(expiresAt)}.`,
+      href: '/account', severity: 'success', plan: discount.targetPlan, code,
+    },
+    email: { kind: 'discount_redeemed', payload: { code, plan: discount.targetPlan, planName, expiresAt } },
+    createdAt: now,
+  }).catch(() => undefined)
   return entitlement
 }
 

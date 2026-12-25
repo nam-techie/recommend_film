@@ -1,5 +1,5 @@
-export const ONLINE_TTL_MS = 90_000
-export const ONLINE_HEARTBEAT_MS = 25_000
+export const ONLINE_TTL_MS = 150_000
+export const ONLINE_HEARTBEAT_MS = 60_000
 export const INTERACTION_TTL_MS = 60_000
 export const ONLINE_RETENTION_MS = 30 * 86_400_000
 

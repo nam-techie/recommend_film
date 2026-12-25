@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { History, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { MovieImage } from '@/components/ui/MovieImage'

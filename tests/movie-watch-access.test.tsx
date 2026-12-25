@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   signal: vi.fn(), finalize: vi.fn(async () => undefined), save: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }))
+vi.mock('@/hooks/useAppearance', () => ({ useAppearance: () => ({ titleStyle: 'default' }) }))
 vi.mock('next/dynamic', () => ({ default: () => () => <div data-testid="movie-player" /> }))
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: mocks.user, loading: false }) }))
 vi.mock('@/hooks/useWatchProgress', () => ({ useWatchProgress: () => ({ saveProgress: mocks.save }) }))

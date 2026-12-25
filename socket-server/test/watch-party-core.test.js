@@ -20,6 +20,8 @@ test('source capability prioritizes HLS, then iframe', () => {
 
 test('media policy allows known HLS hosts and configured CDN hosts only', () => {
   assert.equal(isAllowedMediaUrl('https://s3.phim1280.tv/movie/master.m3u8'), true)
+  assert.equal(isAllowedMediaUrl('https://a.kvp1202.com/movie/index.m3u8'), true)
+  assert.equal(isAllowedMediaUrl('https://a.kvp1202.com.evil.test/index.m3u8'), false)
   assert.equal(isAllowedMediaUrl('https://v7.kkphimplayer7.com/movie/master.m3u8'), true)
   assert.equal(isAllowedMediaUrl('https://segments.example.com/a.ts', ['*.example.com']), true)
   assert.equal(isAllowedMediaUrl('https://example.com.evil.test/a.ts', ['*.example.com']), false)
@@ -175,7 +177,7 @@ test('fresh entitlement resolution downgrades cancelled or expired members befor
   assert.equal(resolveStoredAccountPlan({ plan: 'premium', status: 'active', expiresAt: 2_000 }, 1_000), 'premium')
   assert.equal(resolveStoredAccountPlan({ plan: 'ultra', status: 'cancelled', expiresAt: 2_000 }, 1_000), 'normal')
   assert.equal(resolveStoredAccountPlan({ plan: 'ultra', status: 'active', expiresAt: 999 }, 1_000), 'normal')
-  assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.normal.canChat, false)
+  assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.normal.canChat, true)
   assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.premium.canChat, true)
   assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.premium.canVoice, false)
   assert.equal(WATCH_PARTY_PLAN_CAPABILITIES.ultra.canVoice, true)

@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useAdminApi } from '@/hooks/useAdminApi'
 import { useAdminLivePresence } from '@/hooks/useAdminLivePresence'
 import { usePathname } from 'next/navigation'
@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  CreditCard,
   Clapperboard,
   Eye,
   EyeOff,
@@ -34,6 +35,7 @@ import {
   TrendingUp,
   Users,
   WalletCards,
+  ScrollText,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -45,6 +47,7 @@ import { cn } from '@/lib/utils'
 import type { AdminDashboardSnapshot, DashboardDataSource } from '@/lib/admin-dashboard'
 import { auth } from '@/lib/firebase'
 import { TotpMultiFactorGenerator, getMultiFactorResolver, type MultiFactorResolver } from 'firebase/auth'
+import { AdminNotifications } from '@/components/admin/AdminNotifications'
 import { DataSourceIndicator, EmptyDataNotice } from '@/components/admin/AdminPrimitives'
 
 const formatNumber = new Intl.NumberFormat('vi-VN')
@@ -66,9 +69,11 @@ const navigation: Array<{ label: string; items: Array<{ label: string; icon: Luc
     { label: 'Gói & giá', icon: PackageOpen, href: '/admin/plans' },
     { label: 'Mã giảm giá', icon: BadgePercent, href: '/admin/discounts' },
     { label: 'Shopee Affiliate', icon: Link2, href: '/admin/affiliate' },
+    { label: 'Đơn hàng', icon: CreditCard, href: '/admin/orders' },
   ] },
   { label: 'Hệ thống', items: [
     { label: 'Bảo mật', icon: ShieldCheck, href: '/admin/security' },
+    { label: 'Nhật ký audit', icon: ScrollText, href: '/admin/audit' },
   ] },
 ]
 
@@ -220,6 +225,7 @@ export function AdminShell({ children, viewer, refreshedAt, refreshing, onRefres
         <button type="button" onClick={() => setMobileOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 text-fg-secondary lg:hidden" aria-label="Mở menu"><Menu className="h-5 w-5" /></button>
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">Trung tâm vận hành</p><p className="hidden text-xs text-fg-muted sm:block">Tải thành công lúc {new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(displayRefreshedAt)}</p></div>
         {pathname === '/admin' && <Button type="button" variant="ghost" size="icon" onClick={onRefresh} disabled={refreshing} aria-label="Làm mới dashboard" className="h-11 w-11 rounded-xl border border-white/[0.08] text-fg-secondary"><RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} /></Button>}
+        <AdminNotifications />
         <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-surface-1 p-1.5 pr-3"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-xs font-bold text-accent-soft">AD</span><span className="hidden max-w-40 sm:block"><span className="block truncate text-xs font-semibold">Administrator</span><span className="block truncate text-xs text-fg-muted">{viewer.email || viewer.uid}</span></span></div>
       </header>
       {children}
@@ -279,7 +285,7 @@ function DashboardContent({ data, live }: { data: AdminDashboardSnapshot; live: 
       </div>
 
       <div className="mt-5"><p className="mb-2 text-xs text-fg-muted">Nguồn dữ liệu xem phim</p><DataSourceIndicator state={data.sources.views === 'live' ? 'real' : data.sources.views === 'unavailable' ? 'unavailable' : 'empty'} since={data.analyticsSince} /></div>
-      <p role="status" className="mt-3 text-xs text-fg-muted">Trực tuyến tự cập nhật mỗi 15 giây. {live.error ? 'Tạm mất kết nối cập nhật.' : live.data ? `Lần cuối ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : 'Đang kết nối…'} Tính cả tài khoản admin, mỗi tài khoản một lần.</p>
+      <p role="status" className="mt-3 text-xs text-fg-muted">Trực tuyến tự cập nhật mỗi phút. {live.error ? 'Tạm mất kết nối cập nhật.' : live.data ? `Lần cuối ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : 'Đang kết nối…'} Tính cả tài khoản admin, mỗi tài khoản một lần.</p>
       <div className="mt-5 grid gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Doanh thu hôm nay" value={formatCurrency(data.metrics.revenueToday)} detail={`Tháng này ${formatCurrency(data.metrics.revenueMonth)}`} icon={CircleDollarSign} source={data.sources.revenue} accent />
         <MetricCard label="Tổng người dùng" value={formatNumber.format(data.metrics.totalUsers)} detail="Mặc định CinePass khi chưa có gói" icon={Users} source={data.sources.users} />

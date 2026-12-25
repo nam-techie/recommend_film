@@ -10,7 +10,7 @@ export interface WatchPartyEpisode {
 }
 export interface WatchPartyMember {
   memberId: string; displayName: string; role: 'host' | 'viewer'
-  avatar?: string; isAnonymous?: boolean
+  avatar?: string; isAnonymous?: boolean; guestPassExpiresAt?: number
   accountPlan?: 'normal' | 'premium' | 'ultra'; characterGender?: 'male' | 'female'; characterRevision?: number
   joinedAt: number; lastSeenAt: number; connected: boolean; socketIds?: string[]
 }
@@ -54,6 +54,7 @@ export interface WatchPartyMessage {
   text: string; timestamp: number; videoTime?: number
 }
 export interface WatchPartyReaction {
+  premium?: boolean
   id: string; memberId: string; displayName: string; emoji: string; timestamp: number
 }
 export interface WatchPartyRoom {

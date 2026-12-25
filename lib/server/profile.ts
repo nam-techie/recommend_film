@@ -5,7 +5,6 @@ import { getDatabase } from 'firebase-admin/database'
 import type { DecodedIdToken } from 'firebase-admin/auth'
 import { getFirebaseAdminApp, AdminAccessError } from '@/lib/server/firebase-admin'
 import { getUserEntitlement } from '@/lib/server/monetization'
-import { MonetizationError } from '@/lib/server/monetization-error'
 import type { PublicProfile, SocialActivity, SocialReview, WatchlistMovie } from '@/lib/account-types'
 import { type ShareCardContext, type ShareCardRange } from '@/lib/profile'
 import { normalizeProfilePatch } from '@/lib/profile-validation'
@@ -86,7 +85,6 @@ function dayKey(date: Date) {
 
 export async function getOwnShareCardContext(uid: string, range: ShareCardRange): Promise<ShareCardContext> {
   const entitlement = await getUserEntitlement(uid)
-  if (entitlement.plan !== 'ultra') throw new MonetizationError('ULTRA_REQUIRED', 'Studio thẻ điện ảnh dành riêng cho CinePass Ultra.', 403)
   const db = getDatabase(getFirebaseAdminApp())
   const [profileSnapshot, watchlistSnapshot, aggregateSnapshot, progressSnapshot] = await Promise.all([
     db.ref(`publicProfiles/${uid}`).get(), db.ref(`watchlists/${uid}`).get(), db.ref(`analytics/aggregates/userDaily/${uid}`).get(),

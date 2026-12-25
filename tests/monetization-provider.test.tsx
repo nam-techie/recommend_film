@@ -40,5 +40,10 @@ describe('MonetizationProvider', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
     act(() => { window.dispatchEvent(new Event('focus')) })
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4))
+    // Switching tabs back and forth does not ask again within a minute; an open tab asks every five.
+    act(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); vi.advanceTimersByTime(4 * 60_000) })
+    expect(fetch).toHaveBeenCalledTimes(4)
+    act(() => { vi.advanceTimersByTime(60_000) })
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(6))
   })
 })

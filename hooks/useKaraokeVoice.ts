@@ -1,25 +1,37 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Room, RoomEvent, Track } from 'livekit-client'
+import { Room, RoomEvent, Track, type LocalAudioTrack } from 'livekit-client'
 import type { KaraokeRoom } from '@/lib/karaoke-types'
 import { karaokeVoiceError } from '@/lib/karaoke-voice-error'
 
 type Command = (event: string, data?: object) => Promise<any>
 const defaultParticipantVolumes: Record<string, number> = {}
-export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefined, connected: boolean, volume: number, command: Command, participantVolumes: Record<string, number> = defaultParticipantVolumes) {
+const defaultCapture = { micId: '', speakerId: '', filtered: false }
+export const VOICE_READY = 'Đã kết nối giọng hát'
+export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefined, connected: boolean, volume: number, command: Command, participantVolumes: Record<string, number> = defaultParticipantVolumes, capture = defaultCapture) {
   const voice = useRef<Room>(), generation = useRef(0), micOn = useRef(false), connecting = useRef<Promise<void>>(), alive = useRef(true)
   const elements = useRef(new Map<Track, HTMLMediaElement[]>())
   const [mic, setMic] = useState(false), [pending, setPending] = useState(false), [micError, setMicError] = useState('')
   const [track, setTrack] = useState<MediaStreamTrack | null>(null), [voiceState, setVoiceState] = useState('Chưa kết nối giọng hát')
   const [tracks, setTracks] = useState<Record<string, MediaStreamTrack>>({})
   const [settings, setSettings] = useState<object>({})
-  const current = useRef({ room, uid, connected, volume, command, participantVolumes }); current.current = { room, uid, connected, volume, command, participantVolumes }
+  const current = useRef({ room, uid, connected, volume, command, participantVolumes, capture }); current.current = { room, uid, connected, volume, command, participantVolumes, capture }
   const clearElements = () => { elements.current.forEach((els, t) => { t.detach(); els.forEach(el => el.remove()) }); elements.current.clear() }
   const mute = () => {
     generation.current++; micOn.current = false; setMic(false); setTrack(null); setPending(false)
     setTracks(old => { const next={...old}; if (current.current.uid) delete next[current.current.uid]; return next })
     void voice.current?.localParticipant.setMicrophoneEnabled(false).catch(() => {})
+  }
+  const captureOptions = () => {
+    const { micId, filtered } = current.current.capture
+    // LiveKit drops the other constraints when it restarts a track without a device id.
+    return { deviceId: micId || 'default', echoCancellation: filtered, noiseSuppression: filtered, autoGainControl: filtered, channelCount: 1 }
+  }
+  const localMic = () => voice.current?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as LocalAudioTrack | undefined
+  const readSettings = () => {
+    const s = localMic()?.mediaStreamTrack.getSettings()
+    setSettings({ echoCancellation: s?.echoCancellation, noiseSuppression: s?.noiseSuppression, autoGainControl: s?.autoGainControl, channelCount: s?.channelCount, sampleRate: s?.sampleRate })
   }
   const syncTracks = () => {
     const v = voice.current, { room: r, uid: user, connected: online, volume: gain } = current.current
@@ -48,6 +60,20 @@ export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefine
   }
 
   useEffect(() => { syncTracks() }, [volume, participantVolumes]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Changing the mic or its filter mid-song swaps the capture without giving up the turn.
+  useEffect(() => {
+    const v = voice.current, live = localMic()
+    if (!micOn.current || !live) return
+    live.restartTrack(captureOptions()).then(() => { if (voice.current === v && micOn.current) { readSettings(); syncTracks() } }).catch(e => {
+      if (voice.current !== v) return
+      mute(); setMicError(karaokeVoiceError(e, 'microphone'))
+      void current.current.command('voice:release', { performanceId: current.current.room?.performance?.performanceId }).catch(() => {})
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [capture.micId, capture.filtered])
+  useEffect(() => {
+    void voice.current?.switchActiveDevice('audiooutput', capture.speakerId || 'default').catch(() => {})
+  }, [capture.speakerId])
   useEffect(() => {
     mute(); setMicError(''); syncTracks()
   // Changing a performance invalidates in-flight permission requests.
@@ -81,13 +107,14 @@ export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefine
       await voice.current?.disconnect(); clearElements()
       const c = await current.current.command('voice:credentials')
       if (!alive.current || !current.current.connected || current.current.room?.id !== expectedRoom || current.current.uid !== expectedUid) throw Error('Phòng đã thay đổi. Hãy kết nối lại âm thanh.')
-      const v = new Room(); voice.current = v
+      const { speakerId } = current.current.capture
+      const v = new Room(speakerId ? { audioOutput: { deviceId: speakerId } } : undefined); voice.current = v
       const sync = () => { if (voice.current === v) syncTracks() }
-      v.on(RoomEvent.TrackSubscribed, sync).on(RoomEvent.TrackUnsubscribed, sync).on(RoomEvent.TrackMuted, sync).on(RoomEvent.TrackUnmuted, sync)
+      v.on(RoomEvent.TrackSubscribed, sync).on(RoomEvent.TrackUnsubscribed, sync).on(RoomEvent.TrackMuted, sync).on(RoomEvent.TrackUnmuted, sync).on(RoomEvent.ActiveDeviceChanged, sync)
       v.on(RoomEvent.LocalTrackUnpublished, () => { if (voice.current === v) { mute(); sync() } })
       v.on(RoomEvent.ConnectionStateChanged, state => {
         if (voice.current !== v) return
-        setVoiceState(state === 'connected' ? 'Đã kết nối giọng hát' : state === 'connecting' ? 'Đang kết nối giọng hát…' : state === 'reconnecting' ? 'Đang kết nối lại giọng hát…' : 'Chưa kết nối giọng hát')
+        setVoiceState(state === 'connected' ? VOICE_READY : state === 'connecting' ? 'Đang kết nối giọng hát…' : state === 'reconnecting' ? 'Đang kết nối lại giọng hát…' : 'Chưa kết nối giọng hát')
         if (state !== 'connected') { mute(); clearElements() }
         else sync()
       })
@@ -106,7 +133,7 @@ export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefine
       throw Error(karaokeVoiceError(null, 'connection'))
     } finally { if (connecting.current === task) connecting.current = undefined }
   }
-  const prepareMic = async (filtered: boolean) => {
+  const prepareMic = async () => {
     // Connection-state events may invalidate the generation while connecting.
     setMicError(''); setPending(true)
     const performanceId = current.current.room?.performance?.performanceId
@@ -116,16 +143,16 @@ export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefine
       phase = 'microphone'
       const ticket = ++generation.current, v = voice.current!
       const valid = () => alive.current && generation.current === ticket && current.current.connected && !!performanceId && current.current.room?.performance?.performanceId === performanceId && [current.current.room?.performance?.singerMemberId,current.current.room?.performance?.duetMemberId].includes(current.current.uid || '') && voice.current === v && v?.state === 'connected'
-      if (!valid()) throw Error('Lượt hát đã thay đổi. Hãy chuẩn bị mic lại.')
+      if (!valid()) throw Error('Lượt hát đã thay đổi. Hãy bật mic lại.')
       setPending(true)
       await current.current.command('voice:authorize', { performanceId })
       for (let i = 0; i < 20 && !v.localParticipant.permissions?.canPublish && valid(); i++) await new Promise(r => setTimeout(r, 100))
-      if (!valid()) throw Error('Lượt hát đã thay đổi. Hãy chuẩn bị mic lại.')
-      await v.localParticipant.setMicrophoneEnabled(true, { echoCancellation: filtered, noiseSuppression: filtered, autoGainControl: filtered, channelCount: 1 }, { audioPreset: { maxBitrate: 64000 }, dtx: false, red: true })
+      if (!valid()) throw Error('Lượt hát đã thay đổi. Hãy bật mic lại.')
+      // Unmuting keeps the old capture, so a mic or filter picked in between has to be applied first.
+      await localMic()?.restartTrack(captureOptions())
+      await v.localParticipant.setMicrophoneEnabled(true, captureOptions(), { audioPreset: { maxBitrate: 64000 }, dtx: false, red: true })
       if (!valid()) { await v.localParticipant.setMicrophoneEnabled(false); throw Error('Lượt hát đã thay đổi. Mic đã tắt.') }
-      const media = v.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack
-      const s = media?.getSettings()
-      setSettings({ echoCancellation: s?.echoCancellation, noiseSuppression: s?.noiseSuppression, autoGainControl: s?.autoGainControl, channelCount: s?.channelCount, sampleRate: s?.sampleRate })
+      readSettings()
       micOn.current = true; setMic(true); syncTracks()
     } catch (e) {
       mute()

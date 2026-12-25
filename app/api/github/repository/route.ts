@@ -11,7 +11,7 @@ export async function GET() {
     const repository = await response.json()
     const stars = repository.stargazers_count
     if (!Number.isSafeInteger(stars) || stars < 0) throw new Error('Invalid star count')
-    return NextResponse.json({ stars }, { headers: { 'Cache-Control': 'public, max-age=600, stale-while-revalidate=3600' } })
+    return NextResponse.json({ stars }, { headers: { 'Cache-Control': 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' } })
   } catch {
     return NextResponse.json({ stars: null }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
   }

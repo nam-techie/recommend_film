@@ -15,6 +15,7 @@ import {
   type AffiliateRuntimeRequest,
 } from '@/lib/affiliate'
 import type { AccountPlan } from '@/lib/monetization'
+import { getPlanCapabilities } from '@/lib/plan-capabilities.mjs'
 import { createPendingAudit, finishAudit, runAuditedMutation, validateAuditReason } from '@/lib/server/audit'
 import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
 import { MonetizationError } from '@/lib/server/monetization-error'
@@ -123,7 +124,7 @@ export async function updateAffiliateLink(id: string, input: Partial<Pick<Affili
     { action: 'affiliate_link_updated', actorUid: adminUid, targetId: id, reason, before },
     async () => {
       const result = await ref.transaction((current: AffiliateLink | null) => {
-        if (!current) { failure = new MonetizationError('NOT_FOUND', 'Không tìm thấy affiliate link.', 404); return }
+        if (!current) return current // cold cache: let the server rerun with real data
         const next = { ...current }
         if (current.status === 'archived' && input.status && input.status !== 'archived') { failure = new MonetizationError('ARCHIVED_LINK', 'Link đã lưu trữ không thể kích hoạt lại.', 409); return }
         if (input.campaignName !== undefined) next.campaignName = cleanText(input.campaignName, 80)
@@ -140,6 +141,7 @@ export async function updateAffiliateLink(id: string, input: Partial<Pick<Affili
         return next
       }, undefined, false)
       if (!result.committed) throw failure || new MonetizationError('AFFILIATE_UPDATE_FAILED', 'Không thể cập nhật affiliate link.')
+      if (!result.snapshot.exists()) throw new MonetizationError('NOT_FOUND', 'Không tìm thấy affiliate link.', 404)
       return result.snapshot.val() as AffiliateLink
     },
   )
@@ -174,7 +176,7 @@ export async function assignAffiliateForWatch(uid: string, plan: AccountPlan, mo
   const requestId = validateRequestId(requestIdValue)
   const hash = targetHash(movieSlug, episodeKey)
   const now = Date.now()
-  if (plan === 'ultra') return { id: requestId, affiliate: null as AffiliateCreative | null }
+  if (getPlanCapabilities(plan).affiliate.everyEligibleSessions === null) return { id: requestId, affiliate: null as AffiliateCreative | null }
   let policy: AffiliatePolicy
   let pool: AffiliateLink[]
   try {
@@ -204,7 +206,7 @@ export async function assignAffiliateForWatch(uid: string, plan: AccountPlan, mo
       return state
     }
     Object.entries(requests).filter(([, value]) => value.expiresAt <= now).forEach(([id, value]) => { delete requests[id]; if (value.assignmentId) delete assignments[value.assignmentId] })
-    const nextCount = plan === 'premium' ? (state.plusEligibleCount || 0) + 1 : (state.plusEligibleCount || 0)
+    const nextCount = (getPlanCapabilities(plan).affiliate.everyEligibleSessions || 0) > 1 ? (state.plusEligibleCount || 0) + 1 : (state.plusEligibleCount || 0)
     const show = shouldShowAffiliate(plan, nextCount)
     const assignment: AffiliateAssignment | null = show ? {
       id: proposedAssignmentId, requestId, uid, linkId: chosen.id, movieSlug, episodeKey, plan,

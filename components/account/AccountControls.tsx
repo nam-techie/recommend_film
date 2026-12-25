@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import type { User } from 'firebase/auth'
 import { Bell, Bookmark, History, LogOut, MessageSquarePlus, Settings, UserRound } from 'lucide-react'
 import { AccountAvatar } from '@/components/account/AccountAvatar'

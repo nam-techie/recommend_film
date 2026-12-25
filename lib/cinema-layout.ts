@@ -1,10 +1,12 @@
-export const CINEMA_REGULAR_SEATS = 32
-export const CINEMA_VIP_SEATS = 4
-export const CINEMA_CAPACITY = 36
+import { CINEMA_LIMITS } from './plan-capabilities.mjs'
+
+export const CINEMA_REGULAR_SEATS = CINEMA_LIMITS.regular
+export const CINEMA_VIP_SEATS = CINEMA_LIMITS.vip
+export const CINEMA_CAPACITY = CINEMA_LIMITS.capacity
 export const isVipSeat = (seatId?: string | null) => /^V[1-4]$/.test(seatId || '')
 export interface CinemaSeatSnapshot { revision: number; capacity: number; seats: Record<string, string> }
-export interface CinemaPerson { memberId: string; displayName: string; avatar?: string; connected?: boolean; accountPlan?: 'normal' | 'premium' | 'ultra'; characterGender?: 'male' | 'female'; characterRevision?: number }
-export function cinemaLayout(_capacity = CINEMA_CAPACITY) {
+export interface CinemaPerson { memberId: string; displayName: string; avatar?: string; connected?: boolean; isAnonymous?: boolean; guestPassExpiresAt?: number; accountPlan?: 'normal' | 'premium' | 'ultra'; characterGender?: 'male' | 'female'; characterRevision?: number }
+export function cinemaLayout(_capacity: number = CINEMA_CAPACITY) {
   return Array.from({ length: CINEMA_CAPACITY }, (_, index) => {
     const row = Math.floor(index / 4), column = index % 4, vip = index >= CINEMA_REGULAR_SEATS
     return { id: vip ? `V${column + 1}` : `${String.fromCharCode(65 + row)}${column + 1}`, row, column, vip,

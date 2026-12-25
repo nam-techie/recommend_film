@@ -1,11 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Crown, Download, Film, ImageIcon, Loader2, LockKeyhole, Palette, RefreshCw, Search, Share2, ShieldCheck, Shuffle, SlidersHorizontal, X } from 'lucide-react'
 import { auth } from '@/lib/firebase'
 import { useAuth } from '@/components/auth/AuthProvider'
+import dynamic from 'next/dynamic'
+import { useAppearance } from '@/hooks/useAppearance'
 import { useEntitlement } from '@/hooks/useEntitlement'
+import { canUseShareCardTheme, getPlanCapabilities } from '@/lib/plan-capabilities.mjs'
+import { MembershipBadge } from '@/components/monetization/MembershipBadge'
 import { buildShareCardSvg, shareCardFilename, SHARE_CARD_ACCENTS } from '@/lib/share-card-artwork'
 import type { ShareCardAccent, ShareCardAvatarLayout, ShareCardContext, ShareCardFormat, ShareCardMovie, ShareCardOptionalField, ShareCardRange, ShareCardTheme } from '@/lib/profile'
 import { Button } from '@/components/ui/button'
@@ -15,7 +19,8 @@ import styles from './ShareCardBuilder.module.css'
 
 type ConfigTab = 'design' | 'content' | 'movies'
 type FieldOption = { id: ShareCardOptionalField; label: string; detail: string; availability?: 'analytics' | 'activity' }
-const defaultFields: ShareCardOptionalField[] = ['plan', 'joinedAt', 'favoriteGenres', 'moviesOpened', 'episodesWatched', 'watchHours', 'favoriteMovies']
+// Private activity and favorite posters are opt-in, including for free cards.
+const defaultFields: ShareCardOptionalField[] = ['plan']
 const themes: Array<{ id: ShareCardTheme; label: string; detail: string; accent: ShareCardAccent }> = [
   { id: 'signature', label: 'Signature', detail: 'Dấu ấn CineMind', accent: 'violet' },
   { id: 'noir', label: 'Noir', detail: 'Tối giản, sắc nét', accent: 'cyan' },
@@ -41,14 +46,16 @@ function download(file: File) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
+const TiltedCard = dynamic(() => import('@/components/effects/TiltedCard'), { ssr: false })
+
 export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth()
   const { entitlement, loading: entitlementLoading, error: entitlementError, refresh } = useEntitlement()
   const [open, setOpen] = useState(false)
   const [range, setRange] = useState<ShareCardRange>('30d')
   const [format, setFormat] = useState<ShareCardFormat>('portrait')
-  const [theme, setTheme] = useState<ShareCardTheme>('premiere')
-  const [accent, setAccent] = useState<ShareCardAccent>('amber')
+  const [theme, setTheme] = useState<ShareCardTheme>('signature')
+  const [accent, setAccent] = useState<ShareCardAccent>('violet')
   const [avatarLayout, setAvatarLayout] = useState<ShareCardAvatarLayout>('corner')
   const [avatarSeed, setAvatarSeed] = useState(0)
   const [fields, setFields] = useState<ShareCardOptionalField[]>(defaultFields)
@@ -65,7 +72,11 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
   const [retry, setRetry] = useState(0)
   const [prepared, setPrepared] = useState<{ key: string; file: File } | null>(null)
   const exportController = useRef<AbortController | null>(null)
-  const isUltra = entitlement?.uid === user?.uid && entitlement?.plan === 'ultra'
+  const canUseStudio = Boolean(user?.uid && entitlement?.uid === user.uid)
+  const plan = entitlement?.plan || 'normal'
+  const cardCapabilities = getPlanCapabilities(plan)
+  const appearance = useAppearance()
+  const tilt = appearance.allowed.tiltCard && appearance.prefs.effects && typeof window.matchMedia === 'function'
   const activeContext = contextOwner === user?.uid ? context : null
 
   useEffect(() => {
@@ -75,7 +86,7 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
   }, [user?.uid])
 
   useEffect(() => {
-    if (!open || !isUltra) return
+    if (!open || !canUseStudio) return
     const controller = new AbortController()
     setLoading(true); setError(''); setLocked(false); setContext(null); setPrepared(null); setNotice('')
     void authedFetch('/api/me/share-card/context?range=' + range, { cache: 'no-store', signal: controller.signal })
@@ -83,7 +94,7 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
         const payload = await response.json()
         if (controller.signal.aborted) return
         if (!response.ok) {
-          if (payload.code === 'ULTRA_REQUIRED') setLocked(true)
+          if (response.status === 401) setLocked(true)
           throw new Error(payload.error || 'Không tải được dữ liệu thẻ. Hãy thử lại.')
         }
         setContext(payload); setContextOwner(user?.uid || '')
@@ -92,15 +103,21 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
       .catch((nextError) => { if (!controller.signal.aborted) setError(nextError instanceof Error ? nextError.message : 'Không tải được dữ liệu thẻ.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [open, isUltra, range, retry, user?.uid])
+  }, [open, canUseStudio, range, retry, user?.uid, plan])
 
   useEffect(() => {
-    if (!open || !isUltra) { exportController.current?.abort(); setPrepared(null) }
+    if (!canUseShareCardTheme(plan, theme)) {
+      setTheme('signature'); setAccent('violet'); setPrepared(null)
+    }
+  }, [plan, theme])
+
+  useEffect(() => {
+    if (!open || !canUseStudio) { exportController.current?.abort(); setPrepared(null) }
     return () => exportController.current?.abort()
-  }, [open, isUltra])
+  }, [open, canUseStudio])
 
   const options: FieldOption[] = [
-    { id: 'plan', label: 'Huy hiệu Ultra', detail: 'Vương miện thành viên' },
+    { id: 'plan', label: 'Huy hiệu thành viên', detail: 'Gói thành viên hiện tại' },
     { id: 'joinedAt', label: 'Ngày gia nhập', detail: 'Tháng và năm tham gia' },
     { id: 'favoriteGenres', label: 'Gu điện ảnh', detail: 'Thể loại trong hồ sơ' },
     { id: 'favoriteMovies', label: 'Phim yêu thích', detail: 'Tối đa 3 poster' },
@@ -131,7 +148,7 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
   }
 
   const exportPng = async (action: 'download' | 'share') => {
-    if (rendering || !isUltra || locked || !activeContext) return
+    if (rendering || !canUseStudio || locked || !activeContext) return
     setError(''); setNotice('')
     if (readyFile) {
       if (action === 'download') { download(readyFile); setNotice('Đã gửi ảnh đến trình tải xuống của bạn.'); return }
@@ -151,7 +168,7 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
       const response = await authedFetch('/api/me/share-card/render', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}))
-        if (payload.code === 'ULTRA_REQUIRED' && !controller.signal.aborted) { setLocked(true); setPrepared(null); setContext(null) }
+        if (response.status === 403 && !controller.signal.aborted) { setPrepared(null); setTheme('signature'); void refresh(); setRetry(value => value + 1) }
         throw new Error(payload.error || 'Chưa tạo được ảnh. Thiết kế vẫn được giữ, hãy thử lại.')
       }
       const blob = await response.blob()
@@ -167,33 +184,37 @@ export function ShareCardBuilder({ compact = false }: { compact?: boolean }) {
     }
   }
 
-  const showLock = !entitlementLoading && !entitlementError && (!isUltra || locked)
+  const showLock = !entitlementLoading && !entitlementError && (!canUseStudio || locked)
   return <Dialog open={open} onOpenChange={(next) => {
     setOpen(next)
     if (!next) { setMobilePane('preview'); setConfigTab('design'); exportController.current?.abort() }
   }}>
-    <DialogTrigger asChild><Button variant={compact ? 'ghost' : 'outline'} size={compact ? 'sm' : 'default'} className={styles.trigger}><ImageIcon className="mr-2 h-4 w-4" />Thẻ điện ảnh<span className={styles.ultraBadge}><Crown size={12} />Ultra</span></Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant={compact ? 'ghost' : 'outline'} size={compact ? 'sm' : 'default'} className={styles.trigger}><ImageIcon className="mr-2 h-4 w-4" />Thẻ điện ảnh<MembershipBadge plan={plan} /></Button></DialogTrigger>
     <DialogContent className={cn(styles.dialog, 'flex flex-col gap-0 overflow-hidden p-0 text-fg')}>
       <DialogHeader className={styles.header}>
-        <div className={styles.titleRow}><DialogTitle className={styles.title}>Studio thẻ điện ảnh</DialogTitle><span className={styles.ultraBadge}><Crown size={12} />Ultra</span></div>
+        <div className={styles.titleRow}><DialogTitle className={styles.title}>Studio thẻ điện ảnh</DialogTitle><MembershipBadge plan={plan} /></div>
         <DialogDescription className={styles.subtitle}>Gu phim của bạn. Một tấm vé mang dấu ấn riêng.</DialogDescription>
       </DialogHeader>
       {entitlementLoading ? <State icon={<Loader2 className="animate-spin" />} title="Đang kiểm tra quyền lợi…" /> : entitlementError ? <State icon={<RefreshCw />} title="Chưa tải được gói thành viên" detail={entitlementError}><Button variant="outline" onClick={() => void refresh()}>Thử lại</Button></State> : showLock ? <div className={styles.locked}>
-        <div className={styles.sampleTicket} aria-hidden="true"><span>CineMind</span><Crown /><strong>Gu phim.<br />Dấu ấn riêng.</strong><span className={styles.samplePerforation} /><small>CINEPASS ULTRA · MEMBER PASS</small></div>
-        <div className={styles.lockedCopy}><LockKeyhole className={styles.goldIcon} /><h2>Tấm vé của riêng bạn.</h2><p>Biến hồ sơ và những bộ phim yêu thích thành một tấm thẻ điện ảnh với CinePass Ultra.</p><ul><li><Check />3 phong cách, 4 màu nhấn</li><li><Check />Avatar và bộ ba poster của bạn</li><li><Check />PNG 1080px cho bài đăng hoặc Story</li></ul><Button asChild><Link href="/pricing" onClick={() => setOpen(false)}>Khám phá CinePass Ultra</Link></Button><small>Bạn tự chọn thông tin xuất hiện trên ảnh.</small></div>
+        <div className={styles.sampleTicket} aria-hidden="true"><span>CineMind</span><Crown /><strong>Gu phim.<br />Dấu ấn riêng.</strong><span className={styles.samplePerforation} /><small>CINEPASS · MEMBER PASS</small></div>
+        <div className={styles.lockedCopy}><LockKeyhole className={styles.goldIcon} /><h2>Tấm vé của riêng bạn.</h2><p>Đăng nhập để tạo thẻ cơ bản miễn phí. Bạn tự chọn số liệu và phim xuất hiện trên ảnh.</p><ul><li><Check />Mẫu Signature miễn phí, thêm mẫu theo gói</li><li><Check />Avatar và bộ ba poster của bạn</li><li><Check />PNG 1080px cho bài đăng hoặc Story</li></ul><Button asChild><Link href="/account" onClick={() => setOpen(false)}>Mở tài khoản</Link></Button><small>Bạn tự chọn thông tin xuất hiện trên ảnh.</small></div>
       </div> : loading ? <State icon={<Loader2 className="animate-spin" />} title="Đang chuẩn bị thẻ của bạn…" detail="Lấy hồ sơ, phim yêu thích và số liệu mới nhất." /> : !activeContext ? <State icon={<ImageIcon />} title="Chưa tải được thẻ" detail={error || 'Hãy thử tải lại dữ liệu hồ sơ.'}><Button variant="outline" onClick={() => setRetry((value) => value + 1)}><RefreshCw className="mr-2 h-4 w-4" />Thử lại</Button></State> : <>
         <div className={styles.paneTabs} role="group" aria-label="Khu vực studio"><button aria-pressed={mobilePane === 'preview'} onClick={() => setMobilePane('preview')}>Xem trước</button><button aria-pressed={mobilePane === 'customize'} onClick={() => setMobilePane('customize')}>Tùy chỉnh</button></div>
         <div className={styles.workspace}>
           <section aria-label="Xem trước thẻ" className={cn(styles.preview, mobilePane !== 'preview' && styles.mobileHidden)}>
             <div className={styles.previewHeading}><span>Bản xem trước</span><span>{format === 'story' ? '9:16 · Story' : '4:5 · Bài đăng'}</span></div>
-            <div className={styles.artwork} onClick={(event) => togglePosters(event.target)} onKeyDown={(event) => { if (['Enter', ' '].includes(event.key) && (event.target as Element).closest?.('.poster-stack')) { event.preventDefault(); togglePosters(event.target) } }} dangerouslySetInnerHTML={{ __html: previewSvg }} />
+            <div className={styles.artwork} onClick={(event) => togglePosters(event.target)} onKeyDown={(event) => { if (['Enter', ' '].includes(event.key) && (event.target as Element).closest?.('.poster-stack')) { event.preventDefault(); togglePosters(event.target) } }} {...(tilt ? { children: <div className="mx-auto h-full max-w-full" style={{ aspectRatio: format === 'story' ? '9/16' : '4/5' }}>
+                <TiltedCard containerHeight="100%" containerWidth="100%" imageHeight="100%" imageWidth="100%" rotateAmplitude={9} scaleOnHover={1.02} showTooltip={false} intro={false} gyroscope={false} glare={0.35}>
+                  <div className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: previewSvg }} />
+                </TiltedCard>
+              </div> } : { dangerouslySetInnerHTML: { __html: previewSvg } })} />
             <p className={styles.previewHint}>{selectedFields.includes('favoriteMovies') && selectedMovies.length ? 'Chạm vào bộ poster để xòe những bộ phim bạn yêu thích.' : 'Mọi thay đổi hiển thị ngay trên thẻ của bạn.'}</p>
           </section>
           <fieldset disabled={rendering} className={cn(styles.controls, mobilePane !== 'customize' && styles.mobileHidden)} aria-label="Tùy chỉnh thẻ">
             <div className={styles.tabs} role="group" aria-label="Các phần tùy chỉnh">{([{ id: 'design', label: 'Thiết kế', icon: Palette }, { id: 'content', label: 'Nội dung', icon: SlidersHorizontal }, { id: 'movies', label: 'Phim', icon: Film }] as const).map(({ id, label, icon: Icon }) => <button key={id} aria-pressed={configTab === id} onClick={() => setConfigTab(id)}><Icon size={16} />{label}{id === 'movies' && <span className={styles.count}>{selectedMovies.length}/3</span>}</button>)}</div>
             <div className={styles.panel}>
               {configTab === 'design' && <div className={styles.designPanel}>
-                <Group title="Phong cách thẻ"><div className={styles.themes}>{themes.map((item) => <button key={item.id} aria-pressed={theme === item.id} onClick={() => { setTheme(item.id); setAccent(item.accent) }} className={styles.themeOption}><span className={cn(styles.miniTicket, styles[item.id])} aria-hidden="true"><i /><b>CineMind</b><span /><em /><em /><em /></span><strong>{item.label}{theme === item.id && <Check size={13} />}</strong><small>{item.detail}</small></button>)}</div></Group>
+                <Group title="Phong cách thẻ"><div className={styles.themes}>{themes.map((item) => <button key={item.id} aria-disabled={!canUseShareCardTheme(plan, item.id)} aria-pressed={theme === item.id} onClick={() => { if (!canUseShareCardTheme(plan, item.id)) { setNotice(`Mẫu ${item.label} có trong ${item.id === 'premiere' ? 'CinePass Ultra' : 'CinePass Plus'}. Xem quyền lợi trước khi nâng cấp.`); return }; setTheme(item.id); setAccent(item.accent) }} className={styles.themeOption}><span className={cn(styles.miniTicket, styles[item.id])} aria-hidden="true"><i /><b>CineMind</b><span /><em /><em /><em /></span><strong>{item.label}{theme === item.id && <Check size={13} />}</strong><small>{canUseShareCardTheme(plan, item.id) ? item.detail : item.id === 'premiere' ? 'Cần CinePass Ultra' : 'Cần CinePass Plus'}</small></button>)}</div>{cardCapabilities.identity.shareCardThemes.length < themes.length && <p className="mt-2 text-xs text-fg-secondary">Mẫu Signature luôn miễn phí. <Link href="/pricing" className="underline underline-offset-4">Xem quyền lợi các mẫu cao cấp</Link></p>}</Group>
                 <Group title="Khung hình"><Segmented value={format} options={[[ 'portrait', 'Bài đăng · 4:5' ], [ 'story', 'Story · 9:16' ]]} onChange={(value) => setFormat(value as ShareCardFormat)} /></Group>
                 <Group title="Màu nhấn"><div className={styles.swatches}>{accents.map(([id, label]) => <button key={id} aria-label={'Màu ' + label} aria-pressed={accent === id} onClick={() => setAccent(id)}><span style={{ background: SHARE_CARD_ACCENTS[id] }} aria-hidden="true">{accent === id && <Check size={13} />}</span>{label}</button>)}</div></Group>
                 <Group title="Bố cục ảnh đại diện"><div className={styles.layouts}>{([{ id: 'corner', label: 'Góc vé' }, { id: 'right', label: 'Chân dung' }, { id: 'floating', label: 'Tự do' }] as const).map((layout) => <button key={layout.id} aria-pressed={avatarLayout === layout.id} onClick={() => setAvatarLayout(layout.id)}><span className={cn(styles.layoutSketch, styles[layout.id])} aria-hidden="true"><i /><b /><em /></span>{layout.label}</button>)}</div></Group>

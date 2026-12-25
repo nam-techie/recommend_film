@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import {
   PLAN_CAPABILITIES,
@@ -88,16 +88,19 @@ export function MonetizationProvider({ children }: { children: ReactNode }) {
     if (!authLoading) void refreshEntitlement()
   }, [authLoading, refreshEntitlement])
 
+  const refreshedAt = useRef(0)
   useEffect(() => {
     const refreshVisible = () => {
-      if (document.visibilityState !== 'visible') return
+      // Coming back to the tab fires both focus and visibilitychange, often many times a minute.
+      if (document.visibilityState !== 'visible' || Date.now() - refreshedAt.current < 60_000) return
+      refreshedAt.current = Date.now()
       void refreshCatalog()
       if (!authLoading) void refreshEntitlement()
     }
     const onVisibility = () => { if (document.visibilityState === 'visible') refreshVisible() }
     window.addEventListener('focus', refreshVisible)
     document.addEventListener('visibilitychange', onVisibility)
-    const interval = window.setInterval(refreshVisible, 30_000)
+    const interval = window.setInterval(refreshVisible, 5 * 60_000)
     return () => {
       window.removeEventListener('focus', refreshVisible)
       document.removeEventListener('visibilitychange', onVisibility)

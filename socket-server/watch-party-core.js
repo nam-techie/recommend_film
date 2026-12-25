@@ -1,14 +1,8 @@
 import crypto from 'node:crypto'
-import { seatCapacity } from './cinema-seats.js'
+export { WATCH_PARTY_PLAN_CAPABILITIES } from './plan-capabilities.mjs'
 import { TrackSource } from 'livekit-server-sdk'
 
 const scrypt = (value, salt) => new Promise((resolve, reject) => crypto.scrypt(value, salt, 64, (error, key) => error ? reject(error) : resolve(key)))
-
-export const WATCH_PARTY_PLAN_CAPABILITIES = {
-  normal: { canCreateRoom: false, accessModes: [], maxMembers: 0, canChat: false, canReact: false, canVoice: false },
-  premium: { canCreateRoom: true, accessModes: ['link_only'], maxMembers: 8, canChat: true, canReact: true, canVoice: false },
-  ultra: { canCreateRoom: true, accessModes: ['public', 'link_only', 'password'], maxMembers: seatCapacity(), canChat: true, canReact: true, canVoice: true },
-}
 
 export function resolveStoredAccountPlan(entitlement, now = Date.now()) {
   if (!['premium', 'ultra'].includes(entitlement?.plan)) return 'normal'
@@ -43,6 +37,7 @@ export function isAllowedMediaUrl(value, configuredHosts = []) {
     if (/^10\.|^127\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false
     if (/^[sv]\d+\.kkphimplayer\d*\.com$/.test(host) || host === 'kkphimplayer.com' || host.endsWith('.kkphimplayer.com')) return true
     if (/^s\d+\.phim1280\.tv$/.test(host)) return true
+    if (host === 'a.kvp1202.com') return true // PhimAPI's main HLS CDN
     if (host === 'a.kvp726.com') return true
     return configuredHosts.some((entry) => {
       const rule = String(entry || '').trim().toLowerCase()
@@ -145,7 +140,7 @@ export function findEligibleInvitingMember(room, uid) {
 }
 
 export const REMOTE_PAIRING_TTL_MS = 120_000
-const REMOTE_COMMANDS = new Set(['play', 'pause', 'toggle', 'seek', 'seek_relative', 'volume', 'mute', 'fullscreen', 'resync'])
+const REMOTE_COMMANDS = new Set(['play', 'pause', 'toggle', 'seek', 'seek_relative', 'volume', 'mute', 'fullscreen', 'resync', 'episode_previous', 'episode_next'])
 const clampNumber = (value, min, max, fallback = 0) => {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback
@@ -175,13 +170,19 @@ export function sanitizeScreenState(payload) {
 }
 
 export function normalizeRemoteCommand(payload) {
-  const type = String(payload?.type || '')
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(key => !['type', 'value', 'expectedEpisodeId'].includes(key))) return null
+  const { type, value, expectedEpisodeId } = payload
   if (!REMOTE_COMMANDS.has(type)) return null
-  if (type === 'seek') return { type, value: clampNumber(payload?.value, 0, 86_400) }
-  if (type === 'seek_relative') return { type, value: clampNumber(payload?.value, -600, 600) }
-  if (type === 'volume') return { type, value: clampNumber(payload?.value, 0, 1, 1) }
-  if (type === 'mute' || type === 'fullscreen') return { type, value: Boolean(payload?.value) }
-  return { type }
+  if (expectedEpisodeId !== undefined && (typeof expectedEpisodeId !== 'string' || !expectedEpisodeId.length || expectedEpisodeId.length > 120)) return null
+  const base = { type, ...(expectedEpisodeId !== undefined ? { expectedEpisodeId } : {}) }
+  if (['seek', 'seek_relative', 'volume'].includes(type)) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null
+    const [min, max] = type === 'seek' ? [0, 86400] : type === 'seek_relative' ? [-600, 600] : [0, 1]
+    if (value < min || value > max) return null
+    return { ...base, value }
+  }
+  if (type === 'mute' || type === 'fullscreen') return typeof value === 'boolean' ? { ...base, value } : null
+  return value === undefined ? base : null
 }
 
 // Remote handsets share their member's identity but must never keep that member

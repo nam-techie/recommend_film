@@ -20,10 +20,13 @@ export const runtime = 'nodejs'
 
 const ALLOWED_HOSTS = new Set(['phimimg.com', 'img.ophim.live', 'media.themoviedb.org', 'img.phimapi.com'])
 const ALLOWED_WIDTHS = [128, 192, 256, 384, 640, 828, 1080, 1280, 1600, 1920]
+const ALLOWED_QUALITIES = [60, 72, 80]
 const CACHE_HEADER = 'public, max-age=31536000, s-maxage=31536000, immutable'
+const MAX_BYTES = 12 * 1024 * 1024
 
-function nearestWidth(requested: number) {
-  return ALLOWED_WIDTHS.reduce((best, width) => (Math.abs(width - requested) < Math.abs(best - requested) ? width : best), ALLOWED_WIDTHS[0])
+/** Sends the browser to the original. Cached too, or a missing poster would call this function on every view. */
+function original(target: URL, seconds: number) {
+  return new NextResponse(null, { status: 302, headers: { location: target.toString(), 'cache-control': `public, max-age=${seconds}, s-maxage=${seconds}` } })
 }
 
 export async function GET(request: Request) {
@@ -43,8 +46,10 @@ export async function GET(request: Request) {
     return new NextResponse('Host không được phép', { status: 403 })
   }
 
-  const width = nearestWidth(Number(searchParams.get('w')) || 256)
-  const quality = Math.min(90, Math.max(40, Number(searchParams.get('q')) || 72))
+  // Every different address is a new resize that the CDN has not seen, so only the ones the site itself makes are accepted.
+  const width = Number(searchParams.get('w')), quality = Number(searchParams.get('q'))
+  if ([...searchParams.keys()].join() !== 'u,w,q' || !ALLOWED_WIDTHS.includes(width) || !ALLOWED_QUALITIES.includes(quality)) return new NextResponse('Tham số không hợp lệ', { status: 400 })
+  if (target.search) return original(target, 86_400)
 
   try {
     // Không dùng Next data cache: ảnh gốc ~1MB, vượt giới hạn cache entry và
@@ -52,8 +57,10 @@ export async function GET(request: Request) {
     const upstream = await fetch(target.toString(), {
       headers: { accept: 'image/avif,image/webp,image/*,*/*;q=0.8' },
       cache: 'no-store',
+      signal: AbortSignal.timeout(8_000),
     })
-    if (!upstream.ok) return NextResponse.redirect(target.toString(), 302)
+    if (!upstream.ok) return original(target, upstream.status === 404 ? 86_400 : 300)
+    if (Number(upstream.headers.get('content-length')) > MAX_BYTES) return original(target, 86_400)
 
     const input = Buffer.from(await upstream.arrayBuffer())
     const output = await sharp(input)
@@ -71,6 +78,6 @@ export async function GET(request: Request) {
     })
   } catch (error) {
     console.error('[img] resize thất bại, trả ảnh gốc:', target.hostname, error)
-    return NextResponse.redirect(target.toString(), 302)
+    return original(target, 300)
   }
 }

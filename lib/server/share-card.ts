@@ -1,6 +1,7 @@
 import 'server-only'
 
 import sharp from 'sharp'
+import { canUseShareCardTheme } from '@/lib/plan-capabilities.mjs'
 import { AdminAccessError } from '@/lib/server/firebase-admin'
 import { getOwnShareCardContext } from '@/lib/server/profile'
 import { buildShareCardSvg, SHARE_CARD_ACCENTS, SHARE_CARD_DIMENSIONS, shareCardFilename } from '@/lib/share-card-artwork'
@@ -119,6 +120,9 @@ async function remoteImageDataUri(url: string | undefined, kind: 'avatar' | 'pos
 export async function renderOwnShareCard(uid: string, raw: unknown) {
   const input = parseInput(raw)
   const context = await getOwnShareCardContext(uid, input.range)
+  if (!canUseShareCardTheme(context.plan, input.theme || 'signature')) {
+    throw new AdminAccessError(403, 'Mẫu thẻ này cần gói thành viên cao hơn. Xem quyền lợi tại trang bảng giá.')
+  }
   const allowedMovies = new Map(context.favoriteMovies.map((movie) => [movie.movieSlug, movie]))
   const requestedSlugs = input.favoriteMovieSlugs || []
   const selectedMovies = requestedSlugs.map((slug) => allowedMovies.get(slug)).filter((movie): movie is NonNullable<typeof movie> => Boolean(movie)).slice(0, 3)

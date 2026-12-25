@@ -11,8 +11,8 @@ export interface AdminUserInsights {
   completionRate: number
   topGenres: Array<{ genre: string; score: number }>
   preferredTimeBand: string | null
-  personalizationEnabled: boolean
-  eligibleForPersonalization: boolean
+  personalizationEnabled: boolean | null
+  eligibleForPersonalization: boolean | null
   range: '7d' | '30d' | '90d'
   collectionState: AnalyticsCollectionState
   collectionStartedAt: number | null
@@ -27,6 +27,7 @@ export interface AdminSensitiveTimelineItem {
   endedAt: number | null
   activeSeconds: number
   completed: boolean
+  finalized?: boolean
   source: 'solo' | 'watch_party' | 'estimated_embed'
   reliability: Exclude<AnalyticsReliability, 'legacy_resume'>
 }

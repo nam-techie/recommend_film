@@ -30,7 +30,7 @@ export function useAdminLivePresence(request: (path: string, init?: RequestInit)
       finally { window.clearTimeout(timeout); running = false }
     }
     void poll()
-    const timer = window.setInterval(() => void poll(), 15_000)
+    const timer = window.setInterval(() => void poll(), 60_000)
     const resume = () => { void poll() }
     document.addEventListener('visibilitychange', resume)
     window.addEventListener('online', resume)

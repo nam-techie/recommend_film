@@ -2,6 +2,12 @@
 
 Socket.IO + HTTP service authoritative cho phòng Xem chung. Service xử lý room state, đồng bộ playback, chat và reaction; voice media chạy qua LiveKit SFU.
 
+## Shared plan capabilities
+
+`plan-capabilities.mjs` là runtime duy nhất cho Next.js và service này; Next import qua re-export `../lib/plan-capabilities.mjs`. Kiểu TypeScript nằm ở `../lib/plan-capability-types.ts` chỉ dùng lúc kiểm tra repo, không phải dependency runtime của Node. Root Directory `socket-server` trên Render/Railway được giữ nguyên. Docker copy toàn bộ root `*.js` và `*.mjs`; không copy secret hoặc node_modules của host.
+
+Thay đổi matrix cần deploy cả web và socket. Remote mới ở mức foundation: pairing và từng command kiểm tra entitlement thật; chưa có handset UI hoàn chỉnh. Không quảng cáo là sản phẩm Remote đã sẵn sàng.
+
 ## Local development
 
 ```powershell
