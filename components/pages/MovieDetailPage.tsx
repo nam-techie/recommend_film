@@ -1,50 +1,76 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
-import { MovieImage } from '@/components/ui/MovieImage'
-import { TitleText } from '@/components/effects/TitleText'
-import imageLoader from '@/lib/image-loader'
-import Link from '@/components/AppLink'
 import { useSearchParams } from 'next/navigation'
-import { CalendarDays, CheckCircle2, Clapperboard, Clock3, Film, Info, Lightbulb, LightbulbOff, ListVideo, Loader2, LockKeyhole, MessageSquareText, Play, PlayCircle, RectangleHorizontal, Star, Users } from 'lucide-react'
+import { Film, Info, Lightbulb, LightbulbOff, Loader2, LockKeyhole, Play, SkipForward, Star, Users } from 'lucide-react'
+import Link from '@/components/AppLink'
+import { MovieLibraryActions } from '@/components/account/MovieLibraryActions'
+import { AuthDialog } from '@/components/auth/AuthDialog'
+import { useAuth } from '@/components/auth/AuthProvider'
+import { TitleText } from '@/components/effects/TitleText'
+import { EpisodeList, VersionPicker } from '@/components/movie/EpisodeList'
+import { CastRow, StillsRow } from '@/components/movie/MovieExtras'
+import { MovieSection } from '@/components/sections/MovieSection'
+import { Button } from '@/components/ui/button'
+import { MovieImage } from '@/components/ui/MovieImage'
+import { usePlaybackAnalytics } from '@/hooks/usePlaybackAnalytics'
+import { useNearViewport } from '@/hooks/useShowcase'
 import { buildWatchPartyEpisodes } from '@/hooks/useWatchParty'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
-import { usePlaybackAnalytics } from '@/hooks/usePlaybackAnalytics'
-import { Button } from '@/components/ui/button'
-import { CreateWatchPartyDialog } from '@/components/ui/CreateWatchPartyDialog'
-import { MovieLibraryActions } from '@/components/account/MovieLibraryActions'
-import { MovieSocialPanel } from '@/components/account/MovieSocialPanel'
-import { cn } from '@/lib/utils'
-import { getImageUrl, movieScore, type Movie, type MovieDetail } from '@/lib/api'
-import { MovieSection } from '@/components/sections/MovieSection'
-import type { WatchPartyPlayback } from '@/lib/watch-party-types'
-import { useAuth } from '@/components/auth/AuthProvider'
-import { AffiliateInterstitial } from '@/components/ui/AffiliateInterstitial'
 import type { AffiliateCreative } from '@/lib/affiliate'
-import type { AccountPlan, DailyUsage, WatchAccessResponse } from '@/lib/monetization'
 import type { PlaybackGrantDescriptor } from '@/lib/analytics'
+import { episodeLabel, getImageUrl, movieScore, tidyTitle, type CastMember, type Movie, type MovieDetail } from '@/lib/api'
+import imageLoader from '@/lib/image-loader'
+import type { AccountPlan, DailyUsage, WatchAccessResponse } from '@/lib/monetization'
+import { cn } from '@/lib/utils'
+import type { WatchPartyEpisode, WatchPartyPlayback, WatchProgress } from '@/lib/watch-party-types'
+import { episodeSlugOf, findEpisode, resumeAt } from '@/lib/watch-sync'
 
 const SyncedHlsPlayer = dynamic(
   () => import('@/components/ui/SyncedHlsPlayer').then((module) => module.SyncedHlsPlayer),
-  { ssr: false, loading: () => <div className="aspect-video w-full animate-pulse bg-surface-2" /> },
+  { ssr: false, loading: () => <div className="aspect-video w-full bg-black" /> },
 )
+// Opened by few visitors, so they are fetched when they are needed.
+const AffiliateInterstitial = dynamic(() => import('@/components/ui/AffiliateInterstitial').then((module) => module.AffiliateInterstitial), { ssr: false })
+const CreateWatchPartyDialog = dynamic(() => import('@/components/ui/CreateWatchPartyDialog').then((module) => module.CreateWatchPartyDialog), { ssr: false })
+const MovieSocialPanel = dynamic(() => import('@/components/account/MovieSocialPanel').then((module) => module.MovieSocialPanel), { ssr: false })
 
-type DetailTab = 'episodes' | 'info' | 'reviews'
-type WatchAccessResult = { allowed: boolean; affiliate: AffiliateCreative | null; plan?: AccountPlan; usage?: DailyUsage | null; playbackGrant?: PlaybackGrantDescriptor }
+type WatchAccessResult = { allowed: boolean; affiliate: AffiliateCreative | null }
+interface PlayRequest { server: number; episode: number; at?: number }
 
-export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: string; initialDetail: MovieDetail; related?: Movie[] }) {
+const TYPES = { single: 'Phim lẻ', series: 'Phim bộ', hoathinh: 'Hoạt hình' }
+/** The provider writes "Đang cập nhật" for what it does not know, and sends some numbers as numbers. */
+const known = (value?: string | number | null) => { const text = String(value ?? '').trim(); return /^(đang cập nhật|updating|n\/a|\?*)$/i.test(text) ? '' : text }
+
+/** What fills the player's place while nothing can play. */
+function StageMessage({ icon, title, children, actions }: { icon: ReactNode; title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex h-full min-h-60 w-full flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:aspect-video">
+      <span className="text-fg-secondary">{icon}</span>
+      <h2 className="text-title-2 text-fg">{title}</h2>
+      {children && <div className="max-w-md text-sm leading-6 text-fg-secondary">{children}</div>}
+      {actions && <div className="mt-2 flex flex-wrap justify-center gap-3">{actions}</div>}
+    </div>
+  )
+}
+
+export function MovieDetailPage({ initialDetail, related = [], stills = [], cast = [] }: { initialDetail: MovieDetail; related?: Movie[]; stills?: string[]; cast?: CastMember[] }) {
+  const { movie, episodes } = initialDetail
+  const servers = episodes || []
   const [selectedServer, setSelectedServer] = useState(0)
   const [selectedEpisode, setSelectedEpisode] = useState(0)
+  const [startAt, setStartAt] = useState(0)
   const [showPlayer, setShowPlayer] = useState(false)
-  const [tab, setTab] = useState<DetailTab>('episodes')
+  const [wanted, setWanted] = useState<PlayRequest | null>(null)
   const [autoNext, setAutoNext] = useState(true)
   const [playerFullscreen, setPlayerFullscreen] = useState(false)
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false)
   const [lightsOff, setLightsOff] = useState(false)
-  const [theaterMode, setTheaterMode] = useState(false)
+  const [partyOpen, setPartyOpen] = useState(false)
   const playerContainerRef = useRef<HTMLDivElement>(null)
   const lastSavedAtRef = useRef(0)
+  const positionRef = useRef(0)
   const analyticsDurationRef = useRef(0)
   const searchParams = useSearchParams()
   const { user, loading: authLoading } = useAuth()
@@ -55,37 +81,64 @@ export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: s
   const [resolvedPlan, setResolvedPlan] = useState<AccountPlan | null>(null)
   const [analyticsGrant, setAnalyticsGrant] = useState<PlaybackGrantDescriptor | null>(null)
   const [embedActive, setEmbedActive] = useState(false)
-  const [embedInViewport, setEmbedInViewport] = useState(false)
-  const deepLinkRequestRef = useRef<{ target: string; requestId: string } | null>(null)
+  const openedLinkRef = useRef('')
   const latestOpenRequestRef = useRef<string | null>(null)
   const activeViewSessionRef = useRef<{ episodeKey: string; requestId: string; gateCompleted: boolean } | null>(null)
-  const { saveProgress } = useWatchProgress()
-  const { movie, episodes } = initialDetail
+  const { ready: progressReady, episodeRecords, saveProgress } = useWatchProgress()
+  const [reviewsRef, reviewsNear] = useNearViewport()
+  const [reviewsOpen, setReviewsOpen] = useState(false)
+  useEffect(() => { if (reviewsNear) setReviewsOpen(true) }, [reviewsNear])
+
   const watchPartyEpisodes = useMemo(() => buildWatchPartyEpisodes(episodes || []), [episodes])
-  const currentEpisode = episodes?.[selectedServer]?.server_data?.[selectedEpisode]
-  const currentHlsEpisode = useMemo(() => watchPartyEpisodes.find((episode) => episode.serverIndex === selectedServer && episode.episodeIndex === selectedEpisode), [selectedEpisode, selectedServer, watchPartyEpisodes])
-  const previousHlsEpisode = useMemo(() => watchPartyEpisodes.find((episode) => episode.serverIndex === selectedServer && episode.episodeIndex === selectedEpisode - 1 && episode.linkM3u8), [selectedEpisode, selectedServer, watchPartyEpisodes])
-  const nextHlsEpisode = useMemo(() => watchPartyEpisodes.find((episode) => episode.serverIndex === selectedServer && episode.episodeIndex === selectedEpisode + 1 && episode.linkM3u8), [selectedEpisode, selectedServer, watchPartyEpisodes])
+  const at = useCallback((server: number, episode: number) => watchPartyEpisodes.find((item) => item.serverIndex === server && item.episodeIndex === episode), [watchPartyEpisodes])
+  const currentEpisode = at(selectedServer, selectedEpisode)
+  // A film's only episode is called "Full"; the player shows the film's name instead.
+  const shownEpisode = useMemo(() => currentEpisode && /^full$/i.test(currentEpisode.name) ? { ...currentEpisode, name: tidyTitle(movie.name) } : currentEpisode, [currentEpisode, movie.name])
+  const previousEpisode = at(selectedServer, selectedEpisode - 1)
+  const nextEpisode = at(selectedServer, selectedEpisode + 1)
   const [soloPlayback, setSoloPlayback] = useState<WatchPartyPlayback>({ episodeId: '', currentTime: 0, isPlaying: false, revision: 0, serverUpdatedAt: Date.now(), updatedBy: 'solo', action: 'pause' })
+
+  // Newest record per episode, whichever server it was watched on.
+  const seen = useMemo(() => {
+    const bySlug = new Map<string, WatchProgress>()
+    for (const record of episodeRecords) {
+      if (record.movieSlug !== movie.slug) continue
+      const slug = episodeSlugOf(record.episodeId), other = bySlug.get(slug)
+      if (!other || other.updatedAt < record.updatedAt) bySlug.set(slug, record)
+    }
+    return bySlug
+  }, [episodeRecords, movie.slug])
+  const resume = useMemo(() => {
+    const last = [...seen.values()].sort((a, b) => b.updatedAt - a.updatedAt)[0]
+    const episode = last && findEpisode(watchPartyEpisodes, last.episodeId)
+    if (!episode) return null
+    if (!last.completed) return { episode, started: resumeAt(last) > 0 }
+    const following = at(episode.serverIndex, episode.episodeIndex + 1)
+    return following ? { episode: following, started: false } : null
+  }, [at, seen, watchPartyEpisodes])
+
+  const immersive = playerFullscreen || pseudoFullscreen
+  const stageOpen = watchAccessState !== 'idle' || showPlayer || Boolean(affiliateGate)
+
+  // Before anything plays, stand on the episode the viewer stopped at.
+  useEffect(() => {
+    if (stageOpen || !resume) return
+    setSelectedServer(resume.episode.serverIndex); setSelectedEpisode(resume.episode.episodeIndex)
+  }, [resume, stageOpen])
+
   const analyticsMetadata = useMemo(() => ({
     movieSlug: movie.slug,
     movieTitle: movie.name,
-    episodeKey: currentHlsEpisode?.episodeKey || currentHlsEpisode?.id || `${selectedServer}:${selectedEpisode}`,
-    episodeName: currentHlsEpisode?.name,
+    episodeKey: currentEpisode?.episodeKey || currentEpisode?.id || `${selectedServer}:${selectedEpisode}`,
+    episodeName: currentEpisode?.name,
     genres: movie.category?.map((item) => item.name) || [],
     mode: embedActive ? 'estimated_embed' as const : 'verified' as const,
-  }), [currentHlsEpisode, movie.category, movie.name, movie.slug, selectedEpisode, selectedServer, embedActive])
+  }), [currentEpisode, movie.category, movie.name, movie.slug, selectedEpisode, selectedServer, embedActive])
   const { signal: trackPlayback, finalize: finalizePlayback } = usePlaybackAnalytics(analyticsMetadata, analyticsGrant)
 
-  const requestWatchAccess = useCallback(async (serverIndex: number, episodeIndex: number, requestId = crypto.randomUUID()): Promise<WatchAccessResult> => {
-    if (authLoading) return { allowed: false, affiliate: null }
-    if (!user) {
-      setWatchAccessState('denied')
-      setWatchAccessError('Bạn cần đăng nhập để hệ thống áp dụng quyền và giới hạn gói CinePass.')
-      return { allowed: false, affiliate: null }
-    }
-    const target = watchPartyEpisodes.find((episode) => episode.serverIndex === serverIndex && episode.episodeIndex === episodeIndex)
-    if (!target) { setWatchAccessError('Không xác định được tập phim.'); return { allowed: false, affiliate: null } }
+  const requestWatchAccess = async (target: WatchPartyEpisode, requestId: string): Promise<WatchAccessResult> => {
+    const refused = { allowed: false, affiliate: null }
+    if (!user) return refused
     latestOpenRequestRef.current = requestId
     setWatchAccessState('checking'); setWatchAccessError(null); setWatchUsage(null)
     let failureState: 'denied' | 'error' = 'error'
@@ -100,55 +153,67 @@ export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: s
       if (!response.ok) {
         failureState = response.status === 403 && (payload.code === 'MOVIE_DAILY_LIMIT' || payload.code === 'EPISODE_DAILY_LIMIT') ? 'denied' : 'error'
         if (latestOpenRequestRef.current === requestId && payload.usage) setWatchUsage(payload.usage)
-        throw new Error(payload.error || 'Tài khoản hiện không thể mở tập phim này.')
+        throw new Error(payload.error || 'Chưa mở được tập phim này.')
       }
-      if (latestOpenRequestRef.current !== requestId) return { allowed: false, affiliate: null }
+      if (latestOpenRequestRef.current !== requestId) return refused
       setWatchAccessState('allowed')
       setResolvedPlan(payload.plan || null)
       setWatchUsage(payload.usage || null)
       setAnalyticsGrant(payload.playbackGrant || null)
-      return { allowed: true, affiliate: payload.viewSession?.affiliate || null, plan: payload.plan, usage: payload.usage || null, playbackGrant: payload.playbackGrant }
+      return { allowed: true, affiliate: payload.viewSession?.affiliate || null }
     } catch (error) {
-      if (latestOpenRequestRef.current !== requestId) return { allowed: false, affiliate: null }
+      if (latestOpenRequestRef.current !== requestId) return refused
       setWatchAccessState(failureState)
-      setWatchAccessError(error instanceof Error ? error.message : 'Không thể kiểm tra quyền xem phim.')
-      return { allowed: false, affiliate: null }
+      setWatchAccessError(error instanceof TypeError ? 'Mạng đang chập chờn.' : error instanceof Error ? error.message : 'Chưa mở được phim.')
+      return refused
     }
-  }, [authLoading, movie.slug, user, watchPartyEpisodes])
+  }
+
+  const openEpisode = async ({ server, episode, at: from }: PlayRequest) => {
+    const target = at(server, episode)
+    if (!target) return
+    const episodeKey = target.slug || target.id
+    const session = activeViewSessionRef.current?.episodeKey === episodeKey ? activeViewSessionRef.current : null
+    const requestId = session?.requestId || crypto.randomUUID()
+    setSelectedServer(server); setSelectedEpisode(episode)
+    setStartAt(from ?? resumeAt(seen.get(episodeSlugOf(target.id))))
+    setShowPlayer(false); setAffiliateGate(null)
+    const result = await requestWatchAccess(target, requestId)
+    if (!result.allowed) return
+    const affiliate = session?.gateCompleted ? null : result.affiliate
+    activeViewSessionRef.current = { episodeKey, requestId, gateCompleted: !affiliate }
+    setAffiliateGate(affiliate)
+    setShowPlayer(!affiliate)
+  }
+
+  const play = useCallback((server: number, episode: number, from?: number) => setWanted({ server, episode, at: from }), [])
+  // A request waits here until the account is known. For a guest the dialog below asks to sign in, and playing starts right after.
+  useEffect(() => {
+    if (!wanted || authLoading || !user) return
+    setWanted(null)
+    void openEpisode(wanted)
+  }, [wanted, authLoading, user])
+
+  // ?watch=1 opens the film at once; "Xem tiếp" links also name the episode and the second.
+  useEffect(() => {
+    if (searchParams.get('watch') !== '1' || !progressReady) return
+    const link = `${movie.slug}?${searchParams}`
+    if (openedLinkRef.current === link) return
+    openedLinkRef.current = link
+    const asked = searchParams.get('episode'), found = asked ? findEpisode(watchPartyEpisodes, asked) : resume?.episode
+    const seconds = Number(searchParams.get('t'))
+    play(found?.serverIndex || 0, found?.episodeIndex || 0, found && seconds > 0 ? resumeAt({ currentTime: seconds, completed: false }) : undefined)
+  }, [movie.slug, play, progressReady, resume, searchParams, watchPartyEpisodes])
 
   useEffect(() => {
-    if (!currentHlsEpisode) return
+    if (!currentEpisode) return
     void finalizePlayback()
     analyticsDurationRef.current = 0
+    positionRef.current = 0
     setAnalyticsGrant(null)
     setEmbedActive(false)
-    setSoloPlayback((current) => ({ ...current, episodeId: currentHlsEpisode.id, currentTime: 0, isPlaying: false, revision: current.revision + 1, serverUpdatedAt: Date.now(), action: 'episode_change' }))
-  }, [currentHlsEpisode, finalizePlayback])
-
-  useEffect(() => {
-    if (searchParams.get('watch') !== '1' || !episodes?.length || authLoading) return
-    const requested = searchParams.get('episode')
-    let targetServer = 0
-    let targetEpisode = 0
-    if (requested) {
-      for (let serverIndex = 0; serverIndex < episodes.length; serverIndex += 1) {
-        const episodeIndex = episodes[serverIndex].server_data.findIndex((episode) => episode.slug === requested)
-        if (episodeIndex >= 0) { targetServer = serverIndex; targetEpisode = episodeIndex; break }
-      }
-    }
-    setSelectedServer(targetServer); setSelectedEpisode(targetEpisode)
-    const deepLinkTarget = `${movie.slug}:${targetServer}:${targetEpisode}`
-    if (deepLinkRequestRef.current?.target !== deepLinkTarget) deepLinkRequestRef.current = { target: deepLinkTarget, requestId: crypto.randomUUID() }
-    void requestWatchAccess(targetServer, targetEpisode, deepLinkRequestRef.current.requestId).then((result) => {
-      if (!result.allowed) return
-      const episodeKey = watchPartyEpisodes.find((episode) => episode.serverIndex === targetServer && episode.episodeIndex === targetEpisode)?.slug
-        || watchPartyEpisodes.find((episode) => episode.serverIndex === targetServer && episode.episodeIndex === targetEpisode)?.id
-        || `${targetServer}:${targetEpisode}`
-      activeViewSessionRef.current = { episodeKey, requestId: deepLinkRequestRef.current!.requestId, gateCompleted: !result.affiliate }
-      setAffiliateGate(result.affiliate)
-      setShowPlayer(!result.affiliate)
-    })
-  }, [authLoading, episodes, requestWatchAccess, searchParams])
+    setSoloPlayback((current) => ({ ...current, episodeId: currentEpisode.id, currentTime: 0, isPlaying: false, revision: current.revision + 1, serverUpdatedAt: Date.now(), action: 'episode_change' }))
+  }, [currentEpisode, finalizePlayback])
 
   useEffect(() => {
     const onFullscreenChange = () => setPlayerFullscreen(document.fullscreenElement === playerContainerRef.current || pseudoFullscreen)
@@ -167,38 +232,33 @@ export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: s
 
   // Floating decorations step aside while something is playing.
   useEffect(() => {
-    const watching = showPlayer || Boolean(affiliateGate)
-    document.documentElement.dataset.cinemindWatching = String(watching)
+    document.documentElement.dataset.cinemindWatching = String(stageOpen)
     window.dispatchEvent(new Event('cinemind:watching-change'))
     return () => { delete document.documentElement.dataset.cinemindWatching; window.dispatchEvent(new Event('cinemind:watching-change')) }
-  }, [showPlayer, affiliateGate])
+  }, [stageOpen])
+
+  // The player takes the banner's place at the top. On a phone it is pinned, so only the first opening has to scroll.
+  const wasOpenRef = useRef(false)
+  useEffect(() => {
+    if (stageOpen && (!wasOpenRef.current || window.innerWidth >= 1024)) window.scrollTo({ top: 0, behavior: 'smooth' })
+    wasOpenRef.current = stageOpen
+  }, [selectedEpisode, selectedServer, stageOpen])
 
   useEffect(() => {
-    if (!showPlayer) return
-    const frame = requestAnimationFrame(() => playerContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
-    return () => cancelAnimationFrame(frame)
-  }, [selectedEpisode, selectedServer, showPlayer])
-
-  useEffect(() => {
-    if (!lightsOff && !theaterMode) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || document.fullscreenElement) return
-      setLightsOff(false)
-      setTheaterMode(false)
-    }
+    if (!lightsOff) return
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.fullscreenElement) setLightsOff(false) }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [lightsOff, theaterMode])
+  }, [lightsOff])
 
   useEffect(() => {
-    const immersive = playerFullscreen || pseudoFullscreen
     document.documentElement.dataset.cinemindImmersive = immersive ? 'true' : 'false'
     window.dispatchEvent(new CustomEvent('cinemind:immersive-change', { detail: immersive }))
     return () => {
       delete document.documentElement.dataset.cinemindImmersive
       window.dispatchEvent(new CustomEvent('cinemind:immersive-change', { detail: false }))
     }
-  }, [playerFullscreen, pseudoFullscreen])
+  }, [immersive])
 
   const toggleFullscreen = async () => {
     const container = playerContainerRef.current
@@ -208,125 +268,173 @@ export function MovieDetailPage({ slug, initialDetail, related = [] }: { slug: s
     try { await container.requestFullscreen() } catch { setPseudoFullscreen(true); setPlayerFullscreen(true) }
   }
 
-  const selectEpisode = async (serverIndex: number, episodeIndex: number, play = false) => {
-    const target = watchPartyEpisodes.find((episode) => episode.serverIndex === serverIndex && episode.episodeIndex === episodeIndex)
-    const episodeKey = target?.slug || target?.id || `${serverIndex}:${episodeIndex}`
-    const existingSession = activeViewSessionRef.current?.episodeKey === episodeKey ? activeViewSessionRef.current : null
-    const requestId = existingSession?.requestId || crypto.randomUUID()
-    setSelectedServer(serverIndex)
-    setSelectedEpisode(episodeIndex)
-    if (play || showPlayer) {
-      setShowPlayer(false)
-      setAffiliateGate(null)
-      const result = await requestWatchAccess(serverIndex, episodeIndex, requestId)
-      if (result.allowed) {
-        const affiliate = existingSession?.gateCompleted ? null : result.affiliate
-        activeViewSessionRef.current = { episodeKey, requestId, gateCompleted: existingSession?.gateCompleted || !affiliate }
-        setAffiliateGate(affiliate)
-        setShowPlayer(!affiliate)
-      }
-    }
+  /** Another version of the same episode, from the same second when it is already playing. */
+  const switchServer = (server: number) => {
+    const same = watchPartyEpisodes.find((item) => item.serverIndex === server && item.slug === currentEpisode?.slug)
+    const episode = same?.episodeIndex ?? 0
+    if (stageOpen) play(server, episode, same ? positionRef.current : 0)
+    else { setSelectedServer(server); setSelectedEpisode(episode) }
   }
 
-  const rating = movieScore(movie)?.value || 0
-  const content = decodeMovieContent(movie.content || 'Chưa có mô tả chi tiết cho phim này.')
-  const videoUrl = currentEpisode?.link_m3u8 || currentEpisode?.link_embed
-  const episodeCount = episodes?.reduce((sum, server) => sum + server.server_data.length, 0) || 0
+  const remember = (time: number, duration: number, reason: string) => {
+    if (!currentEpisode || !Number.isFinite(duration) || duration <= 0) return
+    analyticsDurationRef.current = duration
+    positionRef.current = time
+    const now = Date.now()
+    if (reason === 'timeupdate' && now - lastSavedAtRef.current < 10_000) return
+    lastSavedAtRef.current = now
+    void saveProgress({ movieSlug: movie.slug, movieTitle: movie.name, poster: getImageUrl(movie.poster_url), episodeId: currentEpisode.id, episodeName: currentEpisode.name, serverName: currentEpisode.serverName, currentTime: time, duration, percentage: Math.min(100, time / duration * 100), completed: time / duration >= 0.9 || duration - time < 120, source: 'solo', updatedAt: now, episodeKey: currentEpisode.episodeKey, sourceId: currentEpisode.sourceId })
+  }
+
+  const title = tidyTitle(movie.name)
+  const originalTitle = movie.origin_name && movie.origin_name !== movie.name ? movie.origin_name : ''
+  const score = movieScore(movie)
+  const content = decodeMovieContent(movie.content || '').trim()
+  const backdrop = stills[0] || getImageUrl(movie.thumb_url || movie.poster_url)
+  const isSeries = servers.some((server) => server.server_data.length > 1)
   const libraryMovie = { slug: movie.slug, title: movie.name, poster: getImageUrl(movie.poster_url), year: movie.year }
+  const playLabel = resume?.started ? `Xem tiếp${isSeries ? ` ${resume.episode.name}` : ''}` : resume && isSeries ? `Xem ${resume.episode.name}` : 'Xem ngay'
+  // Without a number it is only the unit: "phút/tập".
+  const runtime = /\d/.test(known(movie.time)) ? known(movie.time) : ''
+  const facts = [movie.year || '', runtime, TYPES[movie.type], episodeLabel(movie), known(movie.lang)].filter(Boolean)
+  const details = ([
+    ['Đạo diễn', movie.director?.filter(known).join(', ')],
+    ['Quốc gia', movie.country?.map((item) => item.name).join(', ')],
+    ['Năm', movie.year > 0 ? String(movie.year) : ''],
+    ['Thời lượng', runtime],
+    ['Số tập', isSeries ? known(movie.episode_total) : ''],
+    ['Tiếng', known(movie.lang)],
+    ['Hình ảnh', movie.quality === 'CAM' ? 'Bản quay lén, hình và tiếng kém' : movie.quality],
+  ] as Array<[string, string | undefined]>).filter(([, value]) => value)
+  const partyButton = servers.length > 0 && <Button size="lg" variant="glass" className="h-12 rounded-full px-6" onClick={() => setPartyOpen(true)}><Users className="h-5 w-5" aria-hidden />Xem chung</Button>
+  const factLine = <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-fg-secondary">{score && <span className="inline-flex items-center gap-1.5 font-bold text-fg"><Star className="h-4 w-4 fill-rating text-rating" aria-hidden />{score.value.toFixed(1)} <span className="font-medium text-fg-secondary">{score.source}</span></span>}{facts.map((fact) => <span key={fact}>{fact}</span>)}</p>
 
   return (
-    <div className="min-w-0 max-w-full overflow-x-clip bg-bg pb-14">
+    <div className="min-w-0 max-w-full overflow-x-clip">
       {lightsOff && <button type="button" aria-label="Bật đèn trở lại" onClick={() => setLightsOff(false)} className="fixed inset-0 z-[60] cursor-default bg-black/90" />}
-      <section className="relative min-h-[520px] overflow-hidden bg-bg lg:min-h-[600px]">
-        <MovieImage src={getImageUrl(movie.thumb_url || movie.poster_url)} alt="" fill priority quality={72} sizes="100vw" className="object-cover object-top" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_35%,transparent_0%,rgba(8,9,17,.24)_34%,rgba(8,9,17,.94)_88%)]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/75 to-bg/20" />
-        <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-black/20" />
-        <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-bg to-transparent" />
 
-        <div className="relative mx-auto flex min-h-[520px] max-w-shell items-end gap-8 px-4 pb-10 pt-10 sm:px-6 lg:min-h-[600px] lg:items-center lg:px-8 xl:gap-11">
-          <div className="relative hidden aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-surface-2 shadow-[0_30px_80px_rgba(0,0,0,.55)] md:block xl:w-60">
-            <MovieImage src={getImageUrl(movie.poster_url)} alt={movie.name} fallbackLabel={movie.name} fill sizes="240px" className="object-cover" />
-            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 to-transparent" />
-            {rating > 0 && <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-rating px-3 py-1.5 text-xs font-black text-black shadow-lg"><Star className="h-3.5 w-3.5 fill-current" /> {rating.toFixed(1)}</span>}
+      {stageOpen ? (
+        <>
+          {/* Pinned under the header on phones. Not while full screen: a pinned box would trap the picture below the header. */}
+          <div className={cn('bg-black', !immersive && (lightsOff ? 'relative z-[70]' : 'sticky top-16 z-30 lg:static'))}>
+            {/* This box stays while episodes change, so full screen survives "next episode". */}
+            <div ref={playerContainerRef} className={cn('player-stage bg-black', immersive && 'watch-party-pseudo-fullscreen h-[100dvh]')}>
+              {showPlayer && shownEpisode ? (
+                <SyncedHlsPlayer
+                  poster={imageLoader({ src: backdrop, width: 1280 })}
+                  episode={shownEpisode}
+                  initialTime={startAt}
+                  previousEpisode={previousEpisode?.linkM3u8 ? previousEpisode : undefined}
+                  nextEpisode={nextEpisode?.linkM3u8 ? nextEpisode : undefined}
+                  playback={soloPlayback}
+                  isHost
+                  isConnected
+                  clockOffset={0}
+                  reactions={[]}
+                  roomStatus="active"
+                  standalone
+                  allowIframeFallback
+                  autoNextEnabled={autoNext}
+                  isFullscreen={playerFullscreen}
+                  fillContainer={immersive}
+                  onRequestServerChange={servers.length > 1 ? () => switchServer((selectedServer + 1) % servers.length) : undefined}
+                  onToggleFullscreen={() => void toggleFullscreen()}
+                  onToggleAutoNext={() => setAutoNext((value) => !value)}
+                  onPreviousEpisode={previousEpisode?.linkM3u8 ? () => play(selectedServer, previousEpisode.episodeIndex) : undefined}
+                  onNextEpisode={nextEpisode?.linkM3u8 ? () => play(selectedServer, nextEpisode.episodeIndex) : undefined}
+                  onPlaybackUpdate={(payload) => {
+                    setSoloPlayback((current) => ({ ...current, ...payload, revision: current.revision + 1, serverUpdatedAt: Date.now(), updatedBy: 'solo' }))
+                    if (payload.action !== 'play') void trackPlayback({ action: payload.action, position: payload.currentTime, duration: analyticsDurationRef.current, isPlaying: payload.isPlaying })
+                  }}
+                  onActualPlaying={(position, duration) => { analyticsDurationRef.current = duration; void trackPlayback({ action: 'playing', position, duration, isPlaying: true }) }}
+                  onPlaybackEnded={() => void finalizePlayback()}
+                  onFallbackEmbedActiveChange={setEmbedActive}
+                  onProgress={remember}
+                />
+              ) : affiliateGate ? (
+                <AffiliateInterstitial creative={affiliateGate} onContinue={() => { if (activeViewSessionRef.current) activeViewSessionRef.current.gateCompleted = true; setAffiliateGate(null); setShowPlayer(true) }} />
+              ) : watchAccessState === 'denied' ? (
+                <StageMessage icon={<LockKeyhole className="h-8 w-8" aria-hidden />} title="Hôm nay bạn đã xem hết lượt" actions={<><Button asChild variant="play" className="h-11 rounded-full px-6"><Link href="/pricing">Xem gói nâng cấp</Link></Button><Button asChild variant="glass" className="h-11 rounded-full px-6"><Link href="/redeem">Nhập mã vé</Link></Button></>}>
+                  <p>{watchAccessError}</p>
+                  {watchUsage && <p className="mt-1">Đã xem {watchUsage.moviesUsed}/{watchUsage.moviesLimit} phim. Lượt mới có lúc {new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' }).format(watchUsage.resetsAt)}.</p>}
+                </StageMessage>
+              ) : watchAccessState === 'error' ? (
+                <div role="alert" className="h-full"><StageMessage icon={<Info className="h-8 w-8" aria-hidden />} title="Chưa mở được phim" actions={<Button variant="play" className="h-11 rounded-full px-6" onClick={() => play(selectedServer, selectedEpisode, startAt)}>Thử lại</Button>}>{watchAccessError}</StageMessage></div>
+              ) : (
+                <StageMessage icon={<Loader2 className="h-8 w-8 animate-spin" aria-hidden />} title="Đang mở phim…" />
+              )}
+            </div>
           </div>
 
-          <div className="min-w-0 w-full max-w-4xl">
-            <nav aria-label="Đường dẫn" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-fg-muted"><Link href="/" className="hover:text-fg">Trang chủ</Link><span aria-hidden>/</span>{movie.category?.[0] && <><Link href={`/genre/${movie.category[0].slug}`} className="hover:text-fg">{movie.category[0].name}</Link><span aria-hidden>/</span></>}<span aria-current="page" className="max-w-full truncate text-fg-secondary">{movie.name}</span></nav>
-            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-black text-fg">
-              <span className="rounded-lg bg-accent px-2.5 py-1.5">{movie.quality || 'HD'}</span>
-              {movie.lang && <span className="rounded-lg border border-white/20 bg-black/30 px-2.5 py-1.5 backdrop-blur-md">{movie.lang}</span>}
-              {movie.episode_current && <span className="rounded-lg border border-white/20 bg-black/30 px-2.5 py-1.5 backdrop-blur-md">{movie.episode_current}</span>}
-              {rating > 0 && <span className="inline-flex items-center gap-1 rounded-lg bg-rating px-2.5 py-1.5 text-black md:hidden"><Star className="h-3.5 w-3.5 fill-current" />{rating.toFixed(1)}</span>}
+          <div className="page-shell flex flex-wrap items-start justify-between gap-x-8 gap-y-4 pt-5">
+            <div className="min-w-0 space-y-1.5">
+              <h1 className="text-title-1 text-fg">{title}</h1>
+              {isSeries && currentEpisode && <p className="font-semibold text-accent-soft">{currentEpisode.name}</p>}
+              {factLine}
+              {resolvedPlan === 'normal' && watchUsage && <p className="text-sm text-fg-muted">Hôm nay đã xem {watchUsage.moviesUsed}/{watchUsage.moviesLimit} phim. <Link href="/pricing" className="font-semibold text-accent-soft hover:underline">Xem không giới hạn</Link></p>}
             </div>
-
-            <h1 className="text-display max-w-4xl text-fg drop-shadow-2xl"><TitleText text={movie.name} otherText={movie.origin_name} image={imageLoader({ src: getImageUrl(movie.thumb_url || movie.poster_url), width: 1080 })} /></h1>
-            {movie.origin_name && <p className="mt-3 text-lg font-medium text-fg-secondary sm:text-2xl">{movie.origin_name}</p>}
-
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-fg-secondary">
-              {movie.year && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-accent-soft" />{movie.year}</span>}
-              {movie.time && <span className="inline-flex items-center gap-1.5"><Clock3 className="h-4 w-4 text-accent-soft" />{movie.time}</span>}
-              {movie.type && <span className="inline-flex items-center gap-1.5"><Clapperboard className="h-4 w-4 text-accent-soft" />{movie.type === 'single' ? 'Phim lẻ' : movie.type === 'series' ? 'Phim bộ' : 'Hoạt hình'}</span>}
+            <div className="flex flex-wrap items-center gap-2">
+              {nextEpisode && <Button variant="play" className="h-12 rounded-full px-6" onClick={() => play(selectedServer, nextEpisode.episodeIndex)}><SkipForward className="h-5 w-5" aria-hidden />{nextEpisode.name}</Button>}
+              {partyButton}
+              <Button size="lg" variant="glass" aria-pressed={lightsOff} className="hidden h-12 rounded-full px-6 lg:inline-flex" onClick={() => setLightsOff((value) => !value)}>{lightsOff ? <Lightbulb className="h-5 w-5" aria-hidden /> : <LightbulbOff className="h-5 w-5" aria-hidden />}{lightsOff ? 'Bật đèn' : 'Tắt đèn'}</Button>
+              <MovieLibraryActions movie={libraryMovie} />
             </div>
-
-            <p className="mt-5 line-clamp-3 max-w-3xl text-sm leading-7 text-fg-secondary sm:text-base">{content}</p>
-            <div className="mt-4 flex flex-wrap gap-2">{movie.category?.slice(0, 5).map((item) => <Link key={item.slug} href={`/genre/${item.slug}`} className="rounded-full border border-white/12 bg-white/[0.055] px-3 py-1.5 text-xs font-semibold text-fg-secondary backdrop-blur-md hover:border-accent/40 hover:text-accent-soft">{item.name}</Link>)}</div>
-
-            <div className="mt-7 grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
-              {episodes?.length > 0 && <Button size="lg" onClick={() => selectEpisode(selectedServer, selectedEpisode, true)} variant="play" className="h-12 w-full rounded-full px-5 sm:w-auto sm:px-7"><Play className="h-5 w-5 fill-current" /> Xem ngay</Button>}
-              {episodes?.length > 0 && <CreateWatchPartyDialog movieSlug={movie.slug} movieTitle={movie.name} movieOriginalTitle={movie.origin_name} moviePoster={movie.poster_url ? getImageUrl(movie.poster_url) : undefined} movieYear={movie.year >= 1888 ? movie.year : undefined} movieDuration={movie.time} movieType={movie.type} movieGenres={movie.category?.slice(0, 5).map((item) => item.name)} movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={rating} movieVideoUrl={videoUrl} episodes={watchPartyEpisodes} initialEpisodeId={currentHlsEpisode?.id}><Button size="lg" variant="glass" className="h-12 w-full rounded-full px-4 sm:w-auto sm:px-6"><Users className="h-5 w-5" /> Xem chung</Button></CreateWatchPartyDialog>}
-              {movie.trailer_url && <Button asChild size="lg" variant="glass" className="h-12 w-full rounded-full px-5 sm:w-auto sm:px-6"><a href={movie.trailer_url} target="_blank" rel="noopener noreferrer"><Film className="h-5 w-5" /> Trailer</a></Button>}
-            </div>
-            <div className="mt-4 [&_button]:rounded-full [&_button]:border-white/20 [&_button]:bg-black/20 [&_button]:text-fg-secondary [&_button]:backdrop-blur-md [&_button:hover]:bg-white/10"><MovieLibraryActions movie={libraryMovie} compact /></div>
           </div>
-        </div>
-      </section>
+        </>
+      ) : (
+        <section className="relative grid min-h-[600px] overflow-hidden lg:min-h-[640px]">
+          <MovieImage src={backdrop} alt="" fill priority quality={72} sizes="100vw" className="object-cover object-top" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-bg via-bg/70 to-bg/10 lg:block" />
+          <div className="absolute inset-0 bg-gradient-to-t from-bg from-25% via-bg/80 via-55% to-black/10 lg:from-0% lg:via-transparent lg:via-60%" />
 
-      <div className="relative z-10 mx-auto -mt-4 max-w-shell space-y-8 px-4 sm:px-6 lg:px-8">
-        {watchAccessState === 'checking' && <div className="flex items-center justify-center gap-2 rounded-2xl border border-accent/20 bg-accent/[0.07] p-4 text-sm text-accent-soft"><Loader2 className="h-4 w-4 animate-spin" />Đang kiểm tra quyền xem của tài khoản…</div>}
-        {watchAccessState === 'error' && <section role="alert" className="flex flex-col gap-4 rounded-2xl border border-warn/25 bg-warn/10 p-5 sm:flex-row sm:items-center"><Info className="h-6 w-6 shrink-0 text-warn" /><div className="min-w-0 flex-1"><h2 className="font-semibold text-fg">Chưa kiểm tra được quyền xem</h2><p className="mt-1 text-sm text-fg-secondary">{watchAccessError || 'Kết nối kiểm tra quyền xem bị gián đoạn.'} Vui lòng thử lại.</p></div><Button onClick={() => void selectEpisode(selectedServer, selectedEpisode, true)}>Thử lại</Button></section>}
-        {watchAccessState === 'denied' && watchAccessError && <section className="flex flex-col gap-4 rounded-2xl border border-warn/25 bg-warn/10 p-5 sm:flex-row sm:items-center"><LockKeyhole className="h-6 w-6 shrink-0 text-warn" /><div className="min-w-0 flex-1"><h2 className="font-semibold text-fg">Tập phim đang bị khóa</h2><p className="mt-1 text-sm text-fg-secondary">{watchAccessError}</p>{watchUsage && <p className="mt-2 text-xs font-medium text-warn">Đã dùng {watchUsage.moviesUsed}/{watchUsage.moviesLimit} phim hôm nay · {watchUsage.episodesUsed}/{watchUsage.episodesLimit} tập trong phim này · đặt lại lúc {new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }).format(watchUsage.resetsAt)}</p>}</div><div className="flex gap-2">{!user && <Button asChild variant="outline"><Link href={`/login?returnUrl=${encodeURIComponent(`/movie/${movie.slug}?watch=1`)}`}>Đăng nhập</Link></Button>}<Button asChild><Link href="/pricing">Xem gói nâng cấp</Link></Button></div></section>}
-        {watchAccessState === 'allowed' && resolvedPlan && <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-xs text-fg-secondary"><span>{resolvedPlan === 'normal' && watchUsage ? `${watchUsage.moviesUsed}/${watchUsage.moviesLimit} phim hôm nay · ${watchUsage.episodesUsed}/${watchUsage.episodesLimit} tập trong phim này` : 'Gói hiện tại được xem không giới hạn'}</span>{resolvedPlan === 'normal' && <Link href="/pricing" className="font-semibold text-accent-soft hover:underline">Nâng cấp để xem không giới hạn</Link>}</div>}
-        {affiliateGate && currentEpisode && <section className="overflow-hidden rounded-3xl border border-white/10 bg-black shadow-[0_30px_90px_rgba(0,0,0,.55)]"><AffiliateInterstitial creative={affiliateGate} onContinue={() => { if (activeViewSessionRef.current) activeViewSessionRef.current.gateCompleted = true; setAffiliateGate(null); setShowPlayer(true) }} /><div className="border-t border-white/10 bg-surface-1 p-4"><p className="font-bold text-fg">Sắp xem: {currentEpisode.name}</p><p className="mt-1 text-xs text-fg-muted">Phim bắt đầu khi bạn bấm Tiếp tục xem.</p></div></section>}
-        {showPlayer && currentEpisode && currentHlsEpisode && (
-          <section className={cn('overflow-hidden rounded-3xl border border-white/10 bg-black shadow-[0_30px_90px_rgba(0,0,0,.55)]', (lightsOff || theaterMode) && 'relative z-[70]', theaterMode && 'left-1/2 w-screen -translate-x-1/2 rounded-none border-x-0 sm:w-[min(100vw,1800px)] sm:rounded-3xl sm:border-x')}>
-            <div ref={playerContainerRef} className={cn('relative w-full bg-black', (pseudoFullscreen || playerFullscreen) && 'watch-party-pseudo-fullscreen h-[100dvh]')}>
-              <SyncedHlsPlayer poster={getImageUrl(movie.thumb_url || movie.poster_url)} onRequestServerChange={() => { if (!episodes?.length) return; const next = (selectedServer + 1) % episodes.length; void selectEpisode(next, 0, true) }} episode={currentHlsEpisode} previousEpisode={previousHlsEpisode} nextEpisode={nextHlsEpisode} playback={soloPlayback} isHost isConnected clockOffset={0} reactions={[]} roomStatus="active" standalone allowIframeFallback autoNextEnabled={autoNext} isFullscreen={playerFullscreen} fillContainer={playerFullscreen || pseudoFullscreen} onToggleFullscreen={() => void toggleFullscreen()} onToggleAutoNext={() => setAutoNext((value) => !value)} onPreviousEpisode={previousHlsEpisode ? () => selectEpisode(selectedServer, previousHlsEpisode.episodeIndex, true) : undefined} onNextEpisode={nextHlsEpisode ? () => selectEpisode(selectedServer, nextHlsEpisode.episodeIndex, true) : undefined} onPlaybackUpdate={(payload) => { setSoloPlayback((current) => ({ ...current, ...payload, revision: current.revision + 1, serverUpdatedAt: Date.now(), updatedBy: 'solo' })); if (payload.action !== 'play') void trackPlayback({ action: payload.action, position: payload.currentTime, duration: analyticsDurationRef.current, isPlaying: payload.isPlaying }) }} onActualPlaying={(position, duration) => { analyticsDurationRef.current = duration; void trackPlayback({ action: 'playing', position, duration, isPlaying: true }) }} onPlaybackEnded={() => void finalizePlayback()} onFallbackEmbedActiveChange={setEmbedActive} onProgress={(time, duration, reason) => { if (!Number.isFinite(duration) || duration <= 0) return; analyticsDurationRef.current = duration; const now = Date.now(); if (reason === 'timeupdate' && now - lastSavedAtRef.current < 10_000) return; lastSavedAtRef.current = now; void saveProgress({ movieSlug: movie.slug, movieTitle: movie.name, poster: getImageUrl(movie.poster_url), episodeId: currentHlsEpisode.id, episodeName: currentHlsEpisode.name, serverName: currentHlsEpisode.serverName, currentTime: time, duration, percentage: Math.min(100, time / duration * 100), completed: time / duration >= 0.9 || duration - time < 120, source: 'solo', updatedAt: now, episodeKey: currentHlsEpisode.episodeKey, sourceId: currentHlsEpisode.sourceId }) }} />
+          <div className="page-shell relative flex items-end gap-10 pb-10 pt-24 lg:items-center">
+            <div className="relative hidden aspect-[2/3] w-56 shrink-0 overflow-hidden rounded-lg bg-surface-2 shadow-raised ring-1 ring-white/15 md:block xl:w-64">
+              <MovieImage src={getImageUrl(movie.poster_url)} alt={title} fallbackLabel={title} fill sizes="260px" className="object-cover" />
             </div>
-            <div className="flex flex-col gap-3 border-t border-white/10 bg-surface-1 p-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="font-bold text-fg">Đang xem: {currentEpisode.name}</p><p className="mt-1 text-xs text-fg-muted">{episodes[selectedServer]?.server_name}</p></div><div className="flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant="outline" aria-pressed={lightsOff} onClick={() => setLightsOff((value) => !value)} className="border-white/15 bg-white/[0.035] text-fg-secondary hover:bg-white/10">{lightsOff ? <Lightbulb className="h-4 w-4" /> : <LightbulbOff className="h-4 w-4" />}{lightsOff ? 'Bật đèn' : 'Tắt đèn'}</Button><Button type="button" size="sm" variant="outline" aria-pressed={theaterMode} onClick={() => setTheaterMode((value) => !value)} className="border-white/15 bg-white/[0.035] text-fg-secondary hover:bg-white/10"><RectangleHorizontal className="h-4 w-4" />{theaterMode ? 'Thu gọn' : 'Chiếu rạp'}</Button><MovieLibraryActions movie={libraryMovie} /></div></div>
-          </section>
-        )}
 
-        <section className="overflow-hidden rounded-3xl border border-white/[0.09] bg-gradient-to-b from-surface-1 to-bg shadow-[0_24px_70px_rgba(0,0,0,.22)]">
-          <div className="flex gap-2 overflow-x-auto border-b border-white/[0.08] bg-black/10 p-2.5" role="tablist" aria-label="Thông tin phim">
-            <TabButton active={tab === 'episodes'} onClick={() => setTab('episodes')} icon={ListVideo} badge={episodeCount}>Tập phim</TabButton>
-            <TabButton active={tab === 'info'} onClick={() => setTab('info')} icon={Info}>Thông tin</TabButton>
-            <TabButton active={tab === 'reviews'} onClick={() => setTab('reviews')} icon={MessageSquareText}>Đánh giá</TabButton>
-          </div>
+            <div className="w-full min-w-0 max-w-3xl">
+              <h1 className="text-display text-fg"><TitleText text={title} otherText={movie.origin_name} image={imageLoader({ src: backdrop, width: 1080 })} /></h1>
+              {originalTitle && <p className="mt-2 text-base font-medium text-fg-secondary sm:text-xl">{originalTitle}</p>}
+              <div className="mt-4">{factLine}</div>
+              {content && <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{content}</p>}
 
-          {tab === 'episodes' && (
-            <div className="p-5 sm:p-7">
-              <div className="flex flex-col gap-4 border-b border-white/[0.07] pb-6 sm:flex-row sm:items-center sm:justify-between">
-                <div><h2 className="text-lg font-black text-fg">Chọn máy chủ</h2><p className="mt-1 text-sm text-fg-muted">Chọn nguồn phát phù hợp, sau đó bấm vào tập muốn xem.</p></div>
-                <div className="flex flex-wrap gap-2">{episodes.map((server, index) => <button key={`${server.server_name}-${index}`} type="button" onClick={() => { if (showPlayer || affiliateGate) void selectEpisode(index, 0, true); else { setSelectedServer(index); setSelectedEpisode(0) } }} className={`min-h-10 rounded-xl border px-4 text-sm font-bold transition-colors ${selectedServer === index ? 'border-accent/60 bg-gradient-to-r from-accent/25 to-accent-strong/20 text-accent-soft shadow-[0_0_0_3px_hsl(var(--accent)/.06)]' : 'border-white/10 bg-black/15 text-fg-secondary hover:border-white/20 hover:text-fg'}`}>{server.server_name}<span className="ml-2 text-xs opacity-60">{server.server_data.length} tập</span></button>)}</div>
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                {servers.length > 0 ? <Button size="lg" variant="play" className="h-12 rounded-full px-8" onClick={() => play(selectedServer, selectedEpisode)}>{wanted && authLoading ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Play className="h-5 w-5 fill-current" aria-hidden />}{playLabel}</Button> : <p className="text-sm font-semibold text-fg-secondary">Phim chưa có bản xem.</p>}
+                {partyButton}
+                {movie.trailer_url && <Button asChild size="lg" variant="glass" className="h-12 rounded-full px-6"><a href={movie.trailer_url} target="_blank" rel="noopener noreferrer"><Film className="h-5 w-5" aria-hidden />Trailer</a></Button>}
+                <MovieLibraryActions movie={libraryMovie} />
               </div>
-              <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">{episodes[selectedServer]?.server_data.map((episode, index) => <button key={`${episode.slug}-${index}`} type="button" onClick={() => selectEpisode(selectedServer, index, showPlayer || Boolean(affiliateGate))} className={`group flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold transition-[color,background-color,border-color] ${selectedEpisode === index ? 'border-accent/60 bg-gradient-to-br from-accent/25 to-accent-strong/20 text-fg' : 'border-white/[0.09] bg-black/20 text-fg-secondary hover:border-accent/30 hover:bg-accent/[0.07] hover:text-fg'}`}><PlayCircle className={`h-4 w-4 ${selectedEpisode === index ? 'text-accent-soft' : 'text-fg-muted group-hover:text-accent-soft'}`} />{episode.name}</button>)}</div>
             </div>
-          )}
+          </div>
+        </section>
+      )}
 
-          {tab === 'info' && <div className="grid grid-cols-1 gap-6 p-5 sm:p-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]"><article className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 sm:p-6"><div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent-soft"><Clapperboard className="h-4 w-4" /></span><h2 className="text-xl font-black text-fg">Nội dung phim</h2></div><p className="mt-5 leading-7 text-fg-secondary">{content}</p>{movie.actor?.length ? <div className="mt-7 border-t border-white/[0.07] pt-5"><h3 className="font-bold text-fg">Diễn viên</h3><ul className="mt-3 flex flex-wrap gap-2">{movie.actor.filter((name) => name && name !== 'Đang cập nhật').slice(0, 16).map((name) => <li key={name}><Link href={`/search?keyword=${encodeURIComponent(name)}`} className="inline-flex min-h-9 items-center rounded-full border border-white/10 bg-white/5 px-3 text-sm text-fg-secondary hover:border-accent/50 hover:text-fg">{name}</Link></li>)}</ul></div> : null}</article><dl className="overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5 text-sm">{[['Trạng thái', movie.episode_current], ['Định dạng', movie.quality], ['Năm', String(movie.year)], ['Thời lượng', movie.time], ['Đạo diễn', movie.director?.join(', ') || 'Đang cập nhật'], ['Quốc gia', movie.country?.map((item) => item.name).join(', ')], ['Thể loại', movie.category?.map((item) => item.name).join(', ')]].map(([label, value]) => <div key={label} className="grid grid-cols-[100px_1fr] gap-4 border-b border-white/[0.06] py-3.5 first:pt-0 last:border-0 last:pb-0"><dt className="text-fg-muted">{label}</dt><dd className="font-medium text-fg-secondary">{value}</dd></div>)}</dl></div>}
+      <div className="page-shell mt-10 space-y-12">
+        {isSeries
+          ? <EpisodeList servers={servers} server={selectedServer} episode={selectedEpisode} seen={seen} onServer={switchServer} onPick={(episode) => play(selectedServer, episode)} />
+          : servers.length > 1 && <section className="flex flex-wrap items-center gap-4"><h2 className="text-title-2 text-fg">Phiên bản</h2><VersionPicker servers={servers} selected={selectedServer} onSelect={switchServer} /></section>}
 
-          {tab === 'reviews' && <div className="p-4 sm:p-7"><MovieSocialPanel movie={libraryMovie} /></div>}
+        <section className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16">
+          <div>
+            <h2 className="text-title-2 text-fg">Nội dung phim</h2>
+            <p className="mt-3 max-w-3xl text-base leading-7 text-fg-secondary">{content || 'Phim này chưa có phần giới thiệu.'}</p>
+            {movie.category?.length > 0 && <ul className="mt-5 flex flex-wrap gap-2">{movie.category.map((item) => <li key={item.slug}><Link href={`/genre/${item.slug}`} className="inline-flex min-h-9 items-center rounded-full border border-border px-4 text-sm font-medium text-fg-secondary transition-colors hover:border-accent/50 hover:text-fg">{item.name}</Link></li>)}</ul>}
+          </div>
+          <dl className="divide-y divide-border text-sm">
+            {details.map(([label, value]) => <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-4 py-3 first:pt-0"><dt className="text-fg-muted">{label}</dt><dd className="font-medium text-fg-secondary">{value}</dd></div>)}
+          </dl>
         </section>
 
-        <MovieSection title="Phim liên quan" subtitle={movie.category?.[0] ? `Cùng thể loại ${movie.category[0].name}` : undefined} href={movie.category?.[0] ? `/genre/${movie.category[0].slug}` : undefined} movies={related} />
+        <CastRow cast={cast} />
+        <StillsRow stills={stills} title={title} />
+        <div ref={reviewsRef} className="min-h-40">{reviewsOpen && <MovieSocialPanel movie={libraryMovie} />}</div>
+        <MovieSection title="Có thể bạn cũng thích" movies={related} />
       </div>
+
+      {wanted && !authLoading && !user && <AuthDialog defaultOpen reason={`Đăng nhập miễn phí để xem ${title}.`} onDismiss={() => setWanted(null)} />}
+      {partyOpen && <CreateWatchPartyDialog onClose={() => setPartyOpen(false)} movieSlug={movie.slug} movieTitle={movie.name} movieOriginalTitle={movie.origin_name} moviePoster={movie.poster_url ? getImageUrl(movie.poster_url) : undefined} movieYear={movie.year >= 1888 ? movie.year : undefined} movieDuration={movie.time} movieType={movie.type} movieGenres={movie.category?.slice(0, 5).map((item) => item.name)} movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={score?.value} movieVideoUrl={currentEpisode?.linkM3u8 || currentEpisode?.linkEmbed} episodes={watchPartyEpisodes} initialEpisodeId={currentEpisode?.id} />}
     </div>
   )
-}
-
-function TabButton({ active, onClick, children, icon: Icon, badge }: { active: boolean; onClick: () => void; children: React.ReactNode; icon: typeof Info; badge?: number }) {
-  return <button type="button" role="tab" aria-selected={active} onClick={onClick} className={`flex min-h-12 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors ${active ? 'bg-gradient-to-r from-accent/25 to-accent-strong/20 text-accent-soft shadow-[inset_0_0_0_1px_hsl(var(--accent)/.2)]' : 'text-fg-muted hover:bg-white/[0.04] hover:text-fg'}`}><Icon className="h-4 w-4" />{children}{badge !== undefined && <span className={`rounded-full px-2 py-0.5 text-xs ${active ? 'bg-accent/15 text-accent-soft' : 'bg-white/[0.05] text-fg-muted'}`}>{badge}</span>}</button>
 }
 
 function decodeMovieContent(value: string) {

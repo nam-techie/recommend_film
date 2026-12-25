@@ -261,6 +261,7 @@
 .movie-rail > * { scroll-snap-align: start; }
 .movie-rail-wide { grid-auto-columns: 76vw; }
 .movie-rail-ranked { grid-auto-columns: 54vw; }
+.movie-rail.movie-rail-cast { grid-auto-columns: 7rem; }
 
 @media (min-width: 640px) {
   .hero-shell { min-height: 620px; }
@@ -322,6 +323,16 @@
   background-clip: text;
   /* Chỗ cho nét cuối: chữ tô nền bị cắt đúng ở mép hộp. */
   padding-right: 0.06em;
+}
+
+/* Cao vừa phần màn hình còn trống dưới header, nên bấm xem là thấy trọn khung phim cùng tên phim. */
+.player-stage {
+  margin-inline: auto;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .player-stage { width: min(100%, calc((100dvh - 11rem) * 16 / 9)); }
 }
 
 /* Chỉ hoãn render các section nằm sâu dưới trang. Áp cho mọi section như trước

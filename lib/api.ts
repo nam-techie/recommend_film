@@ -180,6 +180,9 @@ export function episodeLabel({ episode_current = '', quality }: Pick<Movie, 'epi
   return episode_current.replace(/^hoàn tất\s*\((\d+)\/\1\)$/i, 'Đủ $1 tập')
 }
 
+/** The provider writes "Tên phim ( Phần 3 )". */
+export const tidyTitle = (name: string) => name.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')
+
 // How long an answer is reused, in seconds. Lists change with every new episode; names, stills and casts hardly ever.
 const LISTS = 900
 const DAY = 86_400
@@ -241,7 +244,7 @@ export async function fetchMovieDetail(slug: string, options: { signal?: AbortSi
   try {
     const response = await fetch(buildApiUrl(`/phim/${slug}`), {
       signal: options.signal,
-      next: { revalidate: 600 } // Cache for 10 minutes
+      next: { revalidate: LISTS }
     })
     if (!response.ok) throw Object.assign(new Error('Failed to fetch movie detail'), { status: response.status })
     return await response.json()

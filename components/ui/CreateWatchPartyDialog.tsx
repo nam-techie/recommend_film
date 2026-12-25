@@ -18,7 +18,9 @@ import { PLAN_CAPABILITIES } from '@/lib/monetization'
 import { CINEMA_REGULAR_SEATS, CINEMA_VIP_SEATS } from '@/lib/cinema-layout'
 
 interface Props {
-  children: ReactNode
+  /** The button that opens it. Leave out to show the dialog right away. */
+  children?: ReactNode
+  onClose?: () => void
   movieSlug: string
   movieTitle: string
   movieOriginalTitle?: string
@@ -35,11 +37,11 @@ interface Props {
   initialEpisodeId?: string
 }
 
-export function CreateWatchPartyDialog({ children, movieSlug, movieTitle, movieOriginalTitle, moviePoster, movieYear, movieDuration, movieType, movieGenres, movieQuality, movieLanguage, movieRating, movieVideoUrl, episodes = [], initialEpisodeId }: Props) {
+export function CreateWatchPartyDialog({ children, onClose, movieSlug, movieTitle, movieOriginalTitle, moviePoster, movieYear, movieDuration, movieType, movieGenres, movieQuality, movieLanguage, movieRating, movieVideoUrl, episodes = [], initialEpisodeId }: Props) {
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const { entitlement, loading: entitlementLoading } = useEntitlement()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!children)
   const [roomName, setRoomName] = useState('')
   const [accessMode, setAccessMode] = useState<WatchPartyAccessMode>('link_only')
   const [password, setPassword] = useState('')
@@ -90,7 +92,7 @@ export function CreateWatchPartyDialog({ children, movieSlug, movieTitle, movieO
     finally { setIsCreating(false) }
   }
 
-  return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger asChild>{children}</DialogTrigger><DialogContent className="border-white/10 bg-surface-1 sm:max-w-lg">
+  return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) onClose?.() }}>{children && <DialogTrigger asChild>{children}</DialogTrigger>}<DialogContent className="border-white/10 bg-surface-1 sm:max-w-lg">
     <DialogHeader><DialogTitle className="flex items-center gap-2 text-fg"><Users className="h-5 w-5 text-accent-strong" />Tạo phòng xem chung</DialogTitle><DialogDescription>CinePass Plus tạo phòng bằng link tối đa {PLAN_CAPABILITIES.premium.roomMaxMembers} người. CinePass Ultra mở mọi chế độ, tối đa {PLAN_CAPABILITIES.ultra.roomMaxMembers} người: {CINEMA_REGULAR_SEATS} ghế thường + {CINEMA_VIP_SEATS} ghế VIP.</DialogDescription></DialogHeader>
     <div className="space-y-5">
       <div className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-3">{moviePoster && <img src={moviePoster} alt="" className="h-20 w-14 rounded object-cover" />}<div><p className="font-semibold text-fg">{movieTitle}</p><p className="text-sm text-fg-secondary">{selected?.name} · {selected?.serverName}</p><Badge className={`mt-2 ${limited ? 'bg-rating/70' : 'bg-ok/70'}`}>{limited ? 'Đồng bộ giới hạn' : 'Đồng bộ đầy đủ'}</Badge></div></div>

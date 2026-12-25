@@ -12,7 +12,7 @@ import { FcGoogle } from 'react-icons/fc'
 
 type AuthMode = 'login' | 'register' | 'forgot'
 
-export function AuthPanel({ initialMode = 'login', compact = false, onAuthenticated }: { initialMode?: AuthMode; compact?: boolean; onAuthenticated?: () => void }) {
+export function AuthPanel({ initialMode = 'login', compact = false, reason, onAuthenticated }: { initialMode?: AuthMode; compact?: boolean; reason?: string; onAuthenticated?: () => void }) {
   const { configured, loading: authLoading, registerWithEmail, resetPassword, signInWithEmail, signInWithGoogle } = useAuth()
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const [name, setName] = useState('')
@@ -63,7 +63,7 @@ export function AuthPanel({ initialMode = 'login', compact = false, onAuthentica
     <div className="mb-6 text-center">
       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent-soft"><ShieldCheck className="h-6 w-6" /></div>
       <h1 className="text-title-1">{mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản CineMind' : 'Đặt lại mật khẩu'}</h1>
-      <p className="mt-2 text-sm text-fg-secondary">{mode === 'forgot' ? 'Nhập email để nhận hướng dẫn khôi phục.' : 'Lưu phim, đồng bộ lịch sử và kết nối với bạn xem.'}</p>
+      <p className="mt-2 text-sm text-fg-secondary">{mode === 'forgot' ? 'Nhập email để nhận hướng dẫn đặt lại.' : reason || 'Lưu phim, xem tiếp đúng chỗ và xem cùng bạn bè.'}</p>
     </div>
 
     {mode !== 'forgot' && <div className="mb-5 grid grid-cols-2 rounded-xl bg-black/35 p-1" role="tablist" aria-label="Phương thức xác thực"><button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => switchMode('login')} className={cn('h-10 rounded-lg text-sm font-medium transition', mode === 'login' ? 'bg-accent-strong text-fg shadow' : 'text-fg-secondary hover:text-fg')}>Đăng nhập</button><button type="button" role="tab" aria-selected={mode === 'register'} onClick={() => switchMode('register')} className={cn('h-10 rounded-lg text-sm font-medium transition', mode === 'register' ? 'bg-accent-strong text-fg shadow' : 'text-fg-secondary hover:text-fg')}>Đăng ký</button></div>}

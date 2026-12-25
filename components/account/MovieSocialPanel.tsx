@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Bookmark, Check, Heart, Loader2, MessageSquareText, Star } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { onValue, ref } from 'firebase/database'
 import { useAccount } from '@/hooks/useAccount'
 import { useAuth } from '@/components/auth/AuthProvider'
@@ -41,8 +41,6 @@ export function MovieSocialPanel({ movie }: { movie: { slug: string; title: stri
     if (own) { setRating(own.rating); setContent(own.content); setSpoiler(Boolean(own.spoiler)) }
   }, [reviews, user?.uid])
 
-  const libraryItem = account.watchlist[movie.slug]
-  const libraryMovie = { movieSlug: movie.slug, title: movie.title, poster: movie.poster, year: movie.year }
   const save = async () => {
     if (!account.profile || account.degraded || trimmedLength < MIN_REVIEW_LENGTH || rating < 1 || rating > 10) return
     setSaving(true); setNotice(null); setNoticeError(false)
@@ -56,18 +54,39 @@ export function MovieSocialPanel({ movie }: { movie: { slug: string; title: stri
     } finally { setSaving(false) }
   }
 
-  return <section className="mt-10 space-y-6">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-sm text-accent-soft">Cộng đồng</p><h2 className="mt-1 text-2xl font-bold text-fg">Danh sách và đánh giá</h2><p className="mt-1 text-sm text-fg-secondary">Lưu phim hoặc chia sẻ cảm nhận với người xem khác.</p></div>
-      {user ? <div className="flex flex-wrap gap-2"><Button variant={libraryItem?.watchLater ? 'default' : 'outline'} disabled={account.degraded} onClick={() => void account.updateMovieLibrary(libraryMovie, { watchLater: !libraryItem?.watchLater })}><Bookmark className="h-4 w-4" />{libraryItem?.watchLater ? 'Đã thêm Xem sau' : 'Xem sau'}</Button><Button variant={libraryItem?.favorite ? 'default' : 'outline'} disabled={account.degraded} onClick={() => void account.updateMovieLibrary(libraryMovie, { favorite: !libraryItem?.favorite })} className={libraryItem?.favorite ? 'bg-bad hover:bg-bad' : ''}><Heart className={cn('h-4 w-4', libraryItem?.favorite && 'fill-current')} />Yêu thích</Button><Button variant={libraryItem?.watchStatus === 'completed' ? 'default' : 'outline'} disabled={account.degraded} onClick={() => void account.updateMovieLibrary(libraryMovie, { watchStatus: libraryItem?.watchStatus === 'completed' ? null : 'completed' })}><Check className="h-4 w-4" />{libraryItem?.watchStatus === 'completed' ? 'Đã xem' : 'Đánh dấu đã xem'}</Button></div> : <AuthDialog><Button variant="outline"><Bookmark className="mr-2 h-4 w-4" />Lưu phim</Button></AuthDialog>}
-    </div>
+  const own = reviews.some((item) => item.authorUid === user?.uid)
+  const average = reviews.length ? reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length : 0
 
-    {user && account.profile && !account.degraded ? <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold text-fg">{reviews.some((item) => item.authorUid === user.uid) ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá'}</h3><div className="flex items-center gap-1" aria-label={`Điểm ${rating} trên 10`}>{Array.from({ length: 10 }, (_, index) => index + 1).map((value) => <button key={value} type="button" aria-label={`${value} điểm`} onClick={() => setRating(value)} className={cn('flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition', value <= rating ? 'bg-rating/15 text-rating' : 'bg-white/5 text-fg-muted hover:text-fg')}>{value}</button>)}</div></div>
-      <textarea value={content} onChange={(event) => { setContent(event.target.value.slice(0, 1200)); setNotice(null) }} rows={4} placeholder="Điều gì khiến bộ phim đáng xem?" className="mt-4 w-full rounded-xl border border-white/10 bg-black/25 px-3 py-3 text-sm text-fg outline-none focus:ring-2 focus:ring-accent" />
-      <div className="mt-3 flex flex-wrap items-center gap-3"><label className="flex cursor-pointer items-center gap-2 text-xs text-fg-secondary"><input type="checkbox" checked={spoiler} onChange={(event) => setSpoiler(event.target.checked)} className="accent-accent" />Có nội dung tiết lộ</label><span className={cn('text-xs', trimmedLength > 0 && trimmedLength < MIN_REVIEW_LENGTH ? 'text-rating' : 'text-fg-muted')}>{content.length}/1200</span>{trimmedLength > 0 && trimmedLength < MIN_REVIEW_LENGTH && <span className="text-xs text-rating">Cần ít nhất {MIN_REVIEW_LENGTH} ký tự.</span>}{notice && <span role="status" className={cn('text-xs', noticeError ? 'text-bad' : 'text-ok')}>{notice}</span>}<Button size="sm" disabled={saving || trimmedLength < MIN_REVIEW_LENGTH || rating < 1} onClick={() => void save()} className="ml-auto">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><MessageSquareText className="mr-2 h-4 w-4" />Lưu đánh giá</>}</Button></div>
-    </div> : <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-fg-secondary">{user ? 'Dữ liệu tài khoản chưa kết nối. Hãy thử lại trong trang Tài khoản.' : 'Đăng nhập để viết đánh giá và tương tác.'}</div>}
+  return (
+    <section aria-labelledby="reviews-heading" className="space-y-5">
+      <h2 id="reviews-heading" className="text-title-2 text-fg">Đánh giá{reviews.length > 0 && <span className="ml-3 text-base font-medium text-fg-muted">{average.toFixed(1)}/10 từ {reviews.length} người</span>}</h2>
 
-    <div className="space-y-3">{reviews.length ? reviews.map((review) => <SocialReviewCard key={review.id} review={review} actor={account.degraded ? null : account.profile} onReviewDeleted={(deleted) => { if (deleted.authorUid === user?.uid) { setContent(''); setRating(8); setSpoiler(false); setNotice('Đã xóa đánh giá.'); setNoticeError(false) } }} />) : <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center"><Star className="mx-auto h-7 w-7 text-fg-muted" /><p className="mt-3 text-sm text-fg-secondary">Chưa có đánh giá. Hãy là người đầu tiên.</p></div>}</div>
-  </section>
+      {user && account.profile && !account.degraded ? (
+        <div className="rounded-lg border border-border bg-surface-1 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <h3 className="font-semibold text-fg">{own ? 'Sửa đánh giá của bạn' : 'Bạn chấm phim này mấy điểm?'}</h3>
+            <div role="radiogroup" aria-label="Điểm" className="grid w-full max-w-md grid-cols-10 gap-1 sm:w-auto">
+              {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => <button key={value} type="button" role="radio" aria-checked={value === rating} aria-label={`${value} điểm`} onClick={() => setRating(value)} className={cn('flex h-10 min-w-0 items-center justify-center rounded-md text-sm font-semibold transition-colors sm:w-10', value <= rating ? 'bg-rating/20 text-rating' : 'bg-surface-2 text-fg-muted hover:text-fg')}>{value}</button>)}
+            </div>
+          </div>
+          <textarea value={content} onChange={(event) => { setContent(event.target.value.slice(0, 1200)); setNotice(null) }} rows={3} aria-label="Nội dung đánh giá" placeholder="Phim hay ở đâu, dở ở đâu?" className="mt-4 w-full rounded-md border border-border bg-bg px-3 py-3 text-sm text-fg outline-none focus:ring-2 focus:ring-accent" />
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg-secondary"><input type="checkbox" checked={spoiler} onChange={(event) => setSpoiler(event.target.checked)} className="h-4 w-4" />Có tiết lộ nội dung</label>
+            {trimmedLength > 0 && trimmedLength < MIN_REVIEW_LENGTH && <span className="text-sm text-fg-muted">Viết thêm một chút nữa nhé.</span>}
+            {notice && <span role="status" className={cn('text-sm', noticeError ? 'text-bad' : 'text-ok')}>{notice}</span>}
+            <Button disabled={saving || trimmedLength < MIN_REVIEW_LENGTH} onClick={() => void save()} className="ml-auto h-11 px-6">{saving ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Đang lưu" /> : own ? 'Lưu lại' : 'Gửi đánh giá'}</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-1 p-4 sm:p-6">
+          <p className="text-sm text-fg-secondary">{user ? 'Chưa tải được tài khoản của bạn. Hãy tải lại trang.' : 'Bạn thấy phim này thế nào?'}</p>
+          {!user && <AuthDialog reason="Đăng nhập để chấm điểm và bình luận."><Button variant="outline" className="h-11 px-6">Đăng nhập để đánh giá</Button></AuthDialog>}
+        </div>
+      )}
+
+      {reviews.length > 0
+        ? <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{reviews.map((review) => <SocialReviewCard key={review.id} review={review} actor={account.degraded ? null : account.profile} onReviewDeleted={(deleted) => { if (deleted.authorUid === user?.uid) { setContent(''); setRating(8); setSpoiler(false); setNotice('Đã xóa đánh giá.'); setNoticeError(false) } }} />)}</div>
+        : <p className="text-sm text-fg-muted">Chưa ai đánh giá. Bạn có thể là người đầu tiên.</p>}
+    </section>
+  )
 }

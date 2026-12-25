@@ -7,6 +7,7 @@ import { MovieImage } from '@/components/ui/MovieImage'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { WatchProgressBar } from '@/components/ui/WatchProgressBar'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
+import { episodeText } from '@/lib/watch-sync'
 
 const formatTime = (seconds: number) => {
   const total = Math.max(0, Math.floor(seconds))
@@ -65,7 +66,7 @@ export default function HistoryPage() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-fg">{item.movieTitle}</span>
-                        <span className="block truncate text-sm text-fg-secondary">{item.episodeName}{item.source === 'watch_party' ? ' · Xem chung' : ''}</span>
+                        <span className="block truncate text-sm text-fg-secondary">{episodeText(item)}{item.source === 'watch_party' ? ' · Xem chung' : ''}</span>
                         <span className="mt-1.5 block text-xs text-fg-muted">{formatTime(item.currentTime)} / {formatTime(item.duration)}</span>
                         <WatchProgressBar percentage={item.percentage} size="sm" className="mt-2" />
                       </span>

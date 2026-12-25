@@ -11,6 +11,7 @@ import { useCarouselScreen, useNearViewport } from '@/hooks/useShowcase'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
 import { sameOriginImage } from '@/lib/image-loader'
 import type { WatchProgress } from '@/lib/watch-party-types'
+import { episodeText } from '@/lib/watch-sync'
 
 const FlexCarousel = dynamic(() => import('@/components/effects/FlexCarousel'), { ssr: false })
 
@@ -34,7 +35,7 @@ function ResumeCarousel({ items }: { items: WatchProgress[] }) {
     src: sameOriginImage(item.poster || '/poster-fallback.svg', 640),
     title: item.movieTitle,
     alt: item.movieTitle,
-    subtitle: `${item.episodeName} · ${timeLeft(item)}`,
+    subtitle: `${episodeText(item)} · ${timeLeft(item)}`,
   })), [items])
   const current = items[active] || items[0]
 
@@ -96,7 +97,7 @@ export function ContinueWatching() {
 
               <div className="p-3">
                 <h3 className="truncate text-sm font-semibold text-fg group-hover:text-accent-soft">{item.movieTitle}</h3>
-                <p className="mt-0.5 truncate text-xs text-fg-muted">{item.episodeName} · {item.serverName}</p>
+                <p className="mt-0.5 truncate text-xs text-fg-muted">{episodeText(item)}</p>
                 <WatchProgressBar percentage={item.percentage} size="sm" className="mt-2.5" />
               </div>
             </Link>

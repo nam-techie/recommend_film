@@ -120,7 +120,7 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
           onChange={(event) => { setValue(event.target.value); setPanelOpen(true); setSuggestions([]); setLoaded(false); setSearchError(false) }}
           onFocus={() => setPanelOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={variant === 'hero' ? 'Tìm tên phim, diễn viên hoặc đạo diễn...' : 'Tìm tên phim...'}
+          placeholder="Tìm tên phim…"
           aria-label="Tìm kiếm phim"
           aria-autocomplete="list"
           aria-expanded={showResults}

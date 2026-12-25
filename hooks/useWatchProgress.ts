@@ -35,6 +35,8 @@ function writeLocal(store: ProgressStore) { localStorage.setItem(LOCAL_V2, JSON.
 export function useWatchProgress() {
   const { user } = useAuth()
   const [store, setStore] = useState<ProgressStore>({})
+  /** This device's records are in; the cloud ones may still be on their way. */
+  const [ready, setReady] = useState(false)
   const [shareRecent, setShareRecent] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -47,6 +49,7 @@ export function useWatchProgress() {
     const load = async () => {
       let local = migrateV1(parseLocal<ProgressStore>(LOCAL_V2, {}))
       writeLocal(local)
+      if (!cancelled) { setStore({ ...local }); setReady(true) }
       if (user && database) {
         try {
           const [v2Snapshot, v1Snapshot] = await Promise.all([
@@ -98,5 +101,5 @@ export function useWatchProgress() {
 
   const records = useMemo(() => Object.fromEntries(Object.entries(store).map(([slug, movie]) => [slug, movie.resume])), [store])
   const episodeRecords = useMemo(() => Object.values(store).flatMap((movie) => Object.values(movie.episodes)), [store])
-  return { records, episodeRecords, saveProgress, deleteMovieProgress }
+  return { ready, records, episodeRecords, saveProgress, deleteMovieProgress }
 }

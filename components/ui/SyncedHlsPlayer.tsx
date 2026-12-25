@@ -329,6 +329,8 @@ export function SyncedHlsPlayer({
         setDuration(Number.isFinite(video.duration) ? video.duration : 0)
         if (initialTime > 0) video.currentTime = Math.min(initialTime, Math.max(0, video.duration - 1))
         ready()
+        // The viewer has just pressed "Xem". A browser that still refuses leaves the film paused on its first frame.
+        if (standalone) void video.play().catch(() => undefined)
       }
     }
     const handleVideoError = () => {
@@ -392,7 +394,7 @@ export function SyncedHlsPlayer({
       video.removeEventListener('error', handleVideoError)
       destroySource()
     }
-  }, [allowIframeFallback, deliveryIndex, destroySource, episode?.id, episode?.linkEmbed, episode?.linkM3u8, hlsCandidates, initialTime, sourceVersion, useFallbackOrFail])
+  }, [allowIframeFallback, deliveryIndex, destroySource, episode?.id, episode?.linkEmbed, episode?.linkM3u8, hlsCandidates, initialTime, sourceVersion, standalone, useFallbackOrFail])
 
   useEffect(() => {
     const video = videoRef.current
