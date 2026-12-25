@@ -61,3 +61,6 @@ docs/audit-*/
 docs/impeccable-trial-*/
 # raw 3D sources, kept locally (the app serves public/3d/*.optimized.glb)
 assets/3d/*.glb
+
+# Local room verification fixtures and browser artifacts
+/.qa/

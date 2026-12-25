@@ -881,7 +881,7 @@ const io = new Server(server, {
   transports: ['websocket', 'polling'],
 })
 if (redisClient) { const sub = redisClient.duplicate(); await sub.connect(); io.adapter(createAdapter(redisClient, sub)) }
-registerKaraoke(io, { verifyFirebaseToken, livekit: livekitRooms, credentials: { url: LIVEKIT_URL, key: LIVEKIT_API_KEY, secret: LIVEKIT_API_SECRET } })
+registerKaraoke(io, { verifyFirebaseToken, getAccountPlan, livekit: livekitRooms, credentials: { url: LIVEKIT_URL, key: LIVEKIT_API_KEY, secret: LIVEKIT_API_SECRET } })
 
 io.use(async (socket, next) => {
   try {

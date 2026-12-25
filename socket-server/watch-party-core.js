@@ -38,6 +38,7 @@ export function isAllowedMediaUrl(value, configuredHosts = []) {
     if (/^[sv]\d+\.kkphimplayer\d*\.com$/.test(host) || host === 'kkphimplayer.com' || host.endsWith('.kkphimplayer.com')) return true
     if (/^s\d+\.phim1280\.tv$/.test(host)) return true
     if (host === 'a.kvp1202.com') return true // PhimAPI's main HLS CDN
+    if (host === 'a.kvp726.com') return true
     return configuredHosts.some((entry) => {
       const rule = String(entry || '').trim().toLowerCase()
       if (!rule) return false
