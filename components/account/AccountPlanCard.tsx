@@ -35,7 +35,7 @@ export function AccountPlanCard() {
         <p className="mt-3 text-xs leading-relaxed text-fg-secondary">Thẻ chia sẻ: {capabilities.identity.shareCardThemes.length} phong cách · {capabilities.cinema.vipCharacter ? 'Nhân vật Cinema VIP' : 'Nhân vật Cinema cơ bản'}. <Link href="/pricing" className="underline underline-offset-4">So sánh các gói</Link></p>
         {error && <p className="mt-3 text-xs text-bad">{error}</p>}
       </div>
-      <div className="flex shrink-0 gap-2"><Button type="button" size="icon" variant="outline" aria-label="Làm mới thông tin gói" onClick={() => void refresh()} disabled={loading}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></Button><Button asChild variant={plan === 'ultra' ? 'outline' : 'default'}><Link href="/pricing">{plan === 'normal' ? 'Nâng cấp gói' : plan === 'premium' ? 'Xem Ultra' : 'Xem quyền lợi'}</Link></Button></div>
+      <div className="flex shrink-0 flex-wrap gap-2"><Button type="button" size="icon" variant="outline" aria-label="Làm mới thông tin gói" onClick={() => void refresh()} disabled={loading}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></Button><Button asChild variant="outline"><Link href="/redeem">Nhập mã vé</Link></Button><Button asChild variant={plan === 'ultra' ? 'outline' : 'default'}><Link href="/pricing">{plan === 'normal' ? 'Nâng cấp gói' : plan === 'premium' ? 'Xem Ultra' : 'Xem quyền lợi'}</Link></Button></div>
     </div>
   </section>
 }
