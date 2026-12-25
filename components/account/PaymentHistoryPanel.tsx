@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Loader2, ReceiptText } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import type { PaymentOrder } from '@/lib/payment'

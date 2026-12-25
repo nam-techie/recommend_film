@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { ChevronLeft, ChevronRight, Clapperboard, Sparkles } from 'lucide-react'
 import { MovieGrid } from '@/components/ui/MovieGrid'
 import { SearchAutocomplete } from '@/components/search/SearchAutocomplete'

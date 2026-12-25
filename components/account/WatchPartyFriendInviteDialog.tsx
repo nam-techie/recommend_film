@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Search, UserPlus, X } from 'lucide-react'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
 import { FriendSearchPanel } from '@/components/account/FriendSearchPanel'

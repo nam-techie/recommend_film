@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Crown, Download, Film, ImageIcon, Loader2, LockKeyhole, Palette, RefreshCw, Search, Share2, ShieldCheck, Shuffle, SlidersHorizontal, X } from 'lucide-react'
 import { auth } from '@/lib/firebase'
 import { useAuth } from '@/components/auth/AuthProvider'

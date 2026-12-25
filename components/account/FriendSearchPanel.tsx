@@ -2,7 +2,7 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { AtSign, Check, Loader2, Mail, Search, UserPlus, X } from 'lucide-react'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
 import { Button } from '@/components/ui/button'

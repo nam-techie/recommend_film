@@ -18,7 +18,7 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from "@/components/ui/pagination"
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 
 // Types - Using PhimAPI Movie type
 interface Video {

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Compass, Home, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 

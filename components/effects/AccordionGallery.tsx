@@ -6,7 +6,7 @@
 
 import { useRef, useEffect, useState, useCallback, CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import { gsap } from 'gsap';
-import Link from 'next/link';
+import Link from '@/components/AppLink';
 
 export interface AccordionGalleryItem {
   image: string;

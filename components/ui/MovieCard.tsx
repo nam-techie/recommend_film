@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
 import { HoverPreview, type PreviewMovie } from '@/components/ui/HoverPreview'

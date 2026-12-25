@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { ChevronLeft, ChevronRight, Info, Pause, Play, Star } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
 import { TitleText } from '@/components/effects/TitleText'

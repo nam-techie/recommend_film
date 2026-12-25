@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CINEMA_THEME_IDS, getCinemaTheme, type CinemaThemeId, type CinemaThemeSnapshot, type ChangeCinemaTheme } from '@/lib/cinema-themes'

@@ -3,7 +3,7 @@ import { PLAN_POSITIONING, getPlanHighlights } from '@/lib/plan-presentation'
 
 import { useEffect, useState } from 'react'
 import { useMonetizationSignal } from '@/hooks/useMonetizationSignal'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { MonetizationLink } from '@/components/monetization/MonetizationLink'
 import { Check, Crown, Sparkles, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'

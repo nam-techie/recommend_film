@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { BadgePercent, CheckCircle2, CreditCard, Landmark, Loader2, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'

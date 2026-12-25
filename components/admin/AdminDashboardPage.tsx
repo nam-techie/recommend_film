@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useAdminApi } from '@/hooks/useAdminApi'
 import { useAdminLivePresence } from '@/hooks/useAdminLivePresence'
 import { usePathname } from 'next/navigation'
@@ -285,7 +285,7 @@ function DashboardContent({ data, live }: { data: AdminDashboardSnapshot; live: 
       </div>
 
       <div className="mt-5"><p className="mb-2 text-xs text-fg-muted">Nguồn dữ liệu xem phim</p><DataSourceIndicator state={data.sources.views === 'live' ? 'real' : data.sources.views === 'unavailable' ? 'unavailable' : 'empty'} since={data.analyticsSince} /></div>
-      <p role="status" className="mt-3 text-xs text-fg-muted">Trực tuyến tự cập nhật mỗi 15 giây. {live.error ? 'Tạm mất kết nối cập nhật.' : live.data ? `Lần cuối ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : 'Đang kết nối…'} Tính cả tài khoản admin, mỗi tài khoản một lần.</p>
+      <p role="status" className="mt-3 text-xs text-fg-muted">Trực tuyến tự cập nhật mỗi phút. {live.error ? 'Tạm mất kết nối cập nhật.' : live.data ? `Lần cuối ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : 'Đang kết nối…'} Tính cả tài khoản admin, mỗi tài khoản một lần.</p>
       <div className="mt-5 grid gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Doanh thu hôm nay" value={formatCurrency(data.metrics.revenueToday)} detail={`Tháng này ${formatCurrency(data.metrics.revenueMonth)}`} icon={CircleDollarSign} source={data.sources.revenue} accent />
         <MetricCard label="Tổng người dùng" value={formatNumber.format(data.metrics.totalUsers)} detail="Mặc định CinePass khi chưa có gói" icon={Users} source={data.sources.users} />

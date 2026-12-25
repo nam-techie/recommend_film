@@ -1,7 +1,7 @@
 'use client'
 
 import { KeyboardEvent, useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { AlertCircle, ArrowLeft, Check, Eye, EyeOff, Loader2, LockKeyhole, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { Button } from '@/components/ui/button'

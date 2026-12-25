@@ -3,7 +3,7 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Activity, AlertTriangle, Bell, Bookmark, Check, ChevronRight, Clock3, Eye, Film, Heart, History, KeyRound, LayoutDashboard, Loader2, Lock, LogOut, RefreshCcw, Save, Settings, Shield, Star, Trash2, UserPlus, UserRound, Users, X } from 'lucide-react'
 import { useAccount } from '@/hooks/useAccount'

@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { remoteMessage, type RemoteResult } from '@/lib/remote-control'

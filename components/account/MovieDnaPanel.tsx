@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { MonetizationLink } from '@/components/monetization/MonetizationLink'
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'

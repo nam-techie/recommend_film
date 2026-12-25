@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { forwardRef, useCallback, useEffect, useRef, type ComponentProps } from 'react'
 import { useMonetizationSignal } from '@/hooks/useMonetizationSignal'
 import type { MonetizationContext } from '@/lib/monetization-events'

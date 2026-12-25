@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AlertTriangle, CheckCircle2, Clock3, Loader2, ReceiptText, XCircle } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'

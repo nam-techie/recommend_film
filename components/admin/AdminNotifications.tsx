@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { AlertTriangle, Bell, CheckCheck, CircleCheck, CircleX, Info } from 'lucide-react'
 import { useAdminApi } from '@/hooks/useAdminApi'
 import type { AuditEvent, AuditSeverity } from '@/lib/audit'
@@ -26,7 +26,7 @@ export function AdminNotifications() {
 
   useEffect(() => {
     void load()
-    const timer = window.setInterval(() => void load(), 15_000)
+    const timer = window.setInterval(() => void load(), 60_000)
     const refresh = () => void load()
     const visible = () => { if (document.visibilityState === 'visible') void load() }
     window.addEventListener('focus', refresh)

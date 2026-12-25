@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, KeyboardEvent, MouseEvent as ReactMouseEvent, useEffect, useId, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { usePathname, useRouter } from 'next/navigation'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import dynamic from 'next/dynamic'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { ChevronDown, Crown, Film, Menu, MessageSquarePlus, Palette, Search, Sparkles, Tv, UserRound, Users, X } from 'lucide-react'

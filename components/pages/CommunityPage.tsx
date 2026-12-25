@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Flag, Loader2, MessageCircle, Sparkles, Star, Users } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AccountAvatar } from '@/components/account/AccountAvatar'

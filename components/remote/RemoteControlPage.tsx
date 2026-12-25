@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useState } from 'react'
 import { Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, RefreshCw, VolumeX } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'

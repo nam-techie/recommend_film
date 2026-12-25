@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { ArrowRight } from 'lucide-react'
 
 export function SectionHeading({ title, subtitle, href }: { title: string; subtitle?: string; href?: string }) {

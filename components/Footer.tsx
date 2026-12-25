@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Film, Github, Instagram, Linkedin, Mail, MessageCircle, Music2 } from 'lucide-react'
 
 const socialLinks = [

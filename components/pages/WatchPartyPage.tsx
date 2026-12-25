@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import dynamic from 'next/dynamic'
 import { isVipSeat } from '@/lib/cinema-layout'
 

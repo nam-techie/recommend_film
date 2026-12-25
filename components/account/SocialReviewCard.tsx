@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { Heart, Loader2, MessageCircle, Send, Star, Trash2, TriangleAlert } from 'lucide-react'
 import { onValue, ref } from 'firebase/database'
 import { useAuth } from '@/components/auth/AuthProvider'

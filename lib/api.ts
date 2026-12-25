@@ -223,7 +223,7 @@ export async function fetchMovieDetail(slug: string, options: { signal?: AbortSi
       signal: options.signal,
       next: { revalidate: 600 } // Cache for 10 minutes
     })
-    if (!response.ok) throw new Error('Failed to fetch movie detail')
+    if (!response.ok) throw Object.assign(new Error('Failed to fetch movie detail'), { status: response.status })
     return await response.json()
   } catch (error) {
     console.error('Error fetching movie detail:', error)

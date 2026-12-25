@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/components/AppLink'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { NightView } from '@/lib/movie-night'
