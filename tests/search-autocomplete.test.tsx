@@ -79,4 +79,10 @@ describe('SearchAutocomplete', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xem tất cả kết quả/i }))
     expect(push).toHaveBeenCalledWith('/search?type=phim-le&keyword=drag')
   })
+
+  it('offers the description search while the header box is still empty', () => {
+    render(<SearchAutocomplete variant="mobile" autoFocus />)
+    expect(screen.getByRole('link', { name: /Tả cho CineMind tìm/i })).toHaveAttribute('href', '/ai-recommender')
+    expect(searchMovies).not.toHaveBeenCalled()
+  })
 })

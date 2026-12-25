@@ -3,7 +3,7 @@
 import { FormEvent, KeyboardEvent, MouseEvent as ReactMouseEvent, useEffect, useId, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { usePathname, useRouter } from 'next/navigation'
-import { LoaderCircle, Search, X } from 'lucide-react'
+import { LoaderCircle, Search, Sparkles, X } from 'lucide-react'
 import { MovieImage } from '@/components/ui/MovieImage'
 import { cn } from '@/lib/utils'
 import { getImageUrl, searchMovies, type Movie } from '@/lib/api'
@@ -31,7 +31,9 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
   const [activeIndex, setActiveIndex] = useState(-1)
 
   useEffect(() => setValue(initialValue), [initialValue])
-  useEffect(() => { setPanelOpen(false); setActiveIndex(-1) }, [pathname])
+  // Only when the page really changes: on mount this would close the panel that autofocus just opened.
+  const shownOn = useRef(pathname)
+  useEffect(() => { if (shownOn.current !== pathname) { shownOn.current = pathname; setPanelOpen(false); setActiveIndex(-1) } }, [pathname])
   useEffect(() => {
     const closeOnOutsideClick = (event: Event) => {
       const root = rootRef.current
@@ -102,8 +104,10 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
     }
   }
   const keywordReady = value.trim().length >= 2
-  const showPanel = panelOpen && keywordReady && (loading || loaded || searchError)
   const isCompact = variant !== 'hero'
+  const showResults = panelOpen && keywordReady && (loading || loaded || searchError)
+  // The header box also opens while empty, to offer the way in for people who forgot the title.
+  const showPanel = showResults || (isCompact && panelOpen && !keywordReady)
 
   return (
     <form ref={rootRef} onSubmit={submit} className={cn('relative', variant === 'hero' ? 'w-full max-w-4xl' : variant === 'header' ? 'w-[250px] 2xl:w-[360px]' : 'w-full')}>
@@ -119,8 +123,8 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
           placeholder={variant === 'hero' ? 'Tìm tên phim, diễn viên hoặc đạo diễn...' : 'Tìm tên phim...'}
           aria-label="Tìm kiếm phim"
           aria-autocomplete="list"
-          aria-expanded={showPanel}
-          aria-controls={showPanel ? listboxId : undefined}
+          aria-expanded={showResults}
+          aria-controls={showResults ? listboxId : undefined}
           aria-activedescendant={activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined}
           autoComplete="off"
           className={cn('h-full w-full bg-transparent text-fg outline-none placeholder:text-fg-muted', variant === 'hero' ? 'pl-14 pr-32 text-base sm:pr-40' : 'pl-10 pr-10 text-sm')}
@@ -130,7 +134,8 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
         {variant === 'hero' && <button type="submit" className="absolute right-1.5 flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-strong sm:h-12 sm:px-7"><Search className="h-4 w-4" /><span className="hidden sm:inline">Tìm kiếm</span></button>}
       </div>
 
-      {showPanel && <div id={listboxId} role="listbox" className={cn('absolute z-[80] overflow-hidden rounded-2xl border border-white/10 bg-[#111522]/[.98] p-2 shadow-[0_24px_70px_rgba(0,0,0,.55)] backdrop-blur-xl', variant === 'header' ? 'left-0 top-[calc(100%+12px)] w-[min(430px,calc(100vw-2rem))]' : 'inset-x-0 top-[calc(100%+10px)]')}>
+      {showPanel && <div className={cn('absolute z-[80] overflow-hidden rounded-2xl border border-white/10 bg-[#111522]/[.98] p-2 shadow-[0_24px_70px_rgba(0,0,0,.55)] backdrop-blur-xl', variant === 'header' ? 'left-0 top-[calc(100%+12px)] w-[min(430px,calc(100vw-2rem))]' : 'inset-x-0 top-[calc(100%+10px)]')}>
+        {showResults && <div id={listboxId} role="listbox" aria-label="Phim gợi ý">
         {loading && !suggestions.length && <div className="flex h-20 items-center justify-center gap-2 text-sm text-fg-muted"><LoaderCircle className="h-4 w-4 animate-spin" /> Đang tìm trong kho phim…</div>}
         {!loading && searchError && <div role="status" className="px-4 py-6 text-center text-sm text-bad">Không thể tải gợi ý. Bạn vẫn có thể bấm Tìm kiếm.</div>}
         {!loading && loaded && !searchError && !suggestions.length && <div role="status" className="px-4 py-6 text-center text-sm text-fg-muted">Không có gợi ý phù hợp.</div>}
@@ -148,7 +153,9 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
           <span className="relative h-[62px] w-11 shrink-0 overflow-hidden rounded-lg bg-slate-900 ring-1 ring-white/10"><MovieImage src={getImageUrl(movie.poster_url || movie.thumb_url)} alt="" fill sizes="44px" className="object-cover" /></span>
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-fg">{movie.name}</span><span className="mt-1 block truncate text-xs text-fg-muted">{movie.origin_name || 'Đang cập nhật'}{movie.year ? ` · ${movie.year}` : ''}</span><span className="mt-1.5 flex gap-1.5 text-xs font-bold uppercase"><span className="rounded bg-accent/15 px-1.5 py-0.5 text-accent-soft">{movie.quality || 'HD'}</span>{movie.episode_current && <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-fg-secondary">{movie.episode_current}</span>}</span></span>
         </Link>)}
-        {!loading && suggestions.length > 0 && <button type="button" onClick={goToSearch} className="mt-1 flex min-h-10 w-full items-center justify-center rounded-xl border-t border-white/[0.06] text-xs font-semibold text-accent-soft hover:bg-accent/10">Xem tất cả kết quả cho “{value.trim()}”</button>}
+        </div>}
+        {showResults && !loading && suggestions.length > 0 && <button type="button" onClick={goToSearch} className="mt-1 flex min-h-10 w-full items-center justify-center rounded-xl border-t border-white/[0.06] text-xs font-semibold text-accent-soft hover:bg-accent/10">Xem tất cả kết quả cho “{value.trim()}”</button>}
+        <Link href="/ai-recommender" onClick={closePanel} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-fg-secondary hover:bg-accent/10 hover:text-fg"><Sparkles className="h-4 w-4 shrink-0 text-accent-soft" aria-hidden /><span>Không nhớ tên phim? <span className="font-semibold text-accent-soft">Tả cho CineMind tìm</span></span></Link>
       </div>}
     </form>
   )

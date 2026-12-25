@@ -2,6 +2,8 @@ import { CatalogPage } from '@/components/pages/CatalogPage'
 import { catalogSearchParams, parseCatalogQuery } from '@/lib/catalog'
 import { fetchCountries, fetchGenres, searchMovies } from '@/lib/api'
 
+export const metadata = { title: 'Tìm phim - CineMind' }
+
 export const revalidate = 300
 
 export default async function SearchPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {

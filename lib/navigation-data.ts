@@ -22,8 +22,10 @@ const fallbackCountries: Country[] = [
 
 export async function getNavigationData() {
   const [genreResult, countryResult] = await Promise.allSettled([fetchGenres(), fetchCountries()])
+  const genres = genreResult.status === 'fulfilled' && genreResult.value.length ? genreResult.value : fallbackGenres
   return {
-    genres: genreResult.status === 'fulfilled' && genreResult.value.length ? genreResult.value : fallbackGenres,
+    // The provider lists by name, which puts the adult genre right next to the children's one.
+    genres: [...genres].sort((a, b) => Number(a.slug === 'phim-18') - Number(b.slug === 'phim-18')),
     countries: countryResult.status === 'fulfilled' && countryResult.value.length ? countryResult.value : fallbackCountries,
   }
 }

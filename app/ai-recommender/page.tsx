@@ -1,6 +1,8 @@
 import { MovieMoodRecommender } from "@/components/movie-mood-recommender"
 import { NaturalLanguageDiscovery } from "@/components/discovery/NaturalLanguageDiscovery"
 
+export const metadata = { title: 'Tìm phim theo yêu cầu - CineMind', description: 'Tả bộ phim bạn muốn xem bằng một câu, CineMind tìm phim hợp trong kho.' }
+
 export default function AIRecommender() {
     return (
         <div>

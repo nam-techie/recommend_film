@@ -175,7 +175,7 @@ export function AccountPage() {
   }
 
   return <main className="min-h-screen bg-[#070912] text-fg">
-    <div className="mx-auto grid w-full max-w-shell gap-6 px-3 py-6 md:px-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:py-10">
+    <div className="mx-auto grid w-full max-w-shell grid-cols-[minmax(0,1fr)] gap-6 px-3 py-6 md:px-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:py-10">
       <aside className="lg:sticky lg:top-24 lg:h-fit"><div className="mb-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3"><AccountAvatar name={account.profile.displayName} src={account.profile.avatar} className="h-11 w-11 text-xs" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{account.profile.displayName}</p><Link href={`/u/${account.profile.username}`} className="block truncate text-xs text-accent-soft hover:underline">@{account.profile.username}</Link><MembershipBadge plan={entitlement?.plan || 'normal'} compact className="mt-2" /></div></div><nav className="flex gap-2 overflow-x-auto pb-2 lg:block lg:space-y-1 lg:overflow-visible">{tabs.map((item) => { const Icon = item.icon; return <button key={item.id} type="button" onClick={() => selectTab(item.id)} className={cn('flex h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-sm transition lg:w-full', tab === item.id ? 'bg-accent/15 text-accent-soft' : 'text-fg-secondary hover:bg-white/[0.05] hover:text-fg')}><Icon className="h-4 w-4" />{item.label}{item.id === 'notifications' && account.unreadCount > 0 && <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-fg">{account.unreadCount}</span>}</button> })}</nav></aside>
 
       <section className="min-w-0">

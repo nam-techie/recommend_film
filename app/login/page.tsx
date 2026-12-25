@@ -4,8 +4,7 @@ import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AuthPanel } from '@/components/auth/AuthPanel'
 import { useAuth } from '@/components/auth/AuthProvider'
-
-const safeReturnUrl = (value: string | null) => value && value.startsWith('/') && !value.startsWith('//') ? value : '/account'
+import { safeReturnUrl } from '@/lib/utils'
 
 function LoginContent() {
   const router = useRouter(); const searchParams = useSearchParams(); const { user, loading } = useAuth(); const returnUrl = safeReturnUrl(searchParams.get('returnUrl'))

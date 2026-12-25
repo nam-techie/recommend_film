@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     title: 'Phim Theo Quốc Gia - CineMind',
     description: 'Khám phá bộ sưu tập phim từ các quốc gia khác nhau với phụ đề tiếng Việt chất lượng cao.',
     type: 'website',
-    url: 'https://moviewiser.com/countries',
+    url: '/countries',
     siteName: 'CineMind'
   },
   twitter: {
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     description: 'Khám phá bộ sưu tập phim từ các quốc gia khác nhau với phụ đề tiếng Việt chất lượng cao.',
   },
   alternates: {
-    canonical: 'https://moviewiser.com/countries'
+    canonical: '/countries'
   }
 }
 
