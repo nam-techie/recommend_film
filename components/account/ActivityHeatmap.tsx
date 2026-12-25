@@ -28,7 +28,7 @@ export function ActivityHeatmap({ activities, weeks = 18 }: { activities: Social
     return { days: values, total: values.reduce((sum, day) => sum + Math.max(0, day.count), 0) }
   }, [activities, weeks])
 
-  return <section className="rounded-2xl border border-white/10 bg-[#0b0e18] p-4 sm:p-5">
+  return <section className="rounded-2xl border border-white/10 bg-bg p-4 sm:p-5">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-fg">Dấu ấn xem phim</h3><p className="mt-1 text-xs text-fg-muted">{total} hoạt động trong {weeks} tuần gần nhất</p></div><div className="flex items-center gap-1 text-xs text-fg-muted"><span>Ít</span>{[0, 1, 2, 3, 4].map((level) => <span key={level} className={cn('h-3 w-3 rounded-sm', level === 0 ? 'bg-white/[0.055]' : level === 1 ? 'bg-accent/25' : level === 2 ? 'bg-accent/50' : level === 3 ? 'bg-accent/75' : 'bg-accent')} />)}<span>Nhiều</span></div></div>
     <div className="overflow-x-auto pb-1"><div className="grid w-max grid-flow-col grid-rows-7 gap-1" role="img" aria-label={`Biểu đồ ${total} hoạt động trong ${weeks} tuần`}>
       {days.map(({ date, count }) => {

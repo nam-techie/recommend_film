@@ -3,9 +3,9 @@ import { RailSkeleton } from '@/components/ui/PageSkeletons'
 export default function MovieDetailLoading() {
   return (
     <div className="pb-14">
-      <section className="relative min-h-[520px] overflow-hidden border-b border-border lg:min-h-[600px]">
+      <section className="relative overflow-hidden">
         <div className="skeleton absolute inset-0" />
-        <div className="relative mx-auto flex min-h-[520px] max-w-shell items-end gap-8 px-4 pb-16 pt-28 sm:px-6 lg:min-h-[600px] lg:items-center lg:px-8">
+        <div className="page-shell relative flex min-h-[600px] items-end gap-10 pb-10 pt-24 lg:min-h-[640px] lg:items-center">
           <div className="skeleton hidden aspect-[2/3] w-52 shrink-0 rounded-xl md:block xl:w-60" />
           <div className="w-full max-w-3xl space-y-4">
             <div className="skeleton h-5 w-44 rounded-md" />
@@ -21,7 +21,7 @@ export default function MovieDetailLoading() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-shell space-y-8 px-4 pt-8 sm:px-6 lg:px-8">
+      <div className="page-shell space-y-8 pt-10">
         <div className="rounded-xl border border-border bg-surface-1 p-5 sm:p-7">
           <div className="mb-6 flex gap-2">
             <div className="skeleton h-12 w-32 rounded-lg" />

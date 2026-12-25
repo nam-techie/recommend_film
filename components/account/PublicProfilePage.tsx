@@ -90,22 +90,22 @@ export function PublicProfilePage({ username }: { username: string }) {
   const report = async (type: 'block' | 'report') => { if (!account.profile || !profile || !database) return; if (type === 'block') await account.blockUser(profile.uid); else { const currentUser = auth?.currentUser; if (!currentUser) return; const token = await currentUser.getIdToken(); const response = await fetch('/api/community/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ targetType: 'profile', targetId: profile.uid, targetUid: profile.uid, reason: 'profile', details: 'Báo cáo từ hồ sơ công khai.' }) }); if (!response.ok) throw new Error((await response.json().catch(() => ({})) as { error?: string }).error || 'Không thể gửi báo cáo.') } setMenuOpen(false) }
   const share = async () => { await navigator.clipboard.writeText(window.location.href); setCopied(true); window.setTimeout(() => setCopied(false), 1600) }
 
-  if (loading) return <main className="flex min-h-[70vh] items-center justify-center bg-[#070912]"><Loader2 className="h-9 w-9 animate-spin text-accent-strong" /></main>
-  if (notFound || !profile) return <State icon={Users} title="Không tìm thấy người dùng" text="Username này không tồn tại hoặc đã được thay đổi." />
+  if (loading) return <main className="flex min-h-[70vh] items-center justify-center bg-bg"><Loader2 className="h-9 w-9 animate-spin text-accent-strong" /></main>
+  if (notFound || !profile) return <State icon={Users} title="Không tìm thấy người dùng" text="Không có ai dùng tên này, hoặc người đó đã đổi tên." />
   if (!visible) return <State icon={LockKeyhole} title="Hồ sơ riêng tư" text="Người dùng này chưa công khai trang cá nhân." />
 
   const profileTabs: Array<{ id: ProfileTab; label: string; show: boolean }> = [{ id: 'overview', label: 'Tổng quan', show: true }, { id: 'recent', label: 'Phim gần đây', show: profile.showRecentMovies || ownProfile }, { id: 'watchlist', label: 'Danh sách phim', show: profile.showWatchlist || ownProfile }, { id: 'reviews', label: 'Đánh giá', show: true }, { id: 'activity', label: 'Hoạt động', show: profile.showActivity || ownProfile }]
-  return <main className="min-h-screen bg-[#070912] text-fg"><div className="mx-auto w-full max-w-6xl px-3 py-6 sm:px-5 sm:py-10">
-    <section className="relative isolate rounded-3xl border border-white/10 bg-[#0d111d]">
+  return <main className="min-h-screen bg-bg text-fg"><div className="page-shell py-6 sm:py-10">
+    <section className="relative isolate rounded-3xl border border-white/10 bg-surface-1">
       <div
-        className="h-36 rounded-t-[calc(1.5rem-1px)] bg-gradient-to-br from-accent-strong/70 via-slate-900 to-surface-2 sm:h-52"
+        className="h-36 rounded-t-[calc(1.5rem-1px)] bg-gradient-to-br from-accent-strong/70 via-surface-1 to-surface-2 sm:h-52"
         style={cover.url ? { backgroundImage: `linear-gradient(rgba(4,6,12,.25),rgba(4,6,12,.7)),url(${cover.url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
       />
       <div className="px-4 pb-5 sm:px-7">
         <div className="-mt-12 flex flex-col gap-4 sm:-mt-14 lg:flex-row lg:items-end">
-          <AccountAvatar name={profile.displayName} src={profile.avatar} className="h-24 w-24 border-4 border-[#0d111d] text-xl sm:h-28 sm:w-28" />
+          <AccountAvatar name={profile.displayName} src={profile.avatar} className="h-24 w-24 border-4 border-surface-1 text-xl sm:h-28 sm:w-28" />
           <div className="min-w-0 flex-1 lg:pb-1">
-            <div className="flex flex-wrap items-center gap-2"><h1 className="truncate text-2xl font-bold sm:text-3xl">{profile.displayName}</h1>{membershipPlan && <MembershipBadge plan={membershipPlan} />}</div>
+            <div className="flex flex-wrap items-center gap-2"><h1 className="truncate text-title-1">{profile.displayName}</h1>{membershipPlan && <MembershipBadge plan={membershipPlan} />}</div>
             <p className="mt-1 truncate text-sm text-accent-soft">@{profile.username}</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:w-auto lg:justify-end">
@@ -140,7 +140,7 @@ export function PublicProfilePage({ username }: { username: string }) {
                     <MoreHorizontal className="h-5 w-5" />
                   </Button>
                   {menuOpen && (
-                    <div role="menu" className="absolute bottom-full right-0 z-50 mb-2 w-44 overflow-hidden rounded-xl border border-white/10 bg-[#111522] p-1 shadow-2xl">
+                    <div role="menu" className="absolute bottom-full right-0 z-50 mb-2 w-44 overflow-hidden rounded-xl border border-white/10 bg-surface-1 p-1 shadow-2xl">
                       <button role="menuitem" onClick={() => void report('block')} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-fg-secondary hover:bg-white/5">
                         <Ban className="h-4 w-4" />Chặn
                       </button>
@@ -165,7 +165,7 @@ export function PublicProfilePage({ username }: { username: string }) {
       </div>
     </section>
     <nav className="mt-5 flex gap-2 overflow-x-auto border-b border-white/10" aria-label="Nội dung hồ sơ">{profileTabs.filter((item) => item.show).map((item) => <button key={item.id} onClick={() => setTab(item.id)} className={cn('shrink-0 border-b-2 px-3 py-3 text-sm transition', tab === item.id ? 'border-accent-strong text-fg' : 'border-transparent text-fg-muted hover:text-fg')}>{item.label}</button>)}</nav>
-    <section className="py-6">{tab === 'overview' && <div className="grid gap-5 lg:grid-cols-[1fr_340px]"><div><h2 className="mb-3 text-lg font-semibold">Đánh giá gần đây</h2>{reviews.length ? <div className="space-y-3">{reviews.slice(0, 3).map((review) => <SocialReviewCard key={review.id} review={review} actor={account.profile} onReviewDeleted={(deleted) => setReviews((items) => items.filter((item) => item.id !== deleted.id))} />)}</div> : <Empty icon={Star} text="Chưa có đánh giá công khai." />}</div><aside><h2 className="mb-3 text-lg font-semibold">Gu phim</h2><div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">{profile.favoriteGenres?.length ? <div className="flex flex-wrap gap-2">{profile.favoriteGenres.map((genre) => <span key={genre} className="rounded-full bg-accent/10 px-3 py-1.5 text-xs text-accent-soft">{genre}</span>)}</div> : <p className="text-sm text-fg-muted">Chưa chọn thể loại yêu thích.</p>}</div></aside></div>}
+    <section className="py-6">{tab === 'overview' && <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px]"><div><h2 className="mb-3 text-lg font-semibold">Đánh giá gần đây</h2>{reviews.length ? <div className="space-y-3">{reviews.slice(0, 3).map((review) => <SocialReviewCard key={review.id} review={review} actor={account.profile} onReviewDeleted={(deleted) => setReviews((items) => items.filter((item) => item.id !== deleted.id))} />)}</div> : <Empty icon={Star} text="Chưa có đánh giá công khai." />}</div><aside><h2 className="mb-3 text-lg font-semibold">Gu phim</h2><div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">{profile.favoriteGenres?.length ? <div className="flex flex-wrap gap-2">{profile.favoriteGenres.map((genre) => <span key={genre} className="rounded-full bg-accent/10 px-3 py-1.5 text-xs text-accent-soft">{genre}</span>)}</div> : <p className="text-sm text-fg-muted">Chưa chọn thể loại yêu thích.</p>}</div></aside></div>}
       {tab === 'recent' && <MovieGrid items={profileRecent.map((item) => ({ slug: item.movieSlug, title: item.movieTitle, poster: item.poster, meta: item.episodeName }))} empty={ownProfile ? 'Bạn chưa xem phim nào gần đây.' : 'Chưa có phim gần đây được công khai.'} />}
       {tab === 'watchlist' && <MovieGrid items={watchlist.map((item) => ({ slug: item.movieSlug, title: item.title, poster: item.poster, meta: item.status === 'favorite' ? 'Yêu thích' : item.status === 'completed' ? 'Đã xem' : item.status === 'watching' ? 'Đang xem' : 'Muốn xem' }))} empty="Danh sách phim đang trống." />}
       {tab === 'reviews' && (reviews.length ? <div className="space-y-3">{reviews.map((review) => <SocialReviewCard key={review.id} review={review} actor={account.profile} onReviewDeleted={(deleted) => setReviews((items) => items.filter((item) => item.id !== deleted.id))} />)}</div> : <Empty icon={Star} text="Chưa có đánh giá." />)}
@@ -176,4 +176,4 @@ export function PublicProfilePage({ username }: { username: string }) {
 
 function MovieGrid({ items, empty }: { items: Array<{ slug: string; title: string; poster?: string; meta?: string }>; empty: string }) { return items.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">{items.map((item) => <Link key={item.slug} href={`/movie/${item.slug}`} className="group overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]"><img src={item.poster || '/placeholder-movie.jpg'} alt="" className="aspect-[2/3] w-full object-cover transition duration-200 group-hover:scale-[1.03]" /><div className="p-3"><h3 className="line-clamp-2 text-sm font-semibold">{item.title}</h3>{item.meta && <p className="mt-1 truncate text-xs text-fg-muted">{item.meta}</p>}</div></Link>)}</div> : <Empty icon={Film} text={empty} /> }
 function Empty({ icon: Icon, text }: { icon: typeof Film; text: string }) { return <div className="rounded-2xl border border-dashed border-white/10 py-12 text-center"><Icon className="mx-auto h-8 w-8 text-fg-muted" /><p className="mt-3 text-sm text-fg-muted">{text}</p></div> }
-function State({ icon: Icon, title, text }: { icon: typeof Users; title: string; text: string }) { return <main className="flex min-h-[70vh] items-center justify-center bg-[#070912] px-4 text-center text-fg"><div><Icon className="mx-auto h-10 w-10 text-fg-muted" /><h1 className="mt-4 text-2xl font-bold">{title}</h1><p className="mt-2 text-sm text-fg-secondary">{text}</p><Button asChild className="mt-5"><Link href="/">Về trang chủ</Link></Button></div></main> }
+function State({ icon: Icon, title, text }: { icon: typeof Users; title: string; text: string }) { return <main className="flex min-h-[70vh] items-center justify-center bg-bg px-4 text-center text-fg"><div><Icon className="mx-auto h-10 w-10 text-fg-muted" /><h1 className="mt-4 text-title-1">{title}</h1><p className="mt-2 text-sm text-fg-secondary">{text}</p><Button asChild className="mt-5"><Link href="/">Về trang chủ</Link></Button></div></main> }

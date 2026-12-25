@@ -16,7 +16,7 @@ describe('profile validation', () => {
   })
 
   it('rejects invalid usernames and stale-less writes', () => {
-    expect(() => normalizeProfilePatch({ expectedUpdatedAt: 1, displayName: 'Member', username: 'bad user', favoriteGenres: [] })).toThrow(/Username/)
+    expect(() => normalizeProfilePatch({ expectedUpdatedAt: 1, displayName: 'Member', username: 'bad user', favoriteGenres: [] })).toThrow(/Tên người dùng/)
     expect(() => normalizeProfilePatch({ displayName: 'Member', username: 'member_1', favoriteGenres: [] })).toThrow(/phiên bản/i)
   })
 })

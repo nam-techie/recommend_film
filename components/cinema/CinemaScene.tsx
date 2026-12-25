@@ -47,6 +47,8 @@ export default function CinemaScene(props: CinemaSceneProps) {
     host.appendChild(renderer.domElement)
     renderer.domElement.setAttribute('aria-label', 'Rạp phim 3D. Kéo để xoay, cuộn để zoom. Dùng sơ đồ ghế bên cạnh để chọn bằng bàn phím.')
     renderer.domElement.setAttribute('role', 'application')
+    // WebGL cannot read CSS variables: "your seat" wears the accent of the site.
+    const accent = `hsl(${getComputedStyle(host).getPropertyValue('--accent-soft').trim().split(/\s+/).join(', ')})`
     const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100)
     const layout = cinemaLayout(props.capacity)
     const rows = 9, back = 8 * 1.65 + 3.4
@@ -58,6 +60,8 @@ export default function CinemaScene(props: CinemaSceneProps) {
       materials.add(value); return value
     }
     const charcoal = mat('#161820'), carpet = mat('#241a20'), black = mat('#090a0d'), red = mat('#a9162b', 0.7)
+    // The recliner's own texture is plain grey, so it needs about twice the trim colour to read as leather.
+    const leather = mat('#84654d', 0.6), recliners: THREE.MeshStandardMaterial[] = []
     const glow = mat('#ffcf8d', 0.5, '#eab977'), cool = mat('#adbcdb', 0.5, '#849ac6')
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
       const geometry = new THREE.BoxGeometry(w, h, d); geometries.add(geometry)
@@ -113,7 +117,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
       const seats = layout.filter(seat => seat.vip === vip)
       const group = new THREE.Group(); scene.add(group)
       const fallbackInstances: THREE.InstancedMesh[] = []
-      const upholstery = vip ? mat('#e3dac9', 0.75) : red
+      const upholstery = vip ? leather : red
       const parts: Array<[number, number, number, number, number, number, THREE.Material]> = [
         [0.86, 1.05, 0.22, 0, 0.98, 0.2, upholstery], [0.9, 0.23, 0.8, 0, 0.49, -0.05, upholstery],
         [0.2, 0.2, 0.75, -0.49, 0.74, 0, upholstery], [0.2, 0.2, 0.75, 0.49, 0.74, 0, upholstery],
@@ -137,12 +141,12 @@ export default function CinemaScene(props: CinemaSceneProps) {
           geometry.translate(-center.x, -bounds.min.y, -center.z); geometry.scale(scale, scale, scale)
           geometries.add(geometry); object.geometry.dispose()
           const list = Array.isArray(object.material) ? object.material : [object.material]
-          list.forEach(m => { if (m instanceof THREE.MeshStandardMaterial) { m.metalness = 0.12; m.roughness = 0.8; m.emissiveIntensity = 0; m.normalScale.set(0.5, 0.5) }; materials.add(m); Object.values(m).forEach(v => { if (v instanceof THREE.Texture) textures.add(v) }) })
+          list.forEach(m => { if (m instanceof THREE.MeshStandardMaterial) { m.metalness = 0.12; m.roughness = 0.8; m.emissiveIntensity = 0; m.normalScale.set(0.5, 0.5); if (vip) recliners.push(m) }; materials.add(m); Object.values(m).forEach(v => { if (v instanceof THREE.Texture) textures.add(v) }) })
           const mesh = new THREE.InstancedMesh(geometry, object.material, seats.length)
           seats.forEach((seat, i) => { matrix.position.set(seat.x, seat.y + 0.025, seat.z); matrix.rotation.set(0, Math.PI, 0); matrix.scale.set(1, 1, 1); matrix.updateMatrix(); mesh.setMatrixAt(i, matrix.matrix) })
           instances.add(mesh); group.add(mesh)
         })
-        render(); latest.current.onReady()
+        setTheme(); latest.current.onReady()
       }, undefined, () => { if (!disposed) render() })
     }
     loadChairs(false); loadChairs(true)
@@ -166,7 +170,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
       }
       return texture
     }
-    if (props.characterPreview) audience = createCinemaAudience(scene, render, badge)
+    if (props.characterPreview) audience = createCinemaAudience(scene, render, badge, accent)
     const hitGeometry = new THREE.BoxGeometry(1.1, 1.65, 1.1); geometries.add(hitGeometry)
     const hitMaterial = new THREE.MeshBasicMaterial({ visible: false }); materials.add(hitMaterial)
     const ringGeometry = new THREE.RingGeometry(0.48, 0.55, 28); geometries.add(ringGeometry)
@@ -187,7 +191,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
       layout.forEach((seat, i) => {
         const occupantId = p.seats[seat.id], person = p.members.find(m => m.memberId === occupantId)
         const own = occupantId === p.currentMemberId, selected = p.selected === seat.id
-        const color = selected || own ? '#8ce3bd' : occupantId || seat.vip ? '#e6b989' : '#66717e'
+        const color = selected || own ? accent : occupantId ? '#eef1f6' : seat.vip ? '#e6b989' : '#66717e'
         markers[i].visible = Boolean(occupantId || selected)
         ;(markers[i].material as THREE.MeshBasicMaterial).color.set(color)
         const initials = person?.displayName.split(' ').filter(Boolean).slice(-2).map(n => n[0]).join('').toUpperCase()
@@ -223,7 +227,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
     }
     const themedMaterials: Array<[THREE.MeshStandardMaterial, keyof CinemaThemePalette, THREE.Color]> = [
       [charcoal, 'platform', charcoal.color.clone()], [carpet, 'carpet', carpet.color.clone()], [black, 'dark', black.color.clone()],
-      [glow, 'warm', glow.color.clone()], [cool, 'cool', cool.color.clone()],
+      [glow, 'warm', glow.color.clone()], [cool, 'cool', cool.color.clone()], [leather, 'trim', leather.color.clone()],
     ]
     const originalGlow = glow.emissive.clone(), originalCool = cool.emissive.clone()
     const setTheme = () => {
@@ -231,6 +235,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
       ;(scene.background as THREE.Color).set(palette.background)
       ;(scene.fog as THREE.Fog).color.set(palette.background)
       for (const [material, key, initial] of themedMaterials) material.color.copy(original ? initial : new THREE.Color(palette[key]))
+      for (const material of recliners) material.color.set(palette.trim).multiplyScalar(2)
       glow.emissive.copy(original ? originalGlow : new THREE.Color(palette.warmEmission))
       cool.emissive.copy(original ? originalCool : new THREE.Color(palette.coolEmission))
       ambient.color.set(palette.sky); ambient.groundColor.set(palette.ground)

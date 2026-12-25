@@ -12,5 +12,7 @@ describe('appearance tiers', () => {
   it('ignores broken or tampered stored preferences', () => {
     expect(parsePreferences('not json')).toEqual(DEFAULT_APPEARANCE)
     expect(parsePreferences('{"titleStyle":"<script>","effects":"yes","lanyard":false}')).toEqual({ ...DEFAULT_APPEARANCE, lanyard: false })
+    for (const theme of ['"toString"', '"pink"', '7']) expect(parsePreferences(`{"theme":${theme}}`)).toEqual(DEFAULT_APPEARANCE)
+    expect(parsePreferences('{"theme":"neon"}').theme).toBe('neon')
   })
 })

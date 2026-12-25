@@ -52,6 +52,8 @@ const config: Config = {
         warn: 'hsl(var(--warn))',
         bad: 'hsl(var(--bad))',
         info: { DEFAULT: 'hsl(var(--info))', soft: 'hsl(var(--info-soft))' },
+        /** Màu nhận diện của Shopee, chỉ cho ô quảng cáo tiếp thị. */
+        shopee: { DEFAULT: '#ee4d2d', soft: '#ff8068' },
 
         // --- shadcn/radix compat ---
         background: 'hsl(var(--bg))',

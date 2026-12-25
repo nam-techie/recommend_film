@@ -10,7 +10,7 @@ const badgeStyles: Record<AccountPlan, { icon: LucideIcon; className: string; ic
   },
   premium: {
     icon: Sparkles,
-    className: 'border-accent/35 bg-gradient-to-r from-accent/[0.18] to-accent-strong/[0.08] text-accent-soft shadow-[0_8px_24px_rgba(217,70,239,.12)]',
+    className: 'border-accent/35 bg-gradient-to-r from-accent/[0.18] to-accent-strong/[0.08] text-accent-soft shadow-[0_8px_24px_hsl(var(--accent)/.12)]',
     iconClassName: 'bg-accent/20 text-accent-soft',
   },
   ultra: {
@@ -30,7 +30,7 @@ export function MembershipBadge({ plan, compact = false, className }: { plan: Ac
     title={`Huy hiệu thành viên ${label}`}
     className={cn(
       'inline-flex w-fit shrink-0 items-center rounded-full border font-bold tracking-wide backdrop-blur-sm',
-      compact ? 'gap-1 px-1.5 py-1 text-[10px]' : 'gap-1.5 px-2 py-1 text-[11px]',
+      compact ? 'gap-1 px-1.5 py-0.5 text-xs' : 'gap-1.5 px-2 py-1 text-xs',
       style.className,
       className,
     )}

@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { titleLines, titleScale } from '@/components/effects/TitleText'
-
-vi.mock('@/hooks/useAppearance', () => ({ useAppearance: () => ({ titleStyle: 'default' }) }))
+import { describe, expect, it } from 'vitest'
+import { titleLines, titleScale } from '@/components/effects/StyledTitle'
 
 describe('title lines', () => {
   it('keeps short and medium names the same size', () => {

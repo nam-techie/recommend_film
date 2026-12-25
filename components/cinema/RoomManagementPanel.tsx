@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { WatchPartyMember } from '@/lib/watch-party-types'
 import type { ChangeGovernance, GovernanceAction, GovernanceInput, GovernanceSnapshot } from '@/lib/room-governance'
 
-const labels: Record<GovernanceAction, string> = { cohost: 'Lưu quyền co-host', kick: 'Mời ra khỏi phòng', ban: 'Chặn khỏi phòng', unban: 'Bỏ chặn', mute: 'Khóa chat', unmute: 'Mở lại chat', revoke_mic: 'Thu hồi mic', restore_mic: 'Cho phép xin mic lại', guest: 'Cấp Guest Pass', revoke_guest: 'Thu hồi Guest Pass' }
+const labels: Record<GovernanceAction, string> = { cohost: 'Lưu quyền phó phòng', kick: 'Mời ra khỏi phòng', ban: 'Chặn khỏi phòng', unban: 'Bỏ chặn', mute: 'Khóa chat', unmute: 'Mở lại chat', revoke_mic: 'Thu hồi mic', restore_mic: 'Cho phép xin mic lại', guest: 'Cấp vé khách', revoke_guest: 'Thu hồi vé khách' }
 const errors: Record<string, string> = {
   GOVERNANCE_CONFLICT: 'Phòng vừa thay đổi. Đã yêu cầu tải lại; kiểm tra trước khi lưu.',
   GUEST_LIMIT: 'Phòng đã dùng hết 2 lượt Guest Pass.',
@@ -41,16 +41,16 @@ export default function RoomManagementPanel({ snapshot, error, members, memberId
     {snapshot?.ownMuted && <p role="status" className="text-sm text-warn">Chat của bạn đang bị khóa trong phòng này.</p>}
     {snapshot?.ownMicRevoked && <p role="status" className="text-sm text-warn">Chủ phòng đã thu hồi quyền mở mic của bạn.</p>}
     {snapshot?.canModerate && <>
-      <p className="text-sm leading-6 text-fg-secondary">{snapshot.owner ? 'Plus có thể mời thành viên ra. Ultra có thêm co-host, chặn, khóa chat và thu hồi mic.' : 'Bạn là co-host quản lý thành viên; không có quyền sở hữu phòng.'}</p>
+      <p className="text-sm leading-6 text-fg-secondary">{snapshot.owner ? 'Plus có thể mời thành viên ra. Ultra có thêm phó phòng, chặn, khóa chat và thu hồi mic.' : 'Bạn là phó phòng: quản lý được thành viên nhưng không đóng được phòng.'}</p>
       <label className="block text-sm">Thành viên<select className="mt-2 min-h-11 w-full rounded-lg border border-white/15 bg-surface-2 px-3 text-fg focus-visible:ring-2 focus-visible:ring-accent" value={target} disabled={busy || !connected} onChange={event => select(event.target.value)}>
         <option value="">Chọn thành viên</option>{members.filter(person => person.memberId !== memberId).map(person => <option key={person.memberId} value={person.memberId}>{person.displayName}{person.connected ? '' : ' · Đã rời'}</option>)}
       </select></label>
       {target && <div className="space-y-3">
-        {snapshot.owner && advanced && <fieldset disabled={busy || !connected} className="space-y-1"><legend className="mb-1 text-sm font-medium">Phạm vi co-host</legend>
+        {snapshot.owner && advanced && <fieldset disabled={busy || !connected} className="space-y-1"><legend className="mb-1 text-sm font-medium">Phó phòng được làm gì</legend>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={playback} onChange={event => setPlayback(event.target.checked)} />Điều khiển phim và chuyển tập</label>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={moderation} onChange={event => setModeration(event.target.checked)} />Mời ra, khóa chat và thu hồi mic</label>
-          <Button variant="outline" className="min-h-11" onClick={() => act('cohost')}>Lưu quyền co-host</Button>
-          <p className="text-xs leading-5 text-fg-secondary">Bỏ chọn cả hai để thu hồi. Không cấp quyền đóng phòng, đổi theme, chặn tài khoản hay cấp Guest Pass.</p>
+          <Button variant="outline" className="min-h-11" onClick={() => act('cohost')}>Lưu quyền phó phòng</Button>
+          <p className="text-xs leading-5 text-fg-secondary">Bỏ chọn cả hai để thu hồi. Phó phòng không đóng phòng, đổi màu rạp, chặn người hay cấp vé khách được.</p>
         </fieldset>}
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" className="min-h-11" disabled={busy || !connected} onClick={() => act('kick')}>Mời ra</Button>

@@ -32,7 +32,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const base = apiUrl(); if (!base) throw new Error('Dịch vụ Xem Chung chưa được cấu hình.')
   let response: Response
   try { response = await fetch(`${base}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } }) }
-  catch { throw new Error('Không kết nối được máy chủ Xem Chung. Hãy kiểm tra socket server.') }
+  catch { throw new Error('Chưa vào được máy chủ Xem chung. Hãy thử lại sau ít phút.') }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new WatchPartyApiError(data.error || 'Không thể kết nối dịch vụ Xem Chung.', data.code || 'REQUEST_FAILED', data)
   return data
@@ -134,7 +134,7 @@ export function useWatchParty(roomId: string, session: WatchPartySession | null)
     const onPolicy = ({ playbackPolicy }: Pick<WatchPartyRoom, 'playbackPolicy'>) => { if (active) setRoom((current) => current ? { ...current, playbackPolicy } : current) }
     const onExpiryWarning = ({ expiresAt }: { expiresAt: number }) => { if (active) setExpiryWarningAt(expiresAt) }
     const onWatchBlocked = ({ error: message }: { error?: string }) => { if (active) { clearWatchPartySession(roomId); setRoom(null); setError(message || 'Bạn đã đạt giới hạn xem của gói CinePass hôm nay.') } }
-    const onClosed = ({ reason }: { reason?: string } = {}) => { if (active) { clearWatchPartySession(roomId); setRoom(null); setError(reason === 'empty_timeout' ? 'Phòng đã tự đóng vì không có người xem trong 5 phút.' : reason === 'hard_expired' ? 'Phòng đã hết thời gian hoạt động tối đa.' : 'Phòng đã được host kết thúc.') } }
+    const onClosed = ({ reason }: { reason?: string } = {}) => { if (active) { clearWatchPartySession(roomId); setRoom(null); setError(reason === 'empty_timeout' ? 'Phòng đã tự đóng vì không có người xem trong 5 phút.' : reason === 'hard_expired' ? 'Phòng đã hết thời gian hoạt động tối đa.' : 'Chủ phòng đã đóng phòng.') } }
     const heartbeat = window.setInterval(() => { socket?.emit('heartbeat:user'); syncCinema(); syncClock() }, 30_000)
     const onVisibilityChange = () => { if (document.visibilityState === 'visible') { socket?.emit('room:resume'); syncCinema(); syncClock() } }
     void auth?.currentUser?.getIdToken().then((firebaseIdToken) => {
@@ -151,7 +151,7 @@ export function useWatchParty(roomId: string, session: WatchPartySession | null)
       socket.on('playback:sync', onPlayback); socket.on('episode:sync', onEpisode); socket.on('host:reconnecting', onHostWaiting); socket.on('host:changed', onHostChanged)
       socket.on('room:member_joined', onJoined); socket.on('room:member_left', onLeft); socket.on('chat:new', onChat); socket.on('reaction:new', onReaction); socket.on('room:closed', onClosed)
       socket.on('voice:permission_changed', onVoicePermission); socket.on('room:policy_changed', onPolicy); socket.on('room:expiry_warning', onExpiryWarning); socket.on('watch:blocked', onWatchBlocked); socket.on('account:disabled', () => onClosed({ reason: 'account_disabled' }))
-    }).catch(() => { if (active) setError('Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.') })
+    }).catch(() => { if (active) setError('Bạn cần đăng nhập lại.') })
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       active = false; cinemaSyncRef.current = () => {}; document.removeEventListener('visibilitychange', onVisibilityChange); window.clearInterval(heartbeat); reactionTimers.forEach((timer) => window.clearTimeout(timer))
@@ -238,7 +238,7 @@ export function useWatchParty(roomId: string, session: WatchPartySession | null)
     if (!socket?.connected) { reject(new Error('Phòng chưa kết nối.')); return }
     socket.timeout(5000).emit('voice:microphone', {}, (error: Error | null, ack?: { ok: boolean; code?: string }) => {
       if (!error && ack?.ok) resolve()
-      else reject(new Error(ack?.code === 'VIP_REQUIRED' ? 'Cần tài khoản Ultra và ghế VIP đã xác nhận để mở mic.' : ack?.code === 'VOICE_DISABLED' ? 'Chủ phòng chưa cho phép voice.' : 'Voice chưa sẵn sàng. Vui lòng thử lại.'))
+      else reject(new Error(ack?.code === 'VIP_REQUIRED' ? 'Cần tài khoản Ultra và ghế VIP đã xác nhận để mở mic.' : ack?.code === 'VOICE_DISABLED' ? 'Chủ phòng chưa mở mic.' : 'Mic chưa sẵn sàng. Hãy thử lại.'))
     })
   }), [])
   const changeCharacter = useCallback((gender: CharacterGender, initialize = false): Promise<CharacterResult> => new Promise(resolve => {

@@ -1,36 +1,13 @@
 'use client'
 
 import { FormEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from '@/components/AppLink'
 import dynamic from 'next/dynamic'
 import { isVipSeat } from '@/lib/cinema-layout'
 
 import { useRouter } from 'next/navigation'
-import {
-  AudioLines,
-  ChevronDown,
-  Copy,
-  Dices,
-  Film,
-  Headphones,
-  LockKeyhole,
-  Lightbulb,
-  LightbulbOff,
-  LogOut,
-  Mic,
-  MicOff,
-  MessageCircle,
-  MoreHorizontal,
-  Play,
-  Radio,
-  RefreshCw,
-  Send,
-  UserRound,
-  Users,
-  VolumeX,
-  WifiOff,
-  X,
-} from 'lucide-react'
+import { Armchair, AudioLines, ChevronDown, Copy, Dices, Film, Headphones, LockKeyhole, Lightbulb, LightbulbOff, LogOut, Mic, MicOff, MessageCircle, MoreHorizontal, Play, Radio, RefreshCw, Send, UserRound, Users, VolumeX, WifiOff, X } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 
 import { Badge } from '@/components/ui/badge'
@@ -38,7 +15,7 @@ import { MembershipBadge } from '@/components/monetization/MembershipBadge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { SectionHeader } from '@/components/ui/SectionHeader'
+import { PageHeader } from '@/components/ui/PageHeader'
 import {
   clearWatchPartySession,
   closeOwnedWatchParty,
@@ -65,7 +42,6 @@ import {
   WatchProgress,
 } from '@/lib/watch-party-types'
 import { cn } from '@/lib/utils'
-import { GithubRepoControl } from '@/components/GithubRepoControl'
 import type { PlaybackGrantDescriptor } from '@/lib/analytics'
 import type { WatchAccessResponse } from '@/lib/monetization'
 
@@ -93,7 +69,7 @@ function MemberAvatar({ member, size = 'md' }: { member: Pick<WatchPartyMember, 
   const dimensions = size === 'sm' ? 'h-8 w-8 text-xs' : 'h-10 w-10 text-xs'
   return <span className={cn('relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/20 font-semibold text-accent-soft ring-1 ring-white/10', dimensions)}>
     {member.avatar && !imageFailed ? <img src={member.avatar} alt="" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} className="h-full w-full object-cover" /> : initials(member.displayName)}
-    <span className={cn('absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#111522]', member.connected ? 'bg-ok' : 'bg-fg-faint')} />
+    <span className={cn('absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface-1', member.connected ? 'bg-ok' : 'bg-fg-faint')} />
   </span>
 }
 
@@ -155,7 +131,7 @@ const ChatPanel = memo(function ChatPanel({
   onNearEndChange,
   onSeekTo,
 }: ChatPanelProps) {
-  return <div className="relative flex h-full min-h-0 flex-col bg-[#101522] text-fg">
+  return <div className="relative flex h-full min-h-0 flex-col bg-surface-1 text-fg">
     <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
       <div>
         <h2 className="font-semibold">Trò chuyện</h2>
@@ -172,11 +148,11 @@ const ChatPanel = memo(function ChatPanel({
       })}
       <div ref={endRef} />
     </div>
-    {!nearChatEnd && <Button size="sm" onClick={() => { onNearEndChange(true); endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }} className="absolute bottom-20 left-1/2 z-10 h-8 -translate-x-1/2 rounded-full bg-accent-strong px-3 text-xs shadow-lg hover:bg-accent">Tin nhắn mới</Button>}
-    <form onSubmit={onSubmit} className="shrink-0 border-t border-white/10 bg-[#0d111d] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#080c15] p-1.5 focus-within:border-accent/70">
+    {!nearChatEnd && <Button size="sm" onClick={() => { onNearEndChange(true); endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }} className="absolute bottom-20 left-1/2 z-10 h-8 -translate-x-1/2 rounded-full px-3 text-xs shadow-lg">Tin nhắn mới</Button>}
+    <form onSubmit={onSubmit} className="shrink-0 border-t border-white/10 bg-surface-1 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-bg p-1.5 focus-within:border-accent/70">
         <Input value={message} onChange={(event) => onMessageChange(event.target.value)} maxLength={200} disabled={!canChat || !isConnected || sending} placeholder={canChat ? 'Nhắn gì đó…' : 'Cần CinePass Plus để chat'} aria-label="Tin nhắn" className="h-10 border-0 bg-transparent shadow-none focus-visible:ring-0" />
-        <Button size="icon" type="submit" aria-label="Gửi tin nhắn" title="Gửi tin nhắn" disabled={!canChat || !message.trim() || !isConnected || sending} className="h-10 w-10 shrink-0 rounded-lg bg-accent-strong hover:bg-accent"><Send className="h-4 w-4" /></Button>
+        <Button size="icon" type="submit" aria-label="Gửi tin nhắn" title="Gửi tin nhắn" disabled={!canChat || !message.trim() || !isConnected || sending} className="h-10 w-10 shrink-0 rounded-lg"><Send className="h-4 w-4" /></Button>
       </div>
       {messageError && <p className="mt-2 text-xs text-bad">{messageError}</p>}
     </form>
@@ -285,7 +261,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
   const ownCinemaSeat = Object.entries(party.cinema?.seats || {}).find(([, owner]) => owner === session?.member.memberId)?.[0]
   const canUseVip = capabilities.cinema.vipSeats || Boolean(party.governance?.ownGuestExpiresAt && party.governance.ownGuestExpiresAt > Date.now())
   const micAllowed = capabilities.canUseVoice && isVipSeat(ownCinemaSeat) && !party.governance?.ownMicRevoked
-  const micUnavailableReason = !canUseVip ? 'Cần CinePass Ultra' : !micAllowed ? 'Vào Room 3D và xác nhận ghế VIP để mở mic' : !party.room?.voiceEnabled ? 'Chủ phòng chưa mở voice' : ''
+  const micUnavailableReason = !canUseVip ? 'Cần CinePass Ultra' : !micAllowed ? 'Vào rạp 3D và ngồi ghế VIP để mở mic' : !party.room?.voiceEnabled ? 'Chủ phòng chưa mở mic' : ''
   const voice = useWatchPartyVoice({ memberId: session?.member.memberId, voiceEnabled: Boolean(party.room?.voiceEnabled), canPublish: micAllowed, authorizeMicrophone: party.authorizeMicrophone, getVoiceCredentials: party.getVoiceCredentials })
   const chatVisible = showCinema ? cinemaChatOpen : showChat
   const activeEpisode = useMemo(() => party.room?.movie.episodes.find((item) => item.id === party.room?.playback.episodeId) || party.room?.movie.episodes[0], [party.room])
@@ -444,29 +420,83 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
   }, [capabilities.canReact, party])
 
   const toggleVoicePermission = useCallback(async () => {
-    if (!capabilities.canUseVoice) { setVoiceControlError('Voice chat chỉ dành cho CinePass Ultra.'); return }
+    if (!capabilities.canUseVoice) { setVoiceControlError('Mic chỉ có trong CinePass Ultra.'); return }
     const next = !party.room?.voiceEnabled
     setVoiceControlError(null)
     const ack = await party.setVoicePermission(next)
-    if (!ack.ok) setVoiceControlError(ack.code === 'HOST_ONLY' ? 'Chỉ host được thay đổi quyền voice.' : ack.code === 'VOICE_NOT_CONFIGURED' ? 'LiveKit chưa được cấu hình trên máy chủ.' : 'Không cập nhật được voice của phòng.')
+    if (!ack.ok) setVoiceControlError(ack.code === 'HOST_ONLY' ? 'Chỉ chủ phòng bật tắt được mic của phòng.' : ack.code === 'VOICE_NOT_CONFIGURED' ? 'Máy chủ chưa bật mic.' : 'Chưa đổi được mic của phòng.')
   }, [capabilities.canUseVoice, party])
 
   if (authLoading) return <div className="flex min-h-[70vh] items-center justify-center text-fg"><div className="h-10 w-10 animate-spin rounded-full border-4 border-accent border-t-transparent motion-reduce:animate-none" /></div>
 
-  if (!roomId) return <div className="container mx-auto px-4 py-8">
-    <SectionHeader title="Xem chung" subtitle="Phát đồng bộ, trò chuyện và tương tác cùng bạn bè" icon={Users} showViewAll={false} />
-    <div className="mx-auto mt-10 grid max-w-5xl gap-6 md:grid-cols-2">
-      <Card className="border-white/10 bg-black/40"><CardContent className="space-y-5 p-6"><h2 className="text-2xl font-bold text-fg">Tham gia bằng link hoặc mã phòng</h2><div className="flex gap-2"><Input value={joinInput} onChange={(event) => setJoinInput(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && router.push(`/watch-party/${normalizeRoom(joinInput)}`)} placeholder="Ví dụ: ABC123" /><Button disabled={!joinInput.trim()} onClick={() => router.push(`/watch-party/${normalizeRoom(joinInput)}`)}>Vào phòng</Button></div></CardContent></Card>
-      <Card className="border-white/10 bg-black/40"><CardContent className="space-y-4 p-6"><Film className="h-9 w-9 text-accent-strong" /><h2 className="text-xl font-bold text-fg">Tạo phòng mới</h2><p className="text-sm text-fg-secondary">Mở trang phim, chọn đúng tập rồi bấm “Xem chung”. Host cần đăng nhập và dùng CinePass Plus hoặc Ultra.</p><Button asChild variant="outline"><Link href="/">Khám phá phim</Link></Button></CardContent></Card>
+  if (!roomId) return (
+    <div className="page-shell py-8 lg:py-12">
+      <PageHeader title="Xem chung" description="Cả phòng xem cùng một giây, nhắn tin cho nhau và ngồi cạnh nhau trong rạp 3D." />
+
+      <section className="relative grid min-h-[26rem] overflow-hidden rounded-xl bg-black">
+        <Image src="/cinema/from-seat.webp" alt="Rạp 3D của CineMind nhìn từ ghế VIP" fill priority sizes="(max-width: 1600px) 100vw, 1536px" className="object-cover" />
+        <div className="absolute inset-0 bg-black/70 lg:bg-transparent lg:bg-gradient-to-r lg:from-black/90 lg:via-black/55 lg:to-transparent" />
+        <div className="relative flex max-w-xl flex-col justify-end gap-5 p-5 sm:p-8 lg:justify-center lg:p-12">
+          <form onSubmit={(event) => { event.preventDefault(); if (joinInput.trim()) router.push(`/watch-party/${normalizeRoom(joinInput)}`) }}>
+            <label htmlFor="room-code" className="text-title-2 block text-white">Có mã phòng hoặc link mời?</label>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+              <Input id="room-code" value={joinInput} onChange={(event) => setJoinInput(event.target.value)} placeholder="Ví dụ: ABC123" autoComplete="off" spellCheck={false} className="h-12 bg-black/50 text-base" />
+              <Button type="submit" variant="play" disabled={!joinInput.trim()} className="h-12 shrink-0 rounded-full px-7">Vào phòng</Button>
+            </div>
+          </form>
+          <p className="text-sm leading-6 text-white/80">Muốn mở phòng riêng thì chọn một phim rồi bấm “Xem chung”. Cần CinePass Plus hoặc Ultra.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="glass" className="h-11 rounded-full px-5"><Link href="/search"><Film aria-hidden />Chọn phim</Link></Button>
+            <Button asChild variant="glass" className="h-11 rounded-full px-5"><Link href="/watch-party/demo-3d"><Armchair aria-hidden />Vào thử rạp 3D</Link></Button>
+          </div>
+        </div>
+      </section>
+
+      {user && activeOwnedRoom && (
+        <section className="mt-10">
+          <h2 className="text-title-2 mb-4 text-fg">Phòng của bạn</h2>
+          <div className="flex flex-wrap items-center gap-4 rounded-lg border border-accent/40 bg-surface-1 p-4 sm:p-5">
+            <div className="min-w-48 flex-1"><p className="font-semibold text-fg">{activeOwnedRoom.roomName}</p><p className="mt-1 truncate text-sm text-fg-secondary">{activeOwnedRoom.movie.title}. {activeOwnedRoom.userCount} người đang xem, mã phòng <span className="font-mono text-fg">{activeOwnedRoom.id}</span></p></div>
+            <div className="flex gap-2"><Button asChild className="h-11"><Link href={`/watch-party/${activeOwnedRoom.id}`}>Vào lại phòng</Link></Button><Button variant="outline" className="h-11" onClick={async () => { const token = await user.getIdToken(); await closeOwnedWatchParty(activeOwnedRoom.id, token); setActiveOwnedRoom(null) }}>Đóng phòng</Button></div>
+          </div>
+        </section>
+      )}
+
+      <section className="mt-12">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-title-2 text-fg">Phòng đang mở cho mọi người{publicRooms.length > 0 && <span className="ml-3 text-base font-medium text-fg-muted" aria-live="polite">{publicRooms.length} phòng</span>}</h2>
+          <Button type="button" variant="ghost" className="h-11 text-fg-secondary" disabled={roomsLoading} onClick={() => void refreshPublicRooms(true)}><RefreshCw className={cn('h-4 w-4', roomsLoading && 'animate-spin')} aria-hidden />Tải lại</Button>
+        </div>
+        {roomsError && <p role="status" className="mb-4 rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-fg-secondary">{roomsError}</p>}
+        {roomsLoading && !roomsUpdatedAt ? <p className="text-sm text-fg-secondary">Đang tìm phòng…</p> : publicRooms.length === 0 ? (
+          <div className="rounded-lg border border-border bg-surface-1 px-6 py-12 text-center"><h3 className="font-semibold text-fg">Chưa có phòng nào đang mở</h3><p className="mt-1 text-sm text-fg-secondary">Bạn có thể là người mở phòng đầu tiên tối nay.</p></div>
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {publicRooms.map((item) => (
+              <li key={item.id}>
+                <Link href={`/watch-party/${item.id}`} className="flex h-full gap-4 rounded-lg border border-border bg-surface-1 p-4 transition-colors hover:border-accent/50">
+                  <span className="relative h-24 w-16 shrink-0 overflow-hidden rounded-md bg-surface-2">{item.movie.poster && <img src={item.movie.poster} alt="" className="h-full w-full object-cover" />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-fg">{item.roomName}</span>
+                    <span className="mt-1 block truncate text-sm text-fg-secondary">{item.movie.title}{item.episode && !/^full$/i.test(item.episode.name) ? `, ${item.episode.name}` : ''}</span>
+                    <span className="mt-2 block text-sm text-fg-muted">{item.playback.isPlaying ? 'Đang chiếu' : 'Đang chờ'}, {item.userCount}/{item.maxMembers || '?'} người</span>
+                    <span className="block truncate text-sm text-fg-muted">Chủ phòng: {item.hostName}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="mt-10 text-sm text-fg-muted">Xem trên TV hoặc máy tính? <Link href="/remote" className="font-semibold text-accent-soft underline underline-offset-4">Dùng điện thoại làm điều khiển</Link>.</p>
     </div>
-    {user && activeOwnedRoom && <section className="mx-auto mt-10 max-w-5xl"><h2 className="mb-3 text-xl font-bold text-fg">Phòng của tôi</h2><div className="flex flex-col gap-4 rounded-2xl border border-accent-strong/25 bg-accent/[0.08] p-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="font-semibold text-fg">{activeOwnedRoom.roomName}</p><p className="mt-1 truncate text-sm text-fg-secondary">{activeOwnedRoom.movie.title} · {activeOwnedRoom.userCount} người đang xem</p><p className="mt-1 text-xs text-fg-muted">Mã phòng {activeOwnedRoom.id}</p></div><div className="flex gap-2"><Button asChild><Link href={`/watch-party/${activeOwnedRoom.id}`}>Vào lại phòng</Link></Button><Button variant="destructive" onClick={async () => { const token = await user.getIdToken(); await closeOwnedWatchParty(activeOwnedRoom.id, token); setActiveOwnedRoom(null) }}>Kết thúc</Button></div></div></section>}
-    <section className="mx-auto mt-12 max-w-5xl"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-bold text-fg">Phòng công khai đang hoạt động</h2><p className="mt-1 text-xs text-fg-muted" aria-live="polite">{roomsUpdatedAt ? `${publicRooms.length} phòng · cập nhật lúc ${new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(roomsUpdatedAt)}` : 'Tự cập nhật mỗi 15 giây'}</p></div><Button type="button" size="sm" variant="outline" disabled={roomsLoading} onClick={() => void refreshPublicRooms(true)}><RefreshCw className={cn('h-4 w-4', roomsLoading && 'animate-spin')} />Làm mới</Button></div>{roomsError && <p role="status" className="mb-4 rounded-lg border border-warn/25 bg-warn/10 px-4 py-3 text-sm text-warn">{roomsError}</p>}{roomsLoading && !roomsUpdatedAt ? <p className="text-fg-secondary">Đang tải danh sách phòng…</p> : publicRooms.length === 0 ? <p className="rounded-lg border border-white/10 bg-black/30 p-6 text-center text-fg-secondary">Chưa có phòng công khai nào.</p> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{publicRooms.map((item) => <Link key={item.id} href={`/watch-party/${item.id}`} className="rounded-xl border border-white/10 bg-black/40 p-4 transition hover:border-accent/60"><div className="mb-3 flex gap-3">{item.movie.poster && <img src={item.movie.poster} alt="" className="h-20 w-14 rounded object-cover" />}<div><h3 className="font-semibold text-fg">{item.roomName}</h3><p className="mt-1 line-clamp-1 text-sm text-fg-secondary">{item.movie.title} · {item.episode?.name}</p></div></div><p className="text-xs text-fg-muted">Host {item.hostName} · {item.userCount}/{item.maxMembers || '?'} người · {item.playback.isPlaying ? 'Đang phát' : 'Tạm dừng'}</p></Link>)}</div>}</section>
-  </div>
+  )
 
   if (!session) return <div className="container mx-auto flex min-h-[70vh] items-center justify-center px-4 py-10">
-    <Card className="w-full max-w-xl border-white/10 bg-gray-950"><CardContent className="space-y-5 p-5 sm:p-6">
+    <Card className="w-full max-w-xl border-white/10 bg-surface-1"><CardContent className="space-y-5 p-5 sm:p-6">
       {preview ? <>
-        <div className="flex gap-4">{preview.movie.poster && <img src={preview.movie.poster} alt="" className="h-32 w-20 rounded-lg object-cover" />}<div className="min-w-0"><div className="flex flex-wrap gap-2"><Badge>Phòng xem chung</Badge>{preview.requiresPassword && <Badge variant="outline"><LockKeyhole className="mr-1 h-3 w-3" />Có mật khẩu</Badge>}</div><h1 className="mt-3 truncate text-xl font-bold text-fg">{preview.roomName}</h1><p className="truncate text-sm text-fg-secondary">{preview.movie.title} · {preview.episode?.name}</p><p className="mt-1 text-xs text-fg-muted">Host {preview.hostName} · {preview.userCount} người đang xem</p></div></div>
+        <div className="flex gap-4">{preview.movie.poster && <img src={preview.movie.poster} alt="" className="h-32 w-20 rounded-lg object-cover" />}<div className="min-w-0"><div className="flex flex-wrap gap-2"><Badge>Phòng xem chung</Badge>{preview.requiresPassword && <Badge variant="outline"><LockKeyhole className="mr-1 h-3 w-3" />Có mật khẩu</Badge>}</div><h1 className="mt-3 truncate text-xl font-bold text-fg">{preview.roomName}</h1><p className="truncate text-sm text-fg-secondary">{preview.movie.title} · {preview.episode?.name}</p><p className="mt-1 text-xs text-fg-muted">Chủ phòng: {preview.hostName} · {preview.userCount} người đang xem</p></div></div>
         <div>
           <p className="mb-2 text-sm font-medium text-fg-secondary">Bạn muốn xuất hiện thế nào?</p>
           <div className="grid grid-cols-2 gap-2">
@@ -495,7 +525,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     micEnabled={voice.micEnabled} speakerEnabled={voice.speakerEnabled}
     onMic={() => void voice.toggleMic()} onSpeaker={voice.toggleSpeaker} onVoicePermission={() => void toggleVoicePermission()}
     onCopy={() => void copy()} copied={copied}
-    members={<div className="max-h-80 space-y-1 overflow-y-auto p-2">{members.map((member) => { const voiceMember = voice.participantsById.get(member.memberId); return <div key={member.memberId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.04]"><MemberAvatar member={member} /><div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><p className="truncate text-sm font-medium">{member.displayName}{member.isAnonymous ? ' · Ẩn danh' : ''}</p>{!member.isAnonymous && <MembershipBadge plan={member.accountPlan || 'normal'} compact />}</div><p className="text-xs text-fg-muted">{!member.connected ? 'Đã rời phòng' : room.voiceEnabled && !voiceMember ? 'Đang kết nối voice…' : 'Đang online'}</p></div>{voice.speakingMemberIds.has(member.memberId) && <span className="flex items-center gap-1 rounded-full bg-ok/15 px-2 py-1 text-xs font-medium text-ok"><AudioLines className="h-3.5 w-3.5" aria-hidden />Đang nói</span>}{voiceMember?.micEnabled ? <Mic className="h-4 w-4 text-ok" aria-label="Mic đang bật" /> : <MicOff className="h-4 w-4 text-fg-muted" aria-label="Mic đang tắt" />}{member.memberId === room.hostMemberId && <span className="rounded-full bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-soft">Host</span>}</div> })}</div>}
+    members={<div className="max-h-80 space-y-1 overflow-y-auto p-2">{members.map((member) => { const voiceMember = voice.participantsById.get(member.memberId); return <div key={member.memberId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.04]"><MemberAvatar member={member} /><div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><p className="truncate text-sm font-medium">{member.displayName}{member.isAnonymous ? ' · Ẩn danh' : ''}</p>{!member.isAnonymous && <MembershipBadge plan={member.accountPlan || 'normal'} compact />}</div><p className="text-xs text-fg-muted">{!member.connected ? 'Đã rời phòng' : room.voiceEnabled && !voiceMember ? 'Đang kết nối mic…' : 'Đang online'}</p></div>{voice.speakingMemberIds.has(member.memberId) && <span className="flex items-center gap-1 rounded-full bg-ok/15 px-2 py-1 text-xs font-medium text-ok"><AudioLines className="h-3.5 w-3.5" aria-hidden />Đang nói</span>}{voiceMember?.micEnabled ? <Mic className="h-4 w-4 text-ok" aria-label="Mic đang bật" /> : <MicOff className="h-4 w-4 text-fg-muted" aria-label="Mic đang tắt" />}{member.memberId === room.hostMemberId && <span className="rounded-full bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-soft">Chủ phòng</span>}</div> })}</div>}
     episodes={<div className="space-y-4">
       <p className="text-xs text-fg-secondary">{party.canControlPlayback ? 'Chọn tập để đổi phim cho cả phòng.' : 'Chủ phòng điều khiển tập đang xem.'}</p>
       {episodeGroups.map(([server, episodes]) => <div key={server}><h3 className="mb-2 text-sm font-medium text-fg-secondary">{server}</h3><div className="grid grid-cols-3 gap-2">{episodes.map(episode => <Button key={episode.id} size="sm" variant={episode.id === activeEpisode?.id ? 'secondary' : 'outline'} disabled={!party.canControlPlayback || !party.isConnected || !episode.linkM3u8 || episode.capability === 'unavailable'} aria-pressed={episode.id === activeEpisode?.id} onClick={() => void party.changeEpisode(episode, { reason: 'episode_list', shouldPlay: room.playback.isPlaying })}>{episode.name}</Button>)}</div></div>)}
@@ -510,7 +540,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
   />
   const cinemaNotices = <>
     {(voice.error || voiceControlError || reactionError || party.commandError) && <p role="status">{voice.error || voiceControlError || reactionError || party.commandError}</p>}
-    {voice.audioPlaybackBlocked && room.voiceEnabled && <p role="status">Trình duyệt đang chặn tiếng trò chuyện. <button type="button" onClick={() => void voice.startAudio()}>Bật âm thanh voice</button></p>}
+    {voice.audioPlaybackBlocked && room.voiceEnabled && <p role="status">Trình duyệt đang chặn tiếng trò chuyện. <button type="button" onClick={() => void voice.startAudio()}>Nghe mọi người nói</button></p>}
   </>
 if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.registerRemotePlayer} themeId={party.theme?.themeId || 'default'} onCharacterChange={party.changeCharacter} onNextEpisode={party.canControlPlayback && adjacentEpisodes.next ? () => void party.changeEpisode(adjacentEpisodes.next!, { reason: 'next', shouldPlay: room.playback.isPlaying }) : undefined} onPreviousEpisode={party.canControlPlayback && adjacentEpisodes.previous ? () => void party.changeEpisode(adjacentEpisodes.previous!, { reason: 'previous', shouldPlay: room.playback.isPlaying }) : undefined} onShowSeats={() => setCinemaChatOpen(false)} overlays={<WatchPartyFriendInviteDialog open={showFriendInvite} roomId={room.id} movieSlug={room.movie.slug} onClose={() => setShowFriendInvite(false)} />} canUseVip={canUseVip} liveOverlay={<CinemaLiveOverlay messages={room.messages} speakers={speakingMembers} members={room.members} />} headerTools={cinemaTools} sidePanel={cinemaChatOpen ? <ChatPanel onSeekTo={party.canControlPlayback && activeEpisode ? (time) => party.sendPlaybackUpdate({ episodeId: activeEpisode.id, currentTime: time, isPlaying: room.playback.isPlaying, action: 'seek' }) : undefined} messages={room.messages} currentMemberId={session.member.memberId} userCount={party.userCount} isConnected={party.isConnected} canChat={capabilities.canChat} sending={sending} message={message} messageError={messageError} nearChatEnd={nearChatEnd} chatListRef={chatListRef} endRef={endRef} onClose={() => setCinemaChatOpen(false)} onMessageChange={setMessage} onSubmit={(event) => void submitMessage(event)} onNearEndChange={(value) => { setNearChatEnd(value); if (value) setUnreadCount(0) }} /> : undefined} notices={cinemaNotices} sceneOverlay={<div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">{party.reactions.map((reaction, index) => <div key={reaction.id} data-premium={reaction.premium === true} className="watch-party-reaction absolute bottom-24 text-3xl" style={{ left: `${18 + index * 13 % 64}%` }} title={reaction.displayName}>{reaction.emoji}</div>)}</div>} key={room.id} roomName={room.roomName} movieTitle={room.movie.title} poster={room.movie.poster} media={{ episode: activeEpisode, playback: room.playback, clockOffset: party.clockOffset, isHost: party.canControlPlayback, connected: party.isConnected, onPlaybackUpdate: party.sendPlaybackUpdate }} memberId={session.member.memberId} members={Object.values(room.members)} snapshot={cinemaSnapshot} connected={party.isConnected} seatSyncError={party.cinemaError} onRetrySeats={party.retryCinema} canReturn={hasCinemaSeat} onConfirm={party.claimSeat} onEnter={() => setShowCinema(false)} onLeave={async () => { await party.leaveRoom(); setSession(null); setShowCinema(true); router.replace('/watch-party') }} /></>
   const privacyLabel = room.accessMode === 'public' ? 'Công khai' : room.accessMode === 'password' ? 'Có mật khẩu' : 'Chỉ người có link'
@@ -519,26 +549,26 @@ if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.regi
     ? 'absolute inset-y-0 right-0 z-50 w-full border-l border-white/10 sm:w-[380px]'
     : 'fixed inset-x-0 bottom-0 z-50 h-[min(72dvh,42rem)] overflow-hidden rounded-t-3xl border-t border-white/10 shadow-2xl md:absolute md:inset-y-0 md:left-auto md:right-0 md:top-0 md:h-auto md:w-[380px] md:rounded-none md:border-l md:border-t-0 xl:static xl:z-auto xl:w-auto'
 
-  return <div className="viewport-height bg-[#070912] text-fg">
-    {!focusedMode && <header className="safe-x sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#0b0e18]/95 px-3 py-2 backdrop-blur-md sm:px-4">
+  return <div className="viewport-height bg-bg text-fg">
+    {!focusedMode && <header className="safe-x sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 border-b border-white/10 bg-bg/95 px-3 py-2 backdrop-blur-md sm:px-4">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <Button variant="ghost" size="icon" aria-label="Thoát phòng" title="Thoát phòng" onClick={() => setShowLeaveDialog(true)} className="h-11 w-11 shrink-0 rounded-full text-fg-secondary hover:bg-white/10 hover:text-fg"><LogOut className="h-5 w-5" /></Button>
         <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2"><h1 className="truncate text-sm font-semibold sm:text-base">{room.movie.title}</h1>{party.isHost && <span className="hidden rounded bg-accent/20 px-1.5 py-0.5 text-xs font-semibold text-accent-soft sm:inline">HOST</span>}</div>
+          <div className="flex min-w-0 items-center gap-2"><h1 className="truncate text-sm font-semibold sm:text-base">{room.movie.title}</h1>{party.isHost && <span className="hidden rounded bg-accent/20 px-1.5 py-0.5 text-xs font-semibold text-accent-soft sm:inline">Chủ phòng</span>}</div>
           <p className="truncate text-xs text-fg-secondary">{activeEpisode?.name} <span className="hidden sm:inline">· {room.roomName}</span></p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
 
         <div role="status" aria-live="polite" className={cn('flex items-center gap-2 rounded-full px-2.5 py-2 text-xs lg:px-3', party.isConnected ? 'bg-fg/[0.06] text-fg-secondary' : 'bg-bad/15 text-bad')}><span className={cn('h-2 w-2 shrink-0 rounded-full', party.isConnected ? 'bg-ok' : 'bg-bad')} /><span className="hidden lg:inline">{party.isConnected ? 'Đã kết nối' : 'Mất kết nối'}</span></div>
-        {party.isHost && <Button variant="ghost" size="sm" disabled={!capabilities.canUseVoice} aria-label={room.voiceEnabled ? 'Tắt mic tất cả' : 'Cho phép Ultra ở ghế VIP mở mic'} title={capabilities.canUseVoice ? (room.voiceEnabled ? 'Tắt mic tất cả và khóa quyền mở mic' : 'Cho phép Ultra đã ngồi ghế VIP mở mic') : 'Voice chỉ dành cho CinePass Ultra'} onClick={() => void toggleVoicePermission()} className={cn('hidden h-11 rounded-full px-3 text-fg-secondary hover:bg-white/10 md:inline-flex', room.voiceEnabled && 'bg-ok/10 text-ok')}><Radio className="h-4 w-4" /><span className="hidden xl:inline">{room.voiceEnabled ? 'Tắt mic tất cả' : 'Cho phép mic'}</span></Button>}
+        {party.isHost && <Button variant="ghost" size="sm" disabled={!capabilities.canUseVoice} aria-label={room.voiceEnabled ? 'Tắt mic tất cả' : 'Cho phép Ultra ở ghế VIP mở mic'} title={capabilities.canUseVoice ? (room.voiceEnabled ? 'Tắt mic tất cả và khóa quyền mở mic' : 'Cho phép Ultra đã ngồi ghế VIP mở mic') : 'Mic chỉ có trong CinePass Ultra'} onClick={() => void toggleVoicePermission()} className={cn('hidden h-11 rounded-full px-3 text-fg-secondary hover:bg-white/10 md:inline-flex', room.voiceEnabled && 'bg-ok/10 text-ok')}><Radio className="h-4 w-4" /><span className="hidden xl:inline">{room.voiceEnabled ? 'Tắt mic tất cả' : 'Cho phép mic'}</span></Button>}
         <Button variant="ghost" size="icon" aria-label={micUnavailableReason || (voice.micEnabled ? 'Tắt microphone' : 'Bật microphone')} title={micUnavailableReason || (voice.micEnabled ? 'Tắt microphone' : 'Bật microphone')} disabled={!room.voiceEnabled || !micAllowed} onClick={() => void voice.toggleMic()} className={cn('hidden h-11 w-11 rounded-full text-fg-secondary hover:bg-white/10 md:inline-flex', voice.micEnabled && 'bg-ok/15 text-ok')}>{voice.micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}</Button>
-        <Button variant="ghost" size="icon" aria-label={voice.speakerEnabled ? 'Tắt âm thanh phòng' : 'Bật âm thanh phòng'} title={!room.voiceEnabled ? 'Chủ phòng chưa mở voice' : voice.speakerEnabled ? 'Không nghe giọng nói trong phòng' : 'Nghe lại giọng nói trong phòng'} disabled={!room.voiceEnabled} onClick={voice.toggleSpeaker} className={cn('hidden h-11 w-11 rounded-full text-fg-secondary hover:bg-white/10 md:inline-flex', voice.speakerEnabled && room.voiceEnabled && 'bg-info/15 text-info-soft')}>{voice.speakerEnabled ? <Headphones className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}</Button>
+        <Button variant="ghost" size="icon" aria-label={voice.speakerEnabled ? 'Tắt âm thanh phòng' : 'Bật âm thanh phòng'} title={!room.voiceEnabled ? 'Chủ phòng chưa mở mic' : voice.speakerEnabled ? 'Không nghe giọng nói trong phòng' : 'Nghe lại giọng nói trong phòng'} disabled={!room.voiceEnabled} onClick={voice.toggleSpeaker} className={cn('hidden h-11 w-11 rounded-full text-fg-secondary hover:bg-white/10 md:inline-flex', voice.speakerEnabled && room.voiceEnabled && 'bg-info/15 text-info-soft')}>{voice.speakerEnabled ? <Headphones className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}</Button>
         <div className="relative">
           <Button variant="ghost" size="sm" aria-label="Người tham gia" aria-expanded={showMembers} onClick={() => setShowMembers((value) => !value)} className="h-11 rounded-full px-3 text-fg-secondary hover:bg-white/10"><Users className="h-4 w-4" /><span>{party.userCount}</span></Button>
-          {showMembers && <div className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-72 overflow-hidden rounded-2xl border border-white/10 bg-[#111522] shadow-2xl">
+          {showMembers && <div className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-72 overflow-hidden rounded-2xl border border-white/10 bg-surface-1 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3"><div><h2 className="text-sm font-semibold">Người trong phòng</h2><p className="text-xs text-fg-secondary">{party.userCount} đang online</p></div><Button size="icon" variant="ghost" aria-label="Đóng danh sách" onClick={() => setShowMembers(false)} className="h-10 w-10 rounded-full"><X className="h-4 w-4" /></Button></div>
-            <div className="max-h-80 space-y-1 overflow-y-auto p-2">{members.map((member) => { const voiceMember = voice.participantsById.get(member.memberId); return <div key={member.memberId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.04]"><MemberAvatar member={member} /><div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><p className="truncate text-sm font-medium">{member.displayName}{member.isAnonymous ? ' · Ẩn danh' : ''}</p>{!member.isAnonymous && <MembershipBadge plan={member.accountPlan || 'normal'} compact />}</div><p className="text-xs text-fg-muted">{!member.connected ? 'Đã rời phòng' : room.voiceEnabled && !voiceMember ? 'Đang kết nối voice…' : 'Đang online'}</p></div>{voice.speakingMemberIds.has(member.memberId) && <span className="flex items-center gap-1 rounded-full bg-ok/15 px-2 py-1 text-xs font-medium text-ok"><AudioLines className="h-3.5 w-3.5" aria-hidden />Đang nói</span>}{voiceMember?.micEnabled ? <Mic className="h-4 w-4 text-ok" aria-label="Mic đang bật" /> : <MicOff className="h-4 w-4 text-fg-muted" aria-label="Mic đang tắt" />}{member.memberId === room.hostMemberId && <span className="rounded-full bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-soft">Host</span>}</div> })}</div>
+            <div className="max-h-80 space-y-1 overflow-y-auto p-2">{members.map((member) => { const voiceMember = voice.participantsById.get(member.memberId); return <div key={member.memberId} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.04]"><MemberAvatar member={member} /><div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><p className="truncate text-sm font-medium">{member.displayName}{member.isAnonymous ? ' · Ẩn danh' : ''}</p>{!member.isAnonymous && <MembershipBadge plan={member.accountPlan || 'normal'} compact />}</div><p className="text-xs text-fg-muted">{!member.connected ? 'Đã rời phòng' : room.voiceEnabled && !voiceMember ? 'Đang kết nối mic…' : 'Đang online'}</p></div>{voice.speakingMemberIds.has(member.memberId) && <span className="flex items-center gap-1 rounded-full bg-ok/15 px-2 py-1 text-xs font-medium text-ok"><AudioLines className="h-3.5 w-3.5" aria-hidden />Đang nói</span>}{voiceMember?.micEnabled ? <Mic className="h-4 w-4 text-ok" aria-label="Mic đang bật" /> : <MicOff className="h-4 w-4 text-fg-muted" aria-label="Mic đang tắt" />}{member.memberId === room.hostMemberId && <span className="rounded-full bg-accent/15 px-2 py-1 text-xs font-semibold text-accent-soft">Chủ phòng</span>}</div> })}</div>
           </div>}
         </div>
         <Button variant="ghost" size="sm" onClick={() => void copy()} className="hidden h-11 rounded-full px-3 text-fg-secondary hover:bg-white/10 sm:inline-flex"><Copy className="h-4 w-4" />{copied ? 'Đã sao chép' : 'Mời'}</Button>
@@ -547,18 +577,18 @@ if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.regi
       </div>
     </header>}
 
-    {showLeaveDialog && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="leave-room-title"><div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111522] p-5 shadow-2xl"><h2 id="leave-room-title" className="text-lg font-semibold">Rời phòng?</h2><p className="mt-2 text-sm leading-relaxed text-fg-secondary">Phòng vẫn được giữ lại. Nếu không còn host, người đầu tiên vào lại sẽ nhận quyền host. Phòng trống sẽ tự xóa sau 5 phút.</p><div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="ghost" onClick={() => setShowLeaveDialog(false)}>Ở lại</Button><Button variant="outline" onClick={async () => { setShowLeaveDialog(false); await party.leaveRoom(); setSession(null); router.replace('/watch-party') }}>Rời phòng</Button></div></div></div>}
+    {showLeaveDialog && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="leave-room-title"><div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface-1 p-5 shadow-2xl"><h2 id="leave-room-title" className="text-lg font-semibold">Rời phòng?</h2><p className="mt-2 text-sm leading-relaxed text-fg-secondary">Phòng vẫn được giữ. Nếu không còn chủ phòng, người vào lại đầu tiên sẽ làm chủ phòng. Phòng trống tự xóa sau 5 phút.</p><div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button variant="ghost" onClick={() => setShowLeaveDialog(false)}>Ở lại</Button><Button variant="outline" onClick={async () => { setShowLeaveDialog(false); await party.leaveRoom(); setSession(null); router.replace('/watch-party') }}>Rời phòng</Button></div></div></div>}
     <details className="border-b border-white/10 px-4 py-2"><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Điện thoại điều khiển</summary><div className="max-w-xl pb-4">{remotePairing}</div></details>
     <WatchPartyFriendInviteDialog open={showFriendInvite} roomId={room.id} movieSlug={room.movie.slug} onClose={() => setShowFriendInvite(false)} />
 
-    {showRoomControls && <div className="safe-x fixed inset-x-3 top-[4.5rem] z-50 rounded-2xl border border-white/10 bg-[#111522]/98 p-3 shadow-2xl backdrop-blur md:hidden">
+    {showRoomControls && <div className="safe-x fixed inset-x-3 top-[4.5rem] z-50 rounded-2xl border border-white/10 bg-surface-1/95 p-3 shadow-2xl backdrop-blur md:hidden">
       <div className="grid grid-cols-4 gap-2">
         <Button variant="ghost" size="icon" aria-label={micUnavailableReason || (voice.micEnabled ? 'Tắt microphone' : 'Bật microphone')} disabled={!room.voiceEnabled || !micAllowed} onClick={() => void voice.toggleMic()} className={cn('h-12 w-full rounded-xl', voice.micEnabled && 'bg-ok/15 text-ok')}>{voice.micEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}</Button>
         <Button variant="ghost" size="icon" aria-label={voice.speakerEnabled ? 'Tắt âm thanh phòng' : 'Bật âm thanh phòng'} disabled={!room.voiceEnabled} onClick={voice.toggleSpeaker} className={cn('h-12 w-full rounded-xl', voice.speakerEnabled && room.voiceEnabled && 'bg-info/15 text-info-soft')}>{voice.speakerEnabled ? <Headphones className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}</Button>
         <Button variant="ghost" size="icon" aria-label="Mời bạn" onClick={() => void copy()} className="h-12 w-full rounded-xl"><Copy className="h-5 w-5" /></Button>
         <Button variant="ghost" size="icon" aria-label="Mở chat" onClick={() => { setShowRoomControls(false); toggleChat() }} className="relative h-12 w-full rounded-xl"><MessageCircle className="h-5 w-5" />{unreadCount > 0 && <span className="absolute right-1 top-1 rounded-full bg-accent px-1.5 text-xs font-bold">{Math.min(unreadCount, 99)}</span>}</Button>
       </div>
-      {party.isHost && <Button variant="ghost" size="sm" disabled={!capabilities.canUseVoice} onClick={() => void toggleVoicePermission()} className="mt-2 h-11 w-full justify-start rounded-xl"><Radio className="h-4 w-4" />{capabilities.canUseVoice ? (room.voiceEnabled ? 'Tắt voice của cả phòng' : 'Cho phép mic tại ghế VIP') : 'Voice cần CinePass Ultra'}</Button>}
+      {party.isHost && <Button variant="ghost" size="sm" disabled={!capabilities.canUseVoice} onClick={() => void toggleVoicePermission()} className="mt-2 h-11 w-full justify-start rounded-xl"><Radio className="h-4 w-4" />{capabilities.canUseVoice ? (room.voiceEnabled ? 'Tắt mic của cả phòng' : 'Cho phép mic tại ghế VIP') : 'Mic cần CinePass Ultra'}</Button>}
       <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-white/10 pt-2">{reactions.map((emoji) => <button key={emoji} type="button" disabled={!capabilities.canReact || !party.isConnected} onClick={() => void sendReaction(emoji)} className="h-11 w-11 shrink-0 rounded-lg text-xl transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35" aria-label={`Thả cảm xúc ${emoji}`}>{emoji}</button>)}</div>
     </div>}
 
@@ -566,7 +596,7 @@ if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.regi
 
     {voice.audioPlaybackBlocked && room.voiceEnabled && <div className="flex items-center justify-center gap-3 bg-info/10 px-4 py-2 text-center text-xs text-info-soft" role="status"><span>Trình duyệt đang chặn âm thanh phòng.</span><Button size="sm" variant="outline" className="h-8 border-info-soft/30 bg-info/10" onClick={() => void voice.startAudio()}>Bật âm thanh phòng</Button></div>}
 
-    {room.status === 'host_reconnecting' && <div className="flex items-center justify-center gap-2 bg-rating/15 px-4 py-2 text-center text-sm text-rating"><WifiOff className="h-4 w-4" />Đang chờ host kết nối lại. Phòng sẽ tự chuyển host sau 30 giây.</div>}
+    {room.status === 'host_reconnecting' && <div className="flex items-center justify-center gap-2 bg-rating/15 px-4 py-2 text-center text-sm text-rating"><WifiOff className="h-4 w-4" />Đang chờ chủ phòng quay lại. Sau 30 giây phòng sẽ tự chọn chủ phòng mới.</div>}
     {party.expiryWarningAt && <div className="bg-rating/15 px-4 py-2 text-center text-sm text-rating">Phòng sẽ kết thúc lúc {new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(party.expiryWarningAt)}. Hãy hoàn tất tập đang xem.</div>}
 
     <main className="mx-auto w-full max-w-[1920px]">
@@ -589,19 +619,19 @@ if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.regi
         </aside>}
       </div>
 
-      {!focusedMode && <div className="safe-x flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#090c14] px-3 py-3 sm:px-5">
-        <Button variant="ghost" size="sm" disabled={!party.canControlPlayback} title={party.canControlPlayback ? 'Tự chuyển sang tập kế tiếp khi tập hiện tại kết thúc' : 'Chỉ host có thể đổi cài đặt này'} onClick={() => void party.updatePlaybackPolicy(!(room.playbackPolicy?.autoNext ?? true))} className={cn('rounded-full', (room.playbackPolicy?.autoNext ?? true) && 'bg-accent/15 text-accent-soft')}><Play className="h-4 w-4" />Tự chuyển tập: {(room.playbackPolicy?.autoNext ?? true) ? 'Bật' : 'Tắt'}</Button>
-        <Button variant="outline" size="sm" onClick={() => setShowCinema(true)} className="rounded-full"><Users className="h-4 w-4" />Room 3D</Button>
+      {!focusedMode && <div className="safe-x flex flex-wrap items-center gap-2 border-t border-white/10 bg-bg px-3 py-3 sm:px-5">
+        <Button variant="ghost" size="sm" disabled={!party.canControlPlayback} title={party.canControlPlayback ? 'Tự chuyển sang tập kế tiếp khi tập hiện tại kết thúc' : 'Chỉ chủ phòng đổi được'} onClick={() => void party.updatePlaybackPolicy(!(room.playbackPolicy?.autoNext ?? true))} className={cn('rounded-full', (room.playbackPolicy?.autoNext ?? true) && 'bg-accent/15 text-accent-soft')}><Play className="h-4 w-4" />Tự chuyển tập: {(room.playbackPolicy?.autoNext ?? true) ? 'Bật' : 'Tắt'}</Button>
+        <Button variant="outline" size="sm" onClick={() => setShowCinema(true)} className="rounded-full"><Users className="h-4 w-4" />Rạp 3D</Button>
         <Button variant="ghost" size="sm" onClick={() => { setShowChat(false); setShowRoomControls(false); setIsTheater(true) }} className="rounded-full"><Lightbulb className="h-4 w-4" />Rạp phim</Button>
         <Button variant="ghost" size="sm" disabled={session.member.isAnonymous} title={session.member.isAnonymous ? 'Hãy tham gia lại bằng tài khoản để mời bạn bè' : undefined} onClick={() => setShowFriendInvite(true)} className="rounded-full"><Users className="h-4 w-4" />{session.member.isAnonymous ? 'Cần tài khoản để mời' : 'Mời bạn bè'}</Button>
         <Button variant="ghost" size="sm" onClick={() => setShowEpisodes((value) => !value)} className="rounded-full md:hidden"><Film className="h-4 w-4" />Danh sách tập</Button>
         <Button variant="ghost" size="sm" onClick={toggleChat} className="relative ml-auto rounded-full xl:hidden"><MessageCircle className="h-4 w-4" />Chat{unreadCount > 0 && <span className="rounded-full bg-accent px-1.5 text-xs">{Math.min(unreadCount, 99)}</span>}</Button>
       </div>}
 
-      {!focusedMode && <section ref={episodePanelRef} className="border-t border-white/10 bg-[#0b0e18] px-3 py-5 sm:px-5 sm:py-6">
+      {!focusedMode && <section ref={episodePanelRef} className="border-t border-white/10 bg-bg px-3 py-5 sm:px-5 sm:py-6">
         <div className="mx-auto max-w-shell">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div><h2 className="text-lg font-semibold">Tập phim</h2><p className="mt-1 text-xs text-fg-secondary">{party.isHost ? 'Bạn đang chọn tập cho cả phòng.' : 'Host đang chọn tập cho cả phòng.'}</p></div>
+            <div><h2 className="text-lg font-semibold">Tập phim</h2><p className="mt-1 text-xs text-fg-secondary">{party.isHost ? 'Bạn đang chọn tập cho cả phòng.' : 'Chủ phòng đang chọn tập cho cả phòng.'}</p></div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-fg-secondary"><span>Mã {room.id}</span><span>·</span><span>{privacyLabel}</span><span>·</span><span>{activeEpisode?.serverName}</span></div>
           </div>
           <div className={cn('space-y-2', !showEpisodes && 'hidden md:block')}>{episodeGroups.map(([serverName, episodes]) => {
@@ -611,7 +641,7 @@ if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.regi
               {expanded && <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] p-3 min-[360px]:grid-cols-3 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-9 xl:grid-cols-12">{episodes.map((episode) => {
                 const active = episode.id === activeEpisode?.id
                 const unavailable = episode.capability === 'unavailable' || !episode.linkM3u8
-                return <button key={episode.id} type="button" data-active={active} disabled={!party.canControlPlayback || !party.isConnected || unavailable} title={unavailable ? 'Nguồn tập này hiện không khả dụng' : !party.canControlPlayback ? 'Host đang chọn tập' : episode.name} onClick={() => { void party.changeEpisode(episode, { reason: 'episode_list', shouldPlay: room.playback.isPlaying }); setShowEpisodes(false) }} className={cn('flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-40', active ? 'border-accent-strong bg-accent/25 text-accent-soft' : 'border-white/10 bg-black/20 text-fg-secondary hover:border-white/25 hover:bg-white/[0.05]')}>
+                return <button key={episode.id} type="button" data-active={active} disabled={!party.canControlPlayback || !party.isConnected || unavailable} title={unavailable ? 'Nguồn tập này hiện không khả dụng' : !party.canControlPlayback ? 'Chủ phòng đang chọn tập' : episode.name} onClick={() => { void party.changeEpisode(episode, { reason: 'episode_list', shouldPlay: room.playback.isPlaying }); setShowEpisodes(false) }} className={cn('flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-40', active ? 'border-accent-strong bg-accent/25 text-accent-soft' : 'border-white/10 bg-black/20 text-fg-secondary hover:border-white/25 hover:bg-white/[0.05]')}>
                   {active && <Play className="h-3.5 w-3.5 shrink-0 fill-current" />}<span className="truncate">{episode.name}</span>
                 </button>
               })}</div>}

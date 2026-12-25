@@ -108,7 +108,7 @@ export async function ensureAccountProfile(user: User, preferredDisplayName?: st
   if (!reservation.committed || reservation.snapshot.val() !== user.uid) {
     profile.username = `member_${user.uid.slice(0, 10).toLowerCase()}`
     const fallback = await runTransaction(ref(db, `usernames/${profile.username}`), (current) => current || user.uid, { applyLocally: false })
-    if (!fallback.committed || fallback.snapshot.val() !== user.uid) throw new Error('Không thể tạo username duy nhất cho tài khoản.')
+    if (!fallback.committed || fallback.snapshot.val() !== user.uid) throw new Error('Chưa tạo được tên người dùng. Hãy thử lại.')
   }
   await update(ref(db), {
     [`publicProfiles/${user.uid}`]: profile,
@@ -131,10 +131,10 @@ export async function usernameAvailable(username: string, currentUid?: string) {
 export async function savePublicProfile(user: User, previous: PublicProfile, next: Pick<PublicProfile, 'displayName' | 'username' | 'avatar' | 'cover' | 'bio' | 'favoriteGenres' | 'isPublic'>) {
   const db = requireDatabase()
   const username = normalizeUsername(next.username)
-  if (!usernameIsValid(username)) throw new Error('Username cần 3–24 ký tự, chỉ gồm chữ thường, số hoặc dấu gạch dưới.')
+  if (!usernameIsValid(username)) throw new Error('Tên người dùng cần 3–24 ký tự, chỉ gồm chữ thường, số hoặc dấu gạch dưới.')
   if (username !== previous.username) {
     const reservation = await runTransaction(ref(db, `usernames/${username}`), (current) => current || user.uid, { applyLocally: false })
-    if (!reservation.committed || reservation.snapshot.val() !== user.uid) throw new Error('Username này đã được sử dụng.')
+    if (!reservation.committed || reservation.snapshot.val() !== user.uid) throw new Error('Tên này đã có người dùng.')
   }
   const profile: PublicProfile = {
     ...previous,

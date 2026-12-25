@@ -31,7 +31,7 @@ export function UserAuditPanel({ uid, request }: { uid: string; request: Request
     {error && <p role="alert" className="text-sm text-bad">{error}</p>}
     {page?.items.map(item => <details key={item.id} className="rounded-lg border border-white/10 p-4">
       <summary className="cursor-pointer text-sm"><span className="font-semibold">{item.title}</span><span className="mt-1 block text-xs text-fg-muted">{date(item.createdAt)} · {item.category} · {item.severity} · {item.status}</span></summary>
-      <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-2">{[
+      <dl className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">{[
         ['Action', item.action], ['Actor', `${item.actorUid} (${item.actorType})`], ['Target UID', item.targetUid || '—'], ['Target ID', item.targetId || '—'], ['Lý do', item.reason], ['Tạo lúc', date(item.createdAt)], ['Hoàn tất', date(item.completedAt)], ['Mã lỗi', item.errorCode || '—'],
       ].map(([label, value]) => <div key={label}><dt className="text-fg-muted">{label}</dt><dd className="mt-1 break-all">{value}</dd></div>)}</dl>
       {(['before', 'after'] as const).map(field => item[field] !== undefined && <div key={field} className="mt-3"><h4 className="text-xs font-semibold">{field === 'before' ? 'Before' : 'After'}</h4><pre className="mt-1 max-h-80 overflow-auto rounded bg-black/20 p-3 text-xs">{JSON.stringify(item[field], null, 2)}</pre></div>)}

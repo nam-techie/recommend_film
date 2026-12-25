@@ -1,7 +1,8 @@
 'use client';
 
 // From React Bits (https://reactbits.dev), MIT + Commons Clause: see LICENSE-react-bits.md.
-// Used unchanged by CineMind.
+// Changed for CineMind; changes are listed under this line.
+// `base` colour shows through the dark parts of the picture, so the letters always read.
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ElementType } from 'react';
@@ -37,6 +38,7 @@ export interface MaskedHeadingProps {
   saturation?: number;
   grayscale?: boolean;
   tint?: string;
+  base?: string;
   spotlight?: boolean;
   spotlightRadius?: number;
   outline?: boolean;
@@ -97,6 +99,7 @@ const MaskedHeading: React.FC<MaskedHeadingProps> = ({
   saturation = 1,
   grayscale = false,
   tint = '',
+  base = '',
   spotlight = false,
   spotlightRadius = 160,
   outline = false,
@@ -633,6 +636,10 @@ const MaskedHeading: React.FC<MaskedHeadingProps> = ({
               </text>
             ))}
           </clipPath>
+          {/* Brightness becomes opacity: a dark pixel lets the base colour through. */}
+          <filter id={`${clipId}-lit`} colorInterpolationFilters="sRGB">
+            <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  .9 2.25 .6 0 -.2" />
+          </filter>
         </defs>
       </svg>
 
@@ -643,6 +650,7 @@ const MaskedHeading: React.FC<MaskedHeadingProps> = ({
           style={
             {
               clipPath: `url(#${clipId})`,
+              background: base || undefined,
               ['--mh-spot-r' as string]: `${Math.max(1, spotlightRadius)}px`
             } as CSSProperties
           }
@@ -667,6 +675,7 @@ const MaskedHeading: React.FC<MaskedHeadingProps> = ({
                 src={src || undefined}
                 alt=""
                 draggable={false}
+                style={base ? { filter: `url(#${clipId}-lit)` } : undefined}
               />
             )}
           </span>

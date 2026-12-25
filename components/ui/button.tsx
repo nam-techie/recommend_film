@@ -10,7 +10,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-accent-strong shadow-sm hover:shadow-md",
+        default: "bg-primary text-primary-foreground hover:bg-primary/85 shadow-sm hover:shadow-md",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-sm hover:shadow-md",
         // Trước đây outline/ghost dùng `hover:bg-accent`. Sau khi `--accent` đổi
         // thành màu nhấn fuchsia, hover biến thành mảng hồng đặc — sai hoàn toàn.

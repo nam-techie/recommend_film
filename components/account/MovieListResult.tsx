@@ -25,7 +25,7 @@ export function ListResult({ api, list, onEdit, onDeleted }: { api: ListApi; lis
     try {
       const next = await api<ListPage>('/' + list.id + '?after=' + encodeURIComponent(page.next))
       setPage(current => current ? { ...next, items: [...current.items, ...next.items.filter(item => !current.items.some(old => old.movieSlug === item.movieSlug))], scanned: current.scanned + next.scanned, unavailable: current.unavailable + next.unavailable } : next)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Chưa quét tiếp được. Hãy thử lại.') }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Chưa tải tiếp được. Hãy thử lại.') }
     finally { setLoading(false) }
   }
   async function remove() {
@@ -38,19 +38,19 @@ export function ListResult({ api, list, onEdit, onDeleted }: { api: ListApi; lis
       <Button variant="outline" className="min-h-11" disabled={list.locked || deleting} onClick={onEdit}>Chỉnh danh sách</Button>
       <Button variant="ghost" className="min-h-11" disabled={deleting} onClick={() => setConfirmDelete(true)}>Xóa danh sách</Button>
     </div></div>
-    {list.kind === 'smart' && <p className="mt-3 break-words text-sm leading-6 text-fg-secondary">Khớp tất cả: {list.rules.map(rule => SMART_RULE_LABELS[rule]).join(' · ')}.</p>}
-    {confirmDelete && <div className="mt-4 space-y-3" role="group" aria-label="Xác nhận xóa danh sách"><p className="text-sm text-fg-secondary">Xóa danh sách “{list.name}”? Phim trong thư viện không bị xóa. Không thể khôi phục danh sách sau thao tác này.</p><div className="flex gap-2"><Button className="min-h-11" disabled={deleting} onClick={() => void remove()}>{deleting ? 'Đang xóa…' : 'Xác nhận xóa'}</Button><Button variant="outline" className="min-h-11" disabled={deleting} onClick={() => setConfirmDelete(false)}>Giữ danh sách</Button></div></div>}
-    {list.locked ? <p className="mt-4 text-sm leading-6 text-fg-secondary">Bộ lọc được giữ lại nhưng tạm ngưng sau khi hạ gói. <Link href="/pricing" className="text-accent-soft underline underline-offset-4">Xem Plus và Ultra</Link>. Bạn vẫn có thể xóa danh sách này.</p>
+    {list.kind === 'smart' && <p className="mt-3 break-words text-sm leading-6 text-fg-secondary">Điều kiện: {list.rules.map(rule => SMART_RULE_LABELS[rule]).join(' · ')}.</p>}
+    {confirmDelete && <div className="mt-4 space-y-3" role="group" aria-label="Xác nhận xóa danh sách"><p className="text-sm text-fg-secondary">Xóa danh sách “{list.name}”? Phim đã lưu vẫn còn, chỉ mất danh sách.</p><div className="flex gap-2"><Button className="min-h-11" disabled={deleting} onClick={() => void remove()}>{deleting ? 'Đang xóa…' : 'Xác nhận xóa'}</Button><Button variant="outline" className="min-h-11" disabled={deleting} onClick={() => setConfirmDelete(false)}>Giữ danh sách</Button></div></div>}
+    {list.locked ? <p className="mt-4 text-sm leading-6 text-fg-secondary">Danh sách này tạm dừng vì gói của bạn đã hết. <Link href="/pricing" className="text-accent-soft underline underline-offset-4">Xem Plus và Ultra</Link>. Bạn vẫn có thể xóa danh sách này.</p>
       : <>
         {page && <>
-          <p className="mt-4 text-sm tabular-nums text-fg-secondary">{page.items.length} phim khớp · đã quét {page.scanned} phim{page.next ? ' · còn trang chưa quét' : ' · đã hết danh sách nguồn'}.</p>
-          {page.unavailable > 0 && <p className="mt-2 text-sm text-warn">{page.unavailable} phim không còn trong thư viện hoặc chưa tải được dữ liệu nguồn. Kết quả có thể thiếu; dùng Tải lại danh sách để thử lại.</p>}
-          {!page.items.length && <p className="mt-4 text-sm text-fg-secondary">{page.next ? 'Trang đã quét chưa có phim phù hợp. Quét tiếp để kiểm tra phần còn lại.' : 'Chưa có phim phù hợp. Thêm phim vào thư viện hoặc chỉnh bộ lọc.'}</p>}
+          <p className="mt-4 text-sm tabular-nums text-fg-secondary">{page.items.length} phim{page.next ? `, đã xem qua ${page.scanned} phim trong thư viện` : ''}.</p>
+          {page.unavailable > 0 && <p className="mt-2 text-sm text-warn">{page.unavailable} phim chưa tải được nên danh sách có thể thiếu.</p>}
+          {!page.items.length && <p className="mt-4 text-sm text-fg-secondary">{page.next ? 'Chưa thấy phim nào đúng điều kiện. Bấm xem tiếp để tìm phần còn lại.' : 'Chưa có phim nào đúng điều kiện.'}</p>}
           <ul className="mt-3 divide-y divide-white/10">{page.items.map(item => <li key={item.movieSlug}><Link href={'/movie/' + item.movieSlug} className="flex min-h-11 items-center justify-between gap-4 py-3 text-sm hover:text-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><span className="min-w-0 break-words">{item.title}</span>{item.year && <span className="shrink-0 tabular-nums text-fg-muted">{item.year}</span>}</Link></li>)}</ul>
-          {page.next && <Button variant="outline" className="mt-4 min-h-11" disabled={loading} onClick={() => void more()}>Quét trang tiếp theo</Button>}
+          {page.next && <Button variant="outline" className="mt-4 min-h-11" disabled={loading} onClick={() => void more()}>Xem tiếp</Button>}
         </>}
-        {loading && <p role="status" className="mt-4 text-sm text-fg-secondary">Đang đối chiếu phim…</p>}
+        {loading && <p role="status" className="mt-4 text-sm text-fg-secondary">Đang tìm phim…</p>}
       </>}
-    {error && <div role="alert" className="mt-4 text-sm text-warn"><p>{error}</p>{!list.locked && <Button variant="outline" className="mt-2 min-h-11" disabled={loading} onClick={() => page?.next ? void more() : setRetry(value => value + 1)}>Thử tải kết quả lại</Button>}</div>}
+    {error && <div role="alert" className="mt-4 text-sm text-warn"><p>{error}</p>{!list.locked && <Button variant="outline" className="mt-2 min-h-11" disabled={loading} onClick={() => page?.next ? void more() : setRetry(value => value + 1)}>Thử lại</Button>}</div>}
   </div>
 }

@@ -26,7 +26,7 @@ async function request<T>(path: string, token: string, body: unknown): Promise<T
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new SocialApiError('Dịch vụ phản hồi quá lâu. Hãy thử lại.', 0, 'TIMEOUT')
     }
-    throw new SocialApiError('Không kết nối được dịch vụ cộng đồng. Hãy kiểm tra watch-party server.', 0, 'NETWORK_ERROR')
+    throw new SocialApiError('Chưa kết nối được máy chủ. Hãy thử lại sau ít phút.', 0, 'NETWORK_ERROR')
   } finally {
     window.clearTimeout(timeout)
   }
@@ -34,11 +34,11 @@ async function request<T>(path: string, token: string, body: unknown): Promise<T
   if (!response.ok) {
     const code = typeof payload.code === 'string' ? payload.code : `HTTP_${response.status}`
     const message = response.status === 404 && path === '/api/friends/lookup-email'
-      ? 'Server Render đang chạy bản cũ, chưa có tính năng tìm email. Cần deploy lại watch-party service.'
+      ? 'Chưa tìm được bằng email. Hãy tìm bằng tên người dùng.'
       : response.status === 503 && code === 'SOCIAL_DATABASE_NOT_CONFIGURED'
-        ? 'Server chưa cấu hình Firebase Admin nên chưa thể tìm bằng email.'
+        ? 'Chưa tìm được bằng email. Hãy tìm bằng tên người dùng.'
         : response.status === 503 && code === 'FIREBASE_ADMIN_UNAVAILABLE'
-          ? 'Firebase Admin trên Render chưa có credential hợp lệ. Kiểm tra Secret File hoặc service-account rồi deploy lại.'
+          ? 'Chưa tìm được bằng email. Hãy tìm bằng tên người dùng.'
         : typeof payload.error === 'string' ? payload.error : 'Không thể kết nối dịch vụ cộng đồng.'
     throw new SocialApiError(message, response.status, code)
   }

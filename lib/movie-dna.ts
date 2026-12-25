@@ -88,5 +88,3 @@ export function buildMovieDna(input: {
   return result
 }
 
-export const MOVIE_DNA_LABELS: Record<MovieDnaLevel, string> = { preview: 'Bản xem trước', full: 'Phân tích đầy đủ', advanced: 'Phân tích nâng cao' }
-export const DNA_TIME_LABELS = { morning: 'Sáng · 6–12h', afternoon: 'Chiều · 12–18h', evening: 'Tối · 18–24h', night: 'Đêm · 0–6h' }

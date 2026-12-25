@@ -1,10 +1,17 @@
+import type { Metadata } from 'next'
 import { CatalogPage } from '@/components/pages/CatalogPage'
-import { catalogSearchParams, parseCatalogQuery } from '@/lib/catalog'
+import { CATALOG_TYPES, catalogSearchParams, parseCatalogQuery, type CatalogQuery } from '@/lib/catalog'
 import { fetchCountries, fetchGenres, searchMovies } from '@/lib/api'
 
-export const revalidate = 300
+type Props = { searchParams: Record<string, string | string[] | undefined> }
 
-export default async function SearchPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+const pageTitle = (query: CatalogQuery) => query.keyword ? `Kết quả cho “${query.keyword}”` : CATALOG_TYPES[query.type] || 'Phim mới cập nhật'
+
+export function generateMetadata({ searchParams }: Props): Metadata {
+  return { title: `${pageTitle(parseCatalogQuery(searchParams))} - CineMind` }
+}
+
+export default async function SearchPage({ searchParams }: Props) {
   const query = parseCatalogQuery(searchParams)
   const [genres, countries, response] = await Promise.all([
     fetchGenres(),
@@ -12,5 +19,5 @@ export default async function SearchPage({ searchParams }: { searchParams: Recor
     searchMovies(catalogSearchParams(query)),
   ])
   const items = response.items || []
-  return <CatalogPage title={query.keyword ? `Kết quả cho “${query.keyword}”` : 'Khám phá phim'} description="Tìm kiếm và lọc kho phim theo thể loại, quốc gia và năm phát hành." movies={items} query={query} totalItems={response.pagination?.totalItems || items.length} totalPages={response.pagination?.totalPages || 1} genres={genres} countries={countries} showSearch />
+  return <CatalogPage title={pageTitle(query)} movies={items} query={query} totalItems={response.pagination?.totalItems || items.length} totalPages={response.pagination?.totalPages || 1} genres={genres} countries={countries} showSearch />
 }
