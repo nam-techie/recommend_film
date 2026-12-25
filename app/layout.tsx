@@ -85,7 +85,7 @@ export default async function RootLayout({
                     forcedTheme="dark"
                 >
                     <SiteTheme />
-                    <AppChrome genres={navigation.genres} countries={navigation.countries}>{children}</AppChrome>
+                    <AppChrome genres={navigation.genres}>{children}</AppChrome>
                 </ThemeProvider></MonetizationProvider></AuthProvider>
             </body>
         </html>

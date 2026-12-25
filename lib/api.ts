@@ -433,17 +433,6 @@ export async function fetchUSUKMovies(page: number = 1, limit: number = 12): Pro
   })
 }
 
-export async function fetchActionMovies(page: number = 1, limit: number = 12): Promise<CategoryApiResponse> {
-  return fetchMoviesByFilter({
-    type_list: 'phim-le',
-    category: 'hanh-dong',
-    sort_field: 'modified.time',
-    sort_type: 'desc',
-    page,
-    limit
-  })
-}
-
 /** Films that ran in cinemas: the provider's best-kept list, most have real scores and stills. */
 export async function fetchTheaterMovies(page = 1, limit = 64, revalidate?: number): Promise<CategoryApiResponse> {
   return fetchMoviesByFilter({ type_list: 'phim-chieu-rap', page, limit }, { revalidate })

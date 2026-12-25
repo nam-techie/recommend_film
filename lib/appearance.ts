@@ -1,4 +1,4 @@
-import { isCinemaTheme, type CinemaThemeId } from './cinema-themes'
+import type { CinemaThemeId } from './cinema-theme-types'
 import type { TextEffectId } from './plan-capability-types'
 
 export type TitleStyle = 'default' | TextEffectId
@@ -46,7 +46,8 @@ export function parsePreferences(raw: string | null): AppearancePreferences {
       effects: typeof value.effects === 'boolean' ? value.effects : DEFAULT_APPEARANCE.effects,
       lanyard: typeof value.lanyard === 'boolean' ? value.lanyard : DEFAULT_APPEARANCE.lanyard,
       titleStyle: TITLE_STYLES.some((style) => style.id === value.titleStyle) ? value.titleStyle! : DEFAULT_APPEARANCE.titleStyle,
-      theme: isCinemaTheme(value.theme) ? value.theme : DEFAULT_APPEARANCE.theme,
+      // Not isCinemaTheme: that file brings the 3D palettes of all six rooms into every page.
+      theme: value.theme && Object.hasOwn(SITE_THEMES, value.theme) ? value.theme : DEFAULT_APPEARANCE.theme,
     }
   } catch {
     return DEFAULT_APPEARANCE

@@ -10,14 +10,14 @@ import { Button } from '@/components/ui/button'
 import { SearchAutocomplete } from '@/components/search/SearchAutocomplete'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AuthDialog } from '@/components/auth/AuthDialog'
-import type { Country, Genre } from '@/lib/api'
+import type { Genre } from '@/lib/api'
 
 const AccountControls = dynamic(() => import('@/components/account/AccountControls'), { ssr: false })
 const FeedbackLauncher = dynamic(() => import('@/components/feedback/FeedbackLauncher').then((module) => module.FeedbackLauncher), { ssr: false })
 const AppearanceDialog = dynamic(() => import('@/components/appearance/AppearanceDialog'), { ssr: false })
 type OpenPanel = null | 'nav' | 'search' | 'genres' | 'vip'
 
-export default function Navbar({ genres }: { genres: Genre[]; countries: Country[] }) {
+export default function Navbar({ genres }: { genres: Genre[] }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const headerRef = useRef<HTMLElement>(null)
