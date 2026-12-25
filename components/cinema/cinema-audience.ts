@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { cinemaLayout, type CinemaPerson } from '@/lib/cinema-layout'
 import { characterAsset, characterForPlan, type CinemaCharacter, type CinemaCharacterPreview } from '@/lib/cinema-character'
-import { attachCharacterBadge } from './cinema-character-badge'
+import { attachCharacterBadge, BADGE_SIZE } from './cinema-character-badge'
 import { createCharacterRig, prepareCharacterGeometry, characterSeatOffset } from './cinema-character-rig'
 
 type Seat = ReturnType<typeof cinemaLayout>[number]
@@ -15,10 +15,11 @@ export function cinemaEntryPath(seat: Seat) {
 }
 
 /** Renders confirmed seats and server-synchronized character/access state. */
-export function createCinemaAudience(scene: THREE.Scene, render: () => void, badgeTexture: (text: string, color: string, avatar?: string) => THREE.Texture) {
+export function createCinemaAudience(scene: THREE.Scene, render: () => void, badgeTexture: (text: string, color: string, avatar?: string) => THREE.Texture, accent: string) {
   const actors = new Map<string, Actor>(), templates = new Map<CinemaCharacter, Promise<Template>>()
   const owned = new Set<Template>(), sourceGeometries = new Set<THREE.BufferGeometry>()
   let disposed = false, generation = 0, frame = 0, lastFrame = 0, replay = -1
+  let badgeSize = BADGE_SIZE.room
   let hiddenMember: string | undefined, currentSeats: Record<string, string> = {}
   let preview: CinemaCharacterPreview | undefined
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -99,7 +100,7 @@ export function createCinemaAudience(scene: THREE.Scene, render: () => void, bad
       const person = members.find(member => member.memberId === id)
       const variant = id === memberId ? config.character : characterForPlan(person?.characterGender || 'male', person?.guestPassExpiresAt && person.guestPassExpiresAt > Date.now() ? 'ultra' : person?.accountPlan)
       const initials = person?.displayName.trim().split(/\s+/).map(word => word[0]).slice(-2).join('').toUpperCase() || '?'
-      const identityColor = person?.accountPlan === 'ultra' ? '#d7b677' : person?.accountPlan === 'premium' ? '#8ce3bd' : '#b8c4d1'
+      const identityColor = person?.accountPlan === 'ultra' ? '#d7b677' : person?.accountPlan === 'premium' ? accent : '#b8c4d1'
       const avatar = badgeTexture(initials, identityColor, person?.avatar)
       const existing = actors.get(id)
       existing?.badge.update(avatar)
@@ -113,6 +114,7 @@ export function createCinemaAudience(scene: THREE.Scene, render: () => void, bad
         // A costume change preserves the seated pose; replay and seat changes enter from the rear aisle.
         const moving = id === memberId && (!previous || previous.seat.id !== seatId || restart)
         const actor: Actor = { badge: attachCharacterBadge(rig, avatar, id), rig, seat, variant, path, lengths, distance, duration: distance / 2.2, started: performance.now(), moving, phase: index * 1.7 }
+        actor.badge.resize(badgeSize)
         actors.set(id, actor); rig.group.visible = id !== hiddenMember; scene.add(rig.group)
         if (id === memberId) config.onStatus(moving && !motion.matches ? 'walking' : 'seated')
         wake()
@@ -124,7 +126,8 @@ export function createCinemaAudience(scene: THREE.Scene, render: () => void, bad
     sync,
     hideAtSeat(seatId: string | null) {
       hiddenMember = seatId ? currentSeats[seatId] : undefined
-      for (const [id, actor] of actors) actor.rig.group.visible = id !== hiddenMember
+      badgeSize = seatId ? BADGE_SIZE.seat : BADGE_SIZE.room
+      for (const [id, actor] of actors) { actor.rig.group.visible = id !== hiddenMember; actor.badge.resize(badgeSize) }
     },
     dispose() {
       disposed = true; generation++; cancelAnimationFrame(frame)

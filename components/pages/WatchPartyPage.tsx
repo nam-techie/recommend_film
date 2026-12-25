@@ -261,7 +261,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
   const ownCinemaSeat = Object.entries(party.cinema?.seats || {}).find(([, owner]) => owner === session?.member.memberId)?.[0]
   const canUseVip = capabilities.cinema.vipSeats || Boolean(party.governance?.ownGuestExpiresAt && party.governance.ownGuestExpiresAt > Date.now())
   const micAllowed = capabilities.canUseVoice && isVipSeat(ownCinemaSeat) && !party.governance?.ownMicRevoked
-  const micUnavailableReason = !canUseVip ? 'Cần CinePass Ultra' : !micAllowed ? 'Vào Room 3D và xác nhận ghế VIP để mở mic' : !party.room?.voiceEnabled ? 'Chủ phòng chưa mở mic' : ''
+  const micUnavailableReason = !canUseVip ? 'Cần CinePass Ultra' : !micAllowed ? 'Vào rạp 3D và ngồi ghế VIP để mở mic' : !party.room?.voiceEnabled ? 'Chủ phòng chưa mở mic' : ''
   const voice = useWatchPartyVoice({ memberId: session?.member.memberId, voiceEnabled: Boolean(party.room?.voiceEnabled), canPublish: micAllowed, authorizeMicrophone: party.authorizeMicrophone, getVoiceCredentials: party.getVoiceCredentials })
   const chatVisible = showCinema ? cinemaChatOpen : showChat
   const activeEpisode = useMemo(() => party.room?.movie.episodes.find((item) => item.id === party.room?.playback.episodeId) || party.room?.movie.episodes[0], [party.room])
@@ -621,7 +621,7 @@ if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.regi
 
       {!focusedMode && <div className="safe-x flex flex-wrap items-center gap-2 border-t border-white/10 bg-bg px-3 py-3 sm:px-5">
         <Button variant="ghost" size="sm" disabled={!party.canControlPlayback} title={party.canControlPlayback ? 'Tự chuyển sang tập kế tiếp khi tập hiện tại kết thúc' : 'Chỉ chủ phòng đổi được'} onClick={() => void party.updatePlaybackPolicy(!(room.playbackPolicy?.autoNext ?? true))} className={cn('rounded-full', (room.playbackPolicy?.autoNext ?? true) && 'bg-accent/15 text-accent-soft')}><Play className="h-4 w-4" />Tự chuyển tập: {(room.playbackPolicy?.autoNext ?? true) ? 'Bật' : 'Tắt'}</Button>
-        <Button variant="outline" size="sm" onClick={() => setShowCinema(true)} className="rounded-full"><Users className="h-4 w-4" />Room 3D</Button>
+        <Button variant="outline" size="sm" onClick={() => setShowCinema(true)} className="rounded-full"><Users className="h-4 w-4" />Rạp 3D</Button>
         <Button variant="ghost" size="sm" onClick={() => { setShowChat(false); setShowRoomControls(false); setIsTheater(true) }} className="rounded-full"><Lightbulb className="h-4 w-4" />Rạp phim</Button>
         <Button variant="ghost" size="sm" disabled={session.member.isAnonymous} title={session.member.isAnonymous ? 'Hãy tham gia lại bằng tài khoản để mời bạn bè' : undefined} onClick={() => setShowFriendInvite(true)} className="rounded-full"><Users className="h-4 w-4" />{session.member.isAnonymous ? 'Cần tài khoản để mời' : 'Mời bạn bè'}</Button>
         <Button variant="ghost" size="sm" onClick={() => setShowEpisodes((value) => !value)} className="rounded-full md:hidden"><Film className="h-4 w-4" />Danh sách tập</Button>
