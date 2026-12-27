@@ -110,7 +110,7 @@ export function SearchAutocomplete({ initialValue = '', variant = 'hero', autoFo
   const showPanel = showResults || (isCompact && panelOpen && !keywordReady)
 
   return (
-    <form ref={rootRef} onSubmit={submit} className={cn('relative', variant === 'hero' ? 'w-full max-w-4xl' : variant === 'header' ? 'w-[250px] 2xl:w-[360px]' : 'w-full')}>
+    <form ref={rootRef} onSubmit={submit} className={cn('relative', variant === 'hero' ? 'w-full max-w-4xl' : 'w-full')}>
       <div className={cn('group relative flex items-center border bg-surface-1/95 transition-[border-color,box-shadow,background-color] focus-within:border-accent/70 focus-within:bg-surface-2', variant === 'hero' ? 'h-14 rounded-2xl border-white/10 shadow-2xl focus-within:shadow-[0_0_0_4px_hsl(var(--accent)/.08)] sm:h-16' : 'h-10 rounded-full border-white/10')}>
         <Search className={cn('pointer-events-none absolute text-fg-muted group-focus-within:text-accent-soft', variant === 'hero' ? 'left-5 h-5 w-5' : 'left-3.5 h-4 w-4')} />
         <input

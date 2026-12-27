@@ -56,7 +56,7 @@ export default function Navbar({ genres }: { genres: Genre[] }) {
       <button type="button" className="touch-target -ml-2 flex items-center justify-center text-fg-secondary xl:hidden" aria-label={openPanel === 'nav' ? 'Đóng menu' : 'Mở menu'} aria-expanded={openPanel === 'nav'} onClick={() => toggle('nav')}>{openPanel === 'nav' ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
       <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="CineMind - Trang chủ"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent"><Film className="h-5 w-5 text-accent-fg" /></span><span className="hidden text-xl font-black tracking-tight text-fg sm:block">Cine<span className="text-accent">Mind</span></span></Link>
 
-      <div className="ml-2 hidden min-w-[180px] max-w-[280px] flex-1 xl:block"><SearchAutocomplete variant="header" initialValue={initialSearch} preservedQuery={preservedQuery} /></div>
+      <div className="ml-2 hidden min-w-[180px] max-w-[280px] flex-1 xl:block 2xl:max-w-[360px]"><SearchAutocomplete variant="header" initialValue={initialSearch} preservedQuery={preservedQuery} /></div>
       <nav className="ml-1 hidden shrink-0 items-center gap-0.5 xl:flex" aria-label="Điều hướng chính">
         <NavLink href="/search?type=phim-le">Phim lẻ</NavLink><NavLink href="/tv-series">Phim bộ</NavLink><NavLink href="/search?type=tv-shows">Chương trình TV</NavLink>
         <NavLink href="/community"><Users className="mr-1.5 h-4 w-4" />Cộng đồng</NavLink>

@@ -39,7 +39,7 @@ export function PricingPage() {
 
   return (
     <div className="page-shell py-8 lg:py-12">
-      <section className="relative grid min-h-[30rem] overflow-hidden rounded-xl bg-black">
+      <section className="relative grid min-h-[30rem] short:min-h-0 overflow-hidden rounded-xl bg-black">
         <Image src="/cinema/from-seat.webp" alt="Rạp 3D của CineMind nhìn từ ghế VIP" fill priority sizes="(max-width: 1600px) 100vw, 1536px" className="object-cover" />
         <div className="absolute inset-0 bg-black/65 lg:bg-transparent lg:bg-gradient-to-r lg:from-black/90 lg:via-black/50 lg:to-transparent" />
         <div className="relative flex max-w-2xl flex-col justify-end gap-6 p-5 sm:p-8 lg:justify-center lg:p-12">

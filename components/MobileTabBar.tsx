@@ -21,7 +21,7 @@ export function MobileTabBar() {
           const active = pathname === href
           return (
             <li key={href}>
-              <Link href={href} aria-current={active ? 'page' : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 text-xs font-semibold ${active ? 'text-accent-soft' : 'text-fg-muted'}`}>
+              <Link href={href} aria-current={active ? 'page' : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 whitespace-nowrap text-xs font-semibold ${active ? 'text-accent-soft' : 'text-fg-muted'}`}>
                 <Icon className="h-5 w-5" aria-hidden />{label}
               </Link>
             </li>

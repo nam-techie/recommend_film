@@ -433,7 +433,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     <div className="page-shell py-8 lg:py-12">
       <PageHeader title="Xem chung" description="Cả phòng xem cùng một giây, nhắn tin cho nhau và ngồi cạnh nhau trong rạp 3D." />
 
-      <section className="relative grid min-h-[26rem] overflow-hidden rounded-xl bg-black">
+      <section className="relative grid min-h-[26rem] short:min-h-0 overflow-hidden rounded-xl bg-black">
         <Image src="/cinema/from-seat.webp" alt="Rạp 3D của CineMind nhìn từ ghế VIP" fill priority sizes="(max-width: 1600px) 100vw, 1536px" className="object-cover" />
         <div className="absolute inset-0 bg-black/70 lg:bg-transparent lg:bg-gradient-to-r lg:from-black/90 lg:via-black/55 lg:to-transparent" />
         <div className="relative flex max-w-xl flex-col justify-end gap-5 p-5 sm:p-8 lg:justify-center lg:p-12">

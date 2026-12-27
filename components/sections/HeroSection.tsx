@@ -85,7 +85,7 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
       <div className="absolute inset-0 hidden bg-gradient-to-r from-bg via-bg/60 to-transparent lg:block" />
       <div className="absolute inset-0 bg-gradient-to-t from-bg from-25% via-bg/80 via-55% to-black/10 lg:from-0% lg:via-transparent lg:via-50% lg:to-black/20" />
 
-      <div className="page-shell relative z-10 flex items-end pb-16 pt-28 lg:items-center lg:pb-20">
+      <div className="page-shell relative z-10 flex items-end pb-16 pt-28 lg:items-center lg:pb-20 short:pb-14 short:pt-20">
         {/* Full width even without a description: the masked title sizes itself from this box. */}
         <div className="w-full max-w-3xl">
           <h1 className="text-display max-w-3xl text-fg"><TitleText key={movie.slug} text={movie.name} otherText={movie.origin_name} image={imageLoader({ src: picture(movie), width: 1080 })} /></h1>
@@ -94,8 +94,8 @@ export function HeroSection({ movies }: { movies: Movie[] }) {
             {score && <span className="inline-flex items-center gap-1.5 font-bold text-fg"><Star className="h-4 w-4 fill-rating text-rating" aria-hidden />{score.value.toFixed(1)} <span className="font-medium text-fg-secondary">{score.source}</span></span>}
             {facts.map((fact) => <span key={fact}>{fact}</span>)}
           </p>
-          {movie.content && <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{movie.content.replace(/<[^>]*>/g, '')}</p>}
-          <div className="mt-6">
+          {movie.content && <p className="mt-4 line-clamp-3 max-w-2xl short:hidden text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{movie.content.replace(/<[^>]*>/g, '')}</p>}
+          <div className="mt-6 short:mt-4">
             <LiquidGlass>
               <div className="flex gap-3">
                 <Button asChild size="lg" variant="play" className="rounded-full px-7">

@@ -163,7 +163,8 @@
 .panelTabs button[aria-pressed='true'] { background: var(--stage-raised); color: var(--stage-ink); box-shadow: inset 0 0 0 1px var(--stage-line); }
 .panelTabs button[aria-pressed='true'] svg { color: var(--stage-accent); }
 .panelTabs small { font-size: 12px; font-weight: 500; color: var(--stage-muted); font-variant-numeric: tabular-nums; }
-.tabs button { padding: 4px 16px; }
+.tabs button { padding: 4px 16px; white-space: nowrap; }
+@media (max-width: 359px) { .page .tabs button svg { display: none; } }
 .queue { display: grid; gap: 12px; align-content: start; }
 .queue > .button { justify-self: end; min-height: 36px; }
 .queue .queueList { margin: 0; }

@@ -117,7 +117,7 @@ export function LanyardDock() {
   const open = pulled || (hangsByDefault && !stowed)
 
   if (!open) return (
-    <button type="button" onClick={() => stow(false)} aria-label="Thả thẻ thành viên" className="group fixed right-6 top-16 z-40 hidden flex-col items-center md:flex lg:top-[72px]">
+    <button type="button" onClick={() => stow(false)} aria-label="Thả thẻ thành viên" className="group fixed right-6 top-16 z-40 hidden flex-col items-center md:flex lg:top-[72px] short:!hidden">
       <span aria-hidden className="h-6 w-1.5 bg-gradient-to-b from-accent-strong to-accent transition-all group-hover:h-9" />
       <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-surface-2 text-accent-soft shadow-card"><BadgeCheck className="h-4 w-4" aria-hidden /></span>
     </button>

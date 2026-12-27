@@ -105,6 +105,10 @@ const config: Config = {
       },
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [
+    require('tailwindcss-animate'),
+    // A phone on its side. Same condition as at the end of app/globals.css.
+    ({ addVariant }: { addVariant: (name: string, rule: string) => void }) => addVariant('short', '@media (max-height: 540px) and (orientation: landscape)'),
+  ],
 }
 export default config

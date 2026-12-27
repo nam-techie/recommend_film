@@ -204,7 +204,7 @@ export function AccountPage() {
             <p className="truncate font-semibold text-fg">{account.profile.displayName}</p>
             <Link href={`/u/${account.profile.username}`} className="block truncate text-sm text-accent-soft hover:underline">@{account.profile.username}</Link>
           </div>
-          <MembershipBadge plan={plan} compact className="lg:hidden" />
+          <MembershipBadge plan={plan} compact className="md:mr-12 lg:hidden" />
         </div>
         <nav aria-label="Mục tài khoản" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:px-0">
           {tabs.map(({ id, label, icon: Icon }) => (
