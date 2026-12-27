@@ -8,7 +8,7 @@ export default function HomeLoading() {
   return (
     <div className="pb-8">
       <HeroSkeleton />
-      <div className="mx-auto mt-8 max-w-shell space-y-10 px-4 sm:mt-12 sm:px-6 lg:space-y-14 lg:px-8">
+      <div className="page-shell mt-8 space-y-10 sm:mt-12 lg:space-y-14">
         <RailSkeleton />
         <RailSkeleton />
         <RailSkeleton />

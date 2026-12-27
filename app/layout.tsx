@@ -31,6 +31,7 @@ import { OnlineSessionTracker } from '@/components/auth/OnlineSessionTracker'
 import { AuthProvider } from '@/components/auth/AuthProvider'
 import { MonetizationProvider } from '@/components/monetization/MonetizationProvider'
 import { AppChrome } from '@/components/AppChrome'
+import { SiteTheme } from '@/components/appearance/SiteTheme'
 import { getNavigationData } from '@/lib/navigation-data'
 
 export const metadata: Metadata = {
@@ -55,6 +56,8 @@ export const metadata: Metadata = {
     },
 };
 
+const PAINT_THEME = `try{var t=localStorage.getItem('cinemind:site-theme');if(/^(classic|midnight|neon|galaxy|retro)$/.test(t))document.documentElement.dataset.theme=t}catch(e){}`
+
 export const viewport: Viewport = {
     width: "device-width",
     initialScale: 1,
@@ -69,6 +72,8 @@ export default async function RootLayout({
     const navigation = await getNavigationData()
     return (
         <html lang="vi" suppressHydrationWarning className="dark">
+            {/* Before the first paint, or members with their own colours would see the default ones flash. Looks only: SiteTheme checks the plan. */}
+            <head><script dangerouslySetInnerHTML={{ __html: PAINT_THEME }} /></head>
             <body
                 className={`antialiased ${bodyFont.variable} ${displayFont.variable} ${monoFont.variable} font-sans min-h-screen bg-bg flex flex-col`}
             >
@@ -79,7 +84,8 @@ export default async function RootLayout({
                     disableTransitionOnChange
                     forcedTheme="dark"
                 >
-                    <AppChrome genres={navigation.genres} countries={navigation.countries}>{children}</AppChrome>
+                    <SiteTheme />
+                    <AppChrome genres={navigation.genres}>{children}</AppChrome>
                 </ThemeProvider></MonetizationProvider></AuthProvider>
             </body>
         </html>

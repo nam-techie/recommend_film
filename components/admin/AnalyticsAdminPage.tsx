@@ -44,7 +44,7 @@ export function AnalyticsAdminPage() {
       <AdminPageHeader eyebrow="Nội dung" title="Phân tích nội dung" description="Lượt xem và giờ xem theo khoảng ngày đã chọn. Trạng thái trực tuyến bên dưới là số liệu hiện tại, độc lập với lịch sử xem phim." actions={<><Select value={range} onValueChange={(value) => setRange(value as typeof range)}><SelectTrigger className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="7d">7 ngày</SelectItem><SelectItem value="30d">30 ngày</SelectItem><SelectItem value="90d">90 ngày</SelectItem></SelectContent></Select><Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />Làm mới</Button></>} />
       <section className="mt-5 overflow-hidden rounded-lg border border-white/[0.08]">
         <div className="border-b border-white/[0.08] px-5 py-4"><h2 className="font-semibold">Trực tuyến lúc này</h2><p className="mt-1 text-xs text-fg-muted">Tự cập nhật mỗi phút · mỗi tài khoản chỉ tính một lần, kể cả tài khoản admin · không tính khách chưa đăng nhập.</p><p role="status" className="mt-2 text-xs text-fg-secondary">{live.error ? 'Mất kết nối cập nhật. Các số trực tuyến tạm ẩn cho đến khi kết nối lại.' : live.data ? `Cập nhật lúc ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}` : 'Đang kết nối dữ liệu trực tuyến…'}</p></div>
-        <div className="grid gap-px bg-white/[0.08] md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-px bg-white/[0.08] md:grid-cols-3">
           <MetricCard label="Online" value={live.data && !live.error ? number.format(live.data.onlineNow) : '—'} detail="Có heartbeat trong 90 giây, kể cả tab nền" icon={Users} tone="ok" />
           <MetricCard label="Đang tương tác" value={live.data && !live.error ? number.format(live.data.interactingNow) : '—'} detail="Tab hiển thị và có thao tác trong 60 giây" icon={Activity} tone="ok" />
           <MetricCard label="Đang xem phim" value={live.data && !live.error ? number.format(live.data.concurrentViewers) : '—'} detail="Player đang phát, hiển thị hoặc PiP; heartbeat ≤60 giây" icon={Eye} tone="ok" />
@@ -53,14 +53,14 @@ export function AnalyticsAdminPage() {
       <div className="mt-8"><h2 className="mb-3 font-semibold">Hiệu suất nội dung · {range.slice(0, -1)} ngày</h2><DataSourceIndicator state={error ? 'unavailable' : hasData ? 'real' : 'empty'} since={data?.since} /></div>
       {error && <p role="alert" className="mt-4 border border-bad/25 bg-bad/10 px-4 py-3 text-sm text-bad">{error}</p>}
       {loading && !data ? <AdminState kind="loading" title="Đang tổng hợp playback session" /> : data && <>
-        <div className="mt-5 grid gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Qualified views" value={number.format(data.totals.qualifiedViews)} detail="≥30 giây active playback" icon={Eye} />
           <MetricCard label="Người xem theo phim / ngày" value={number.format(data.totals.uniqueViewers)} detail="Một account / phim / ngày" icon={Users} />
           <MetricCard label="Giờ xem" value={number.format(Math.round(data.totals.activeSeconds / 36) / 100)} detail="Không cộng pause hoặc seek" icon={Clock3} />
           <MetricCard label="Completion" value={`${analyticsCompletionRate(data.totals)}%`} detail="Qualified view đạt ngưỡng hoàn thành" icon={CheckCircle2} />
           <MetricCard label="Đỉnh online ghi nhận" value={number.format(Math.max(data.peakOnline, live.error ? 0 : live.data?.onlineNow || 0))} detail="Mẫu admin / cron; chỉ tính nguồn heartbeat mới" icon={BarChart3} />
         </div>
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,.6fr)]">
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,.6fr)]">
           <AdminSection title="Được xem nhiều" description={`${range} · xếp theo qualified views`}>
             {data.topMovies.length ? <div className="divide-y divide-white/[0.07]">{data.topMovies.map((movie, index) => <article key={movie.slug} className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-4"><span className="text-xs font-bold tabular-nums text-fg-muted">{String(index + 1).padStart(2, '0')}</span><div className="min-w-0"><h3 className="truncate text-sm font-semibold">{movie.title}</h3><p className="mt-1 truncate text-xs text-fg-muted">{movie.genres.join(' · ') || 'Chưa phân loại'} · {Math.round(movie.activeSeconds / 36) / 100} giờ</p></div><div className="text-right"><p className="text-sm font-semibold tabular-nums">{number.format(movie.qualifiedViews)}</p><p className="text-xs text-fg-muted">{analyticsCompletionRate(movie)}% hoàn thành</p></div></article>)}</div> : <AdminState kind="empty" title="Chưa có phim đủ điều kiện xếp hạng" />}
           </AdminSection>

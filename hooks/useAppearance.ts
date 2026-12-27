@@ -38,12 +38,14 @@ function useDevPreviewPlan() {
 }
 
 export function useAppearance() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const { entitlement } = useEntitlement()
   const preview = useDevPreviewPlan()
   const prefs = useSyncExternalStore(subscribe, snapshot, () => DEFAULT_APPEARANCE)
   const plan: AccountPlan = preview || (user && entitlement?.uid === user.uid ? entitlement.plan : 'normal')
-  const allowed = getPlanCapabilities(plan).appearance
+  const capabilities = getPlanCapabilities(plan)
+  const allowed = capabilities.appearance
+  const themes = capabilities.cinema.themes
 
   const update = useCallback((change: Partial<AppearancePreferences>) => {
     try { window.localStorage.setItem(KEY, JSON.stringify({ ...snapshot(), ...change })) } catch { /* not persisted */ }
@@ -52,5 +54,8 @@ export function useAppearance() {
 
   // A style saved while on a higher plan falls back once that plan ends.
   const titleStyle: TitleStyle = prefs.titleStyle !== 'default' && allowed.textEffects.includes(prefs.titleStyle) ? prefs.titleStyle : 'default'
-  return { plan, allowed, prefs, titleStyle, update }
+  const theme = themes.includes(prefs.theme) ? prefs.theme : 'default'
+  /** False until we know whose plan this is, so nothing is repainted for a moment on every load. */
+  const known = Boolean(preview) || (!authLoading && (!user || entitlement?.uid === user.uid))
+  return { plan, known, allowed, themes, prefs, titleStyle, theme, update }
 }

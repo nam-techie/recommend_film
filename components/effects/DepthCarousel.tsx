@@ -2,7 +2,8 @@
 
 // From React Bits (https://reactbits.dev), MIT + Commons Clause: see LICENSE-react-bits.md.
 // Changed for CineMind; changes are listed under this line.
-// no demo images; only horizontal wheel is captured; onSelect for the front card.
+// no demo images; only horizontal wheel is captured; onSelect for the front card; `lead` starts the stack at the left;
+// cards that already flew past are clipped, they made the page wider than the screen; Vietnamese labels.
 
 import {
   useCallback,
@@ -37,6 +38,9 @@ export interface DepthCarouselProps {
   autoplay?: boolean;
   autoplayDelay?: number;
   loop?: boolean;
+  /** Distance from the left edge to the front card. Centred when left out. */
+  lead?: number;
+  ariaLabel?: string;
   showControls?: boolean;
   showIndicators?: boolean;
   onChange?: (index: number, item: { image: string; alt?: string }) => void;
@@ -58,6 +62,7 @@ interface CarouselConfig {
   ease: string;
   loop: boolean;
   cardWidth: number;
+  lead?: number;
   autoplayDelay: number;
 }
 
@@ -95,6 +100,8 @@ const DepthCarousel = ({
   autoplay = false,
   autoplayDelay = 3200,
   loop = true,
+  lead,
+  ariaLabel = 'Vòng phim',
   showControls = true,
   showIndicators = true,
   onChange,
@@ -113,6 +120,7 @@ const DepthCarousel = ({
   const focusRef = useRef(0);
   const tweenRef = useRef<gsap.core.Tween | null>(null);
   const scaleRef = useRef(1);
+  const widthRef = useRef(0);
   const cfgRef = useRef<CarouselConfig>({} as CarouselConfig);
   const onChangeRef = useRef(onChange);
 
@@ -137,6 +145,7 @@ const DepthCarousel = ({
     ease,
     loop,
     cardWidth,
+    lead,
     autoplayDelay
   };
 
@@ -146,6 +155,7 @@ const DepthCarousel = ({
     if (!n) return;
     const dir = cfg.tiltDirection === 'left' ? -1 : 1;
     const sc = scaleRef.current;
+    const shift = cfg.lead === undefined ? 0 : cfg.lead + (cfg.cardWidth * sc) / 2 - widthRef.current / 2;
 
     for (let i = 0; i < n; i++) {
       const el = cardRefs.current[i];
@@ -172,7 +182,7 @@ const DepthCarousel = ({
       const blurPx = cfg.blur > 0 ? Math.min(cfg.blur, (back / Math.max(1, cfg.visibleCards)) * cfg.blur) : 0;
       const zi = Math.round(2000 - d * 20);
 
-      el.style.transform = `translate(-50%, -50%) scale(${sc}) translateX(${tx.toFixed(2)}px) translateZ(${tz.toFixed(2)}px) rotateY(${ry.toFixed(3)}deg)`;
+      el.style.transform = `translate(calc(-50% + ${shift.toFixed(1)}px), -50%) scale(${sc}) translateX(${tx.toFixed(2)}px) translateZ(${tz.toFixed(2)}px) rotateY(${ry.toFixed(3)}deg)`;
       el.style.opacity = opacity.toFixed(3);
       el.style.filter = `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`;
       el.style.zIndex = String(zi);
@@ -245,6 +255,7 @@ const DepthCarousel = ({
       const cfg = cfgRef.current;
       const needed = cfg.cardWidth + Math.abs(cfg.spread) * 2 + 120;
       scaleRef.current = clamp(w / needed, 0.4, 1);
+      widthRef.current = w;
       layout(posRef.current);
     });
     ro.observe(root);
@@ -407,11 +418,11 @@ const DepthCarousel = ({
   return (
     <div
       ref={rootRef}
-      className={`relative flex h-full min-h-[320px] w-full cursor-grab touch-pan-y select-none items-center justify-center outline-none [perspective-origin:50%_50%] active:cursor-grabbing focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-white/50 focus-visible:[outline-offset:4px] ${className}`.trim()}
+      className={`relative flex h-full min-h-[320px] w-full cursor-grab overflow-x-clip touch-pan-y select-none items-center justify-center outline-none [perspective-origin:50%_50%] active:cursor-grabbing focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-white/50 focus-visible:[outline-offset:4px] ${className}`.trim()}
       style={{ perspective: `${perspective}px` }}
       role="group"
       aria-roledescription="carousel"
-      aria-label="Depth carousel"
+      aria-label={ariaLabel}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -429,7 +440,7 @@ const DepthCarousel = ({
             }}
             style={{ width: cardWidth, height: cardHeight, borderRadius: radius }}
             aria-roledescription="slide"
-            aria-label={`${i + 1} of ${count}`}
+            aria-label={`Phim ${i + 1} trên ${count}`}
             aria-hidden={active !== i}
             onClick={() => onCardClick(i)}
           >
@@ -455,7 +466,7 @@ const DepthCarousel = ({
           <button
             type="button"
             className="absolute left-4 top-1/2 z-[3000] grid h-[42px] w-[42px] -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-[rgba(18,20,26,0.55)] text-white backdrop-blur-md transition-[background,border-color,transform] duration-200 hover:border-white/40 hover:bg-[rgba(28,31,40,0.85)] active:scale-95"
-            aria-label="Previous slide"
+            aria-label="Phim trước"
             onClick={() => navigateBy(-1)}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -472,7 +483,7 @@ const DepthCarousel = ({
           <button
             type="button"
             className="absolute right-4 top-1/2 z-[3000] grid h-[42px] w-[42px] -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-[rgba(18,20,26,0.55)] text-white backdrop-blur-md transition-[background,border-color,transform] duration-200 hover:border-white/40 hover:bg-[rgba(28,31,40,0.85)] active:scale-95"
-            aria-label="Next slide"
+            aria-label="Phim tiếp theo"
             onClick={() => navigateBy(1)}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -493,7 +504,7 @@ const DepthCarousel = ({
         <div
           className="absolute bottom-4 left-1/2 z-[3000] flex -translate-x-1/2 gap-2 rounded-full bg-[rgba(14,16,22,0.4)] px-3 py-2 backdrop-blur-sm"
           role="tablist"
-          aria-label="Slides"
+          aria-label="Chọn phim"
         >
           {data.map((_, i) => (
             <button
@@ -501,7 +512,7 @@ const DepthCarousel = ({
               type="button"
               role="tab"
               aria-selected={active === i}
-              aria-label={`Go to slide ${i + 1}`}
+              aria-label={`Phim ${i + 1}`}
               className={`h-[7px] cursor-pointer rounded-full transition-[width,background] duration-[250ms] ${
                 active === i ? 'w-5 bg-white' : 'w-[7px] bg-white/30'
               }`}

@@ -19,6 +19,8 @@ import sharp from 'sharp'
 export const runtime = 'nodejs'
 
 const ALLOWED_HOSTS = new Set(['phimimg.com', 'img.ophim.live', 'media.themoviedb.org', 'img.phimapi.com'])
+// Only banners drawn with WebGL come this way, always from this size; everything else goes to TMDB directly.
+const TMDB_BANNER = 'https://image.tmdb.org/t/p/w1280/'
 const ALLOWED_WIDTHS = [128, 192, 256, 384, 640, 828, 1080, 1280, 1600, 1920]
 const ALLOWED_QUALITIES = [60, 72, 80]
 const CACHE_HEADER = 'public, max-age=31536000, s-maxage=31536000, immutable'
@@ -42,7 +44,7 @@ export async function GET(request: Request) {
   }
 
   // Chặn SSRF: chỉ cho phép đúng các CDN ảnh phim đã khai báo.
-  if (target.protocol !== 'https:' || !ALLOWED_HOSTS.has(target.hostname)) {
+  if (target.protocol !== 'https:' || !(ALLOWED_HOSTS.has(target.hostname) || target.href.startsWith(TMDB_BANNER))) {
     return new NextResponse('Host không được phép', { status: 403 })
   }
 

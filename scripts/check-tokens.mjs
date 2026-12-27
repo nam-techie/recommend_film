@@ -35,6 +35,12 @@ const RULES = [
     pattern: /\b(?:bg|text|border|ring|from|via|to|accent|fill|stroke)-(?:fuchsia|purple|violet)-\d{2,3}\b/g,
     message: 'Gọi thẳng thang màu Tailwind — hãy dùng token accent / accent-strong / accent-soft',
   },
+  {
+    // Đổi bộ màu của cả trang chỉ đổi biến CSS, nên màu viết tay sẽ đứng yên và lạc tông.
+    pattern: /-\[#[0-9a-fA-F]{3,8}\]|rgba\((?:168,85,247|217,70,239|139,92,246|192,38,211|232,121,249)/g,
+    message: 'Màu viết tay — hãy dùng bg / surface-1 / surface-2 / accent, hoặc hsl(var(--accent)/.1)',
+    skip: /components[\\/]effects[\\/]|CheckoutPage\.tsx$/,
+  },
 ]
 
 function walk(dir, files = []) {
@@ -54,6 +60,7 @@ for (const root of ROOTS) {
     const lines = readFileSync(file, 'utf8').split('\n')
     lines.forEach((line, index) => {
       for (const rule of RULES) {
+        if (rule.skip?.test(file)) continue
         rule.pattern.lastIndex = 0
         for (const match of line.matchAll(rule.pattern)) {
           problems.push({ file: relative(process.cwd(), file), line: index + 1, match: match[0], message: rule.message })

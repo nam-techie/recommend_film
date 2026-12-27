@@ -89,17 +89,18 @@ Toàn bộ token nằm ở `app/globals.css` (`:root`) và được ánh xạ tr
 | Cỡ chữ nhỏ nhất | `text-xs` (12px) | `text-[9px]`, `text-[10px]`, `text-[11px]` |
 | Tiêu đề lớn | `.text-display`, `.text-title-1`, `.text-title-2` | chuỗi `text-3xl sm:text-5xl lg:text-6xl` |
 | Ảnh phim | `<MovieImage>` | `<Image>` trần (không có fallback khi CDN lỗi) |
-| Chiều rộng nội dung | `max-w-shell` | `max-w-[1800px]`, `max-w-[1540px]`… |
+| Khung trang | `.page-shell` (mọi trang cùng một mép trái) | `container`, `max-w-[1540px]`… |
+| Đầu trang | `<PageHeader>`, mỗi trang đúng một H1 | tự viết H1 riêng |
+| Bộ màu theo gói | khối `[data-theme]` trong `app/globals.css` | mã màu viết tay (`npm run check:tokens` sẽ chặn) |
 
-**Ảnh:** mọi ảnh remote đi qua `/api/img` (resize + webp + cache vĩnh viễn).
+**Ảnh:** ảnh TMDB lấy thẳng từ kho của họ theo đúng cỡ (chân trang phải ghi nguồn, và chỉ miễn phí khi web
+không kiếm tiền). Ảnh remote khác đi qua `/api/img` (resize + webp + cache vĩnh viễn).
 Không bật lại Vercel Image Optimization cho poster — poster gốc là JPEG 2000×3000
 và số lượng phim lớn sẽ làm hết quota, khiến toàn site trả 402 và mất sạch poster.
 
 ## Việc còn lại (roadmap)
 
-- **Phase 2 — Trang chủ:** giữ rail cuộn ngang ở desktop, Top 10 có số rank lớn, collection theo chủ đề, "Vì bạn đã xem".
-- **Phase 3 — Trang chi tiết:** hạ hero xuống ~60svh, đưa danh sách tập lên trên fold, thêm "Phim liên quan" (hiện đang là ngõ cụt), cast có ảnh, breadcrumb.
-- **Phase 4 — Xem chung & mobile:** landing giới thiệu tính năng cho khách (hiện đang chặn thẳng bằng form đăng nhập), bottom navigation trên mobile, `Ctrl+K` cho tìm kiếm.
+- `Ctrl+K` để mở ô tìm kiếm từ bất kỳ trang nào.
 
 ## Liên hệ
 
@@ -210,19 +211,18 @@ Toàn bộ token nằm ở `app/globals.css` (`:root`) và được ánh xạ tr
 | Cỡ chữ nhỏ nhất | `text-xs` (12px) | `text-[9px]`, `text-[10px]`, `text-[11px]` |
 | Tiêu đề lớn | `.text-display`, `.text-title-1`, `.text-title-2` | chuỗi `text-3xl sm:text-5xl lg:text-6xl` |
 | Ảnh phim | `<MovieImage>` | `<Image>` trần (không có fallback khi CDN lỗi) |
-| Chiều rộng nội dung | `max-w-shell` | `max-w-[1800px]`, `max-w-[1540px]`… |
+| Khung trang | `.page-shell` (mọi trang cùng một mép trái) | `container`, `max-w-[1540px]`… |
+| Đầu trang | `<PageHeader>`, mỗi trang đúng một H1 | tự viết H1 riêng |
+| Bộ màu theo gói | khối `[data-theme]` trong `app/globals.css` | mã màu viết tay (`npm run check:tokens` sẽ chặn) |
 
-**Ảnh:** mọi ảnh remote đi qua `/api/img` (resize + webp + cache vĩnh viễn).
+**Ảnh:** ảnh TMDB lấy thẳng từ kho của họ theo đúng cỡ (chân trang phải ghi nguồn, và chỉ miễn phí khi web
+không kiếm tiền). Ảnh remote khác đi qua `/api/img` (resize + webp + cache vĩnh viễn).
 Không bật lại Vercel Image Optimization cho poster — poster gốc là JPEG 2000×3000
 và số lượng phim lớn sẽ làm hết quota, khiến toàn site trả 402 và mất sạch poster.
 
 ## Việc còn lại (roadmap)
 
-- **Phase 2 — Trang chủ:** giữ rail cuộn ngang ở desktop, Top 10 có số rank lớn, collection theo chủ đề, "Vì bạn đã xem".
-- **Phase 3 — Trang chi tiết:** hạ hero xuống ~60svh, đưa danh sách tập lên trên fold, thêm "Phim liên quan" (hiện đang là ngõ cụt), cast có ảnh, breadcrumb.
-- **Phase 4 — Xem chung & mobile:** landing giới thiệu tính năng cho khách (hiện đang chặn thẳng bằng form đăng nhập), bottom navigation trên mobile, `Ctrl+K` cho tìm kiếm.
-- **Phase 5 — `/ai-recommender`:** trang này còn 100% tiếng Anh, dùng emoji thay icon, và tên "AI" trong khi bên trong chỉ là mapping mood→genre. Cần Việt hoá và đổi tên, hoặc làm AI thật.
-- `/watch-party` đang nặng 503 kB first-load JS (LiveKit) — nên tách lazy.
+- `Ctrl+K` để mở ô tìm kiếm từ bất kỳ trang nào.
 
 ## Liên hệ
 

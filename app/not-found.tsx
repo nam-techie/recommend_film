@@ -11,7 +11,7 @@ export default function NotFound() {
         Đường dẫn có thể đã đổi, hoặc phim đã bị xoá khỏi nguồn. Thử tìm theo tên hoặc khám phá theo thể loại.
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-3">
-        <Button asChild className="h-11 rounded-full bg-accent px-6 font-semibold text-accent-fg hover:bg-accent-strong">
+        <Button asChild className="h-11 rounded-full bg-accent px-6 font-semibold text-accent-fg hover:bg-accent/85">
           <Link href="/search"><Search className="h-4 w-4" aria-hidden /> Tìm phim</Link>
         </Button>
         <Button asChild variant="outline" className="h-11 rounded-full border-white/20 px-6">

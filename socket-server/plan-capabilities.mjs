@@ -62,7 +62,7 @@ export const PLAN_CAPABILITIES = freeze({
     hosting: { schedule: true, coHost: true, guestPasses: 2, moderation: 'advanced' },
     canCreateRoom: true, roomAccessModes: ['public', 'link_only', 'password'], roomMaxMembers: CINEMA_LIMITS.capacity,
     canChat: true, canReact: true, canUseVoice: true,
-    appearance: { showcases: ['accordion', 'depth', 'morph', 'flex'], textEffects: ['masked', 'depth', 'fuzzy', 'rotating'], tiltCard: true, lanyard: 'premiere', liquidGlass: true },
+    appearance: { showcases: ['accordion', 'depth', 'morph'], textEffects: ['masked', 'depth', 'fuzzy', 'rotating'], tiltCard: true, lanyard: 'premiere', liquidGlass: true },
     cinema: { access: 'premium', vipCharacter: true, vipSeats: true, themes: ['default', 'classic', 'midnight', 'neon', 'galaxy', 'retro'] },
     identity: { badge: 'ultra', shareCardThemes: ['signature', 'noir', 'premiere'] },
     reactions: ULTRA_REACTIONS,

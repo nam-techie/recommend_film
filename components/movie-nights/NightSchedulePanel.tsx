@@ -11,11 +11,11 @@ export function NightSchedulePanel({ night, busy, act }: { night: NightView; bus
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setError('')
     const startsAt = new Date(time).getTime()
-    if (!Number.isFinite(startsAt)) { setError('Hãy chọn ngày và giờ hợp lệ.'); return }
+    if (!Number.isFinite(startsAt)) { setError('Hãy chọn ngày và giờ.'); return }
     if (await act('schedule', { startsAt })) setTime('')
   }
-  return <section className="space-y-3 border-t border-white/10 pt-6" aria-label="Lịch Movie Night">
-    <h2 className="text-xl font-semibold">Lịch Movie Night</h2>
+  return <section className="space-y-3 border-t border-white/10 pt-6" aria-label="Hẹn giờ xem">
+    <h2 className="text-title-2 text-fg">Hẹn giờ xem</h2>
     {schedule && <p role="status" className="text-sm leading-6 text-fg-secondary">
       {schedule.status === 'cancelled' ? 'Đã hủy lịch' : schedule.status === 'active' ? 'Đã đến giờ — chủ nhóm có thể chuẩn bị Watch Party' : 'Đã hẹn'} · {new Date(schedule.startsAt).toLocaleString('vi-VN')} (giờ trên thiết bị của bạn).
     </p>}
@@ -29,7 +29,7 @@ export function NightSchedulePanel({ night, busy, act }: { night: NightView; bus
     </form>}
     {night.isOwner && !night.canSchedule && <p className="text-sm leading-6 text-fg-secondary">Đặt lịch và kích hoạt lịch cần CinePass Ultra hiện hành. Bạn vẫn có thể hủy lịch đã đặt.</p>}
     {night.isOwner && live && <div className="flex flex-wrap gap-2">
-      {night.canSchedule && schedule.status === 'scheduled' && schedule.startsAt <= Date.now() && <Button className="min-h-11" disabled={busy} onClick={() => void act('activate_schedule', { token: schedule.token })}>Kích hoạt Movie Night</Button>}
+      {night.canSchedule && schedule.status === 'scheduled' && schedule.startsAt <= Date.now() && <Button className="min-h-11" disabled={busy} onClick={() => void act('activate_schedule', { token: schedule.token })}>Mở phòng xem</Button>}
       <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmCancel(true)}>Hủy lịch</Button>
     </div>}
     {confirmCancel && <div className="space-y-2"><p className="text-sm leading-6">Hủy lịch và các lời nhắc còn lại? Phim đã chọn và nhóm vẫn được giữ.</p><div className="flex gap-2"><Button className="min-h-11" disabled={busy} onClick={async () => { if (await act('cancel_schedule')) setConfirmCancel(false) }}>Xác nhận hủy lịch</Button><Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => setConfirmCancel(false)}>Giữ lịch</Button></div></div>}

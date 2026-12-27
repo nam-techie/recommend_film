@@ -43,29 +43,28 @@ function ListsRequest({ user, libraryVersion }: { user: Pick<User, 'uid' | 'getI
     return payload as T
   }, [user.uid, user.getIdToken])
   const refresh = useCallback(() => setRevision(value => value + 1), [])
-  useEffect(() => { window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh) }, [refresh])
   useEffect(() => {
     let active = true; setError('')
     void api<ListsResponse>('').then(value => { if (active) setData(value) }).catch(reason => { if (active) setError(message(reason)) })
     return () => { active = false }
   }, [api, revision, libraryVersion])
   const list = data?.lists.find(item => item.id === selected)
-  return <section aria-label="Danh sách riêng" className="my-7 border-t border-white/10 pt-7">
+  return <section aria-label="Danh sách riêng" className="mt-12 border-t border-border pt-8">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-xl font-semibold">Danh sách riêng</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-fg-secondary">Gom phim đã lưu theo cách của bạn. Chỉ bạn xem được; không thay đổi thư viện hoặc lịch sử.</p></div>
+      <div><h2 className="text-title-2 text-fg">Danh sách riêng</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-fg-secondary">Gom phim đã lưu thành từng nhóm, ví dụ phim cuối tuần. Chỉ bạn xem được.</p></div>
       <div className="flex flex-wrap gap-2"><Button variant="outline" className="min-h-11" onClick={refresh}>Tải lại danh sách</Button><Button className="min-h-11" disabled={!data || data.lists.length >= LIST_LIMIT || Boolean(editor)} onClick={() => setEditor('new')}>Tạo danh sách</Button></div>
     </div>
     {error && <p role="alert" className="mt-4 text-sm text-warn">{error}</p>}
     {!data && !error && <p role="status" className="mt-4 text-sm text-fg-secondary">Đang tải danh sách…</p>}
     {data && <>
-      <p className="mt-3 text-xs leading-5 text-fg-muted">{data.lists.length}/{LIST_LIMIT} danh sách · tối đa {LIST_MOVIE_LIMIT} phim/danh sách thủ công. Smart Lists lọc thư viện, không tìm toàn bộ kho phim.</p>
-      {!data.canUseSmartLists && <p className="mt-3 text-sm text-fg-secondary">Danh sách thủ công miễn phí. <MonetizationLink context="smart_list" locked href="/pricing" className="text-accent-soft underline underline-offset-4">Plus/Ultra mở Smart Lists</MonetizationLink>; danh sách đã tạo vẫn được giữ khi hạ gói.</p>}
+      <p className="mt-3 text-xs leading-5 text-fg-muted">{data.lists.length}/{LIST_LIMIT} danh sách, mỗi danh sách tối đa {LIST_MOVIE_LIMIT} phim.</p>
+      {!data.canUseSmartLists && <p className="mt-3 text-sm text-fg-secondary"><MonetizationLink context="smart_list" locked href="/pricing" className="text-accent-soft underline underline-offset-4">Plus và Ultra có thêm danh sách tự cập nhật</MonetizationLink>.</p>}
       {editor && <ListEditor key={editor === 'new' ? 'new' : editor.id} api={api} list={editor === 'new' ? undefined : editor} canUseSmart={data.canUseSmartLists}
         onCancel={() => setEditor(null)} onSaved={id => { setEditor(null); setSelected(id); refresh() }} />}
-      {!data.lists.length && !editor && <p className="py-7 text-sm text-fg-secondary">Chưa có danh sách riêng. Bắt đầu với phim cuối tuần hoặc một bộ lọc bạn hay dùng.</p>}
+      {!data.lists.length && !editor && <p className="py-7 text-sm text-fg-secondary">Bạn chưa có danh sách nào.</p>}
       <div className="mt-5 flex flex-wrap gap-2" aria-label="Chọn danh sách">{data.lists.map(item => <button key={item.id} type="button" aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}
         className={'min-h-11 max-w-full break-words rounded-lg border px-3 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ' + (selected === item.id ? 'border-accent bg-accent/10 text-accent-soft' : 'border-white/15 text-fg-secondary hover:text-fg')}>
-        {item.name}{item.kind === 'smart' ? item.locked ? ' · Smart List tạm khóa' : ' · Smart List' : ''}</button>)}</div>
+        {item.name}{item.kind === 'smart' ? item.locked ? ' · tạm khóa' : ' · tự cập nhật' : ''}</button>)}</div>
       {list && <ListResult key={list.id + ':' + list.revision + ':' + list.locked + ':' + revision + ':' + libraryVersion} api={api} list={list} onEdit={() => setEditor(list)} onDeleted={() => { setSelected(null); setEditor(null); refresh() }} />}
     </>}
   </section>

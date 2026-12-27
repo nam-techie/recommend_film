@@ -157,7 +157,7 @@ export default function CinemaRoom(props: Props) {
   return <div ref={root} className={`${styles.room} ${expanded ? styles.expandedRoom : ''} ${screenFullscreen ? styles.screenFullscreen : ''}`} data-character-preview={Boolean(characterPreview)} data-controls-visible={controlsVisible} data-wide-scene={!seatPanelVisible && !props.sidePanel} onPointerMoveCapture={revealControls} onPointerDownCapture={revealControls} onPointerUpCapture={revealControls} onWheelCapture={revealControls} onKeyDownCapture={revealControls} onFocusCapture={revealControls}>
     <header className={styles.header}>
       <button className={styles.back} onClick={props.onLeave} aria-label="Rời phòng 3D"><ArrowLeft size={20} /></button>
-      <div className={styles.identity}><span className={styles.brand}>CineMind<span> / </span>Room 3D</span><span className={styles.roomName}>{props.roomName}</span></div>
+      <div className={styles.identity}><span className={styles.brand}>CineMind<span> / </span>Rạp 3D</span><span className={styles.roomName}>{props.roomName}</span></div>
       <div className={styles.headerTools} aria-label="Điều khiển phim và phòng">
         {props.media && projection.available && !failed && <div className={styles.mediaTools}>
           {props.media.isHost && <>
@@ -173,7 +173,7 @@ export default function CinemaRoom(props: Props) {
         <CinemaToolButton label={seatPanelVisible ? 'Ẩn chỗ ngồi' : 'Hiện chỗ ngồi'} aria-expanded={Boolean(seatPanelVisible)} aria-controls={seatPanelVisible ? seatPanelId : undefined} onClick={() => { setShowSeats(!seatPanelVisible); if (!seatPanelVisible) props.onShowSeats?.(); revealControls() }}>{seatPanelVisible ? <PanelRightClose size={17} /> : <PanelRightOpen size={17} />}</CinemaToolButton>
         <CinemaToolButton label={expanded ? 'Thoát toàn màn hình (F)' : 'Toàn màn hình (F)'} aria-pressed={expanded} onClick={() => void (expanded ? exitFullscreen() : enterFullscreen())}>{expanded ? <Minimize size={17} /> : <Maximize size={17} />}</CinemaToolButton>
       </div>
-      <span className={styles.connection}><i data-connected={props.connected && Boolean(props.snapshot)} />{props.demo || props.preview ? 'Bản xem trước' : !props.connected ? 'Đang kết nối' : props.seatSyncError ? 'Chưa đồng bộ ghế' : props.snapshot ? 'Ghế đã đồng bộ' : 'Đang tải ghế'}</span>
+      <span className={styles.connection}><i data-connected={props.connected && Boolean(props.snapshot)} />{props.demo || props.preview ? 'Phòng thử' : !props.connected ? 'Đang kết nối' : props.seatSyncError ? 'Chưa tải được ghế' : props.snapshot ? 'Đã kết nối' : 'Đang tải ghế'}</span>
     </header>
     <div className={styles.content}>
       <section className={styles.stage} aria-label="Không gian rạp phim">
@@ -193,7 +193,7 @@ export default function CinemaRoom(props: Props) {
         {props.sceneOverlay}
         {props.liveOverlay}
         {shortcutFeedback && <div className={styles.shortcutFeedback} role="status">{shortcutFeedback}</div>}
-        {showShortcuts && <section className={styles.shortcuts} aria-label="Phím tắt Room 3D">
+        {showShortcuts && <section className={styles.shortcuts} aria-label="Phím tắt trong rạp 3D">
           <div className={styles.popoverHeading}><strong>Phím tắt</strong><CinemaToolButton label="Đóng phím tắt" onClick={() => setShowShortcuts(false)}><X size={16} /></CinemaToolButton></div>
           <dl>{[['F', 'Bật / tắt toàn màn hình'], ['M', 'Bật / tắt tiếng phim'], ['↑ / ↓', 'Tăng / giảm âm lượng 5%'], ['Space / K', 'Phát / tạm dừng'], ['J / L', 'Lùi / tua 10 giây'], ['← / →', 'Lùi / tua 5 giây'], ['0–9', 'Tua đến 0–90% phim'], ['N / P', 'Tập tiếp / tập trước'], ['Shift + mũi tên', 'Nhìn quanh từ ghế khi chọn vùng 3D'], ['?', 'Ẩn / hiện bảng phím tắt'], ['Esc', 'Đóng bảng / thoát toàn màn hình']].map(([key, text]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{text}</dd></div>)}</dl>
           <p>Phát, tua và đổi tập dành cho chủ phòng. Phím tắt không chạy khi đang nhập chat.</p>
@@ -209,8 +209,8 @@ export default function CinemaRoom(props: Props) {
       </section>
       {props.sidePanel ? <aside className={styles.chatPanel} aria-label="Trò chuyện trong rạp">{props.sidePanel}</aside> : showSeats && <aside id={seatPanelId} className={styles.panel} aria-label="Chọn và xác nhận ghế">
         {props.demo ? props.characterPicker : <CinemaCharacterPicker character={character.preview.character} choose={character.choose} status={character.status} saved={character.saved} replay={character.replay} allowVip={Boolean(props.canUseVip)} localOnly synchronized={Boolean(props.onCharacterChange)} pending={character.pending} syncError={character.syncError} hasSeat={Boolean(ownSeat)} />}
-        <div className={styles.panelHeading}><h2>Chỗ ngồi</h2><span>{props.snapshot ? Object.keys(seats).length : '—'}/{capacity} đã xác nhận</span></div>
-        {!props.demo && <p className={styles.occupancySummary}>{props.members.filter(member => member.connected).length} người online · {props.snapshot ? `${Object.keys(seats).length} ghế đã giữ` : 'Đang tải ghế chung'}</p>}
+        <div className={styles.panelHeading}><h2>Chỗ ngồi</h2><span>{props.snapshot ? Object.keys(seats).length : '—'}/{capacity} ghế có người</span></div>
+        {!props.demo && <p className={styles.occupancySummary}>{props.members.filter(member => member.connected).length} người đang trong phòng</p>}
         <div className={styles.legend}><span><i />Trống</span><span><i className={styles.occupiedDot} />Có người</span><span><i className={styles.selectedDot} />Bạn chọn</span></div>
         <div className={styles.map}>
           <div className={styles.screenLine}>MÀN CHIẾU</div>
@@ -224,18 +224,18 @@ export default function CinemaRoom(props: Props) {
               })}
             </div>)}
           </div>
-          <p className={styles.aisleLabel}>32 ghế thường · 4 ghế VIP / Ultra</p>
+          <p className={styles.aisleLabel}>32 ghế thường, 4 ghế VIP cho Ultra</p>
         </div>
         <div className={styles.selection} aria-live="polite">
           <Armchair size={26} />
-          <div><strong>{picked ? `Ghế ${picked}` : 'Bạn muốn ngồi đâu?'}</strong><p>{occupant && occupant !== props.memberId ? `${person?.displayName || 'Thành viên'} đã chọn chỗ này` : picked ? ownSeat === picked ? 'Chỗ của bạn trong phòng' : isVipSeat(picked) ? 'Hàng VIP phía sau · CinePass Ultra' : `Hàng ${picked[0]} · Ghế ${picked[1]}` : 'Chọn trong rạp hoặc trên sơ đồ'}</p></div>
+          <div><strong>{picked ? `Ghế ${picked}` : 'Bạn muốn ngồi đâu?'}</strong><p>{occupant && occupant !== props.memberId ? `${person?.displayName || 'Thành viên'} đã chọn chỗ này` : picked ? ownSeat === picked ? 'Chỗ của bạn trong phòng' : isVipSeat(picked) ? 'Hàng VIP phía sau, dành cho CinePass Ultra' : `Hàng ${picked[0]} · Ghế ${picked[1]}` : 'Chọn trong rạp hoặc trên sơ đồ'}</p></div>
         </div>
         {isVipSeat(picked) && !props.canUseVip && <p className={styles.error}>Ghế VIP cần gói CinePass Ultra.</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
-        {!props.demo && (props.seatSyncError ? <div className={styles.error} role="status"><p>{props.seatSyncError}</p><button className={styles.returnButton} type="button" disabled={!props.connected} onClick={props.onRetrySeats}>Kết nối lại sơ đồ ghế</button></div> : !props.snapshot && <p className={styles.error} role="status">Đang tải sơ đồ ghế chung từ máy chủ…</p>)}
+        {!props.demo && (props.seatSyncError ? <div className={styles.error} role="status"><p>{props.seatSyncError}</p><button className={styles.returnButton} type="button" disabled={!props.connected} onClick={props.onRetrySeats}>Tải lại sơ đồ ghế</button></div> : !props.snapshot && <p className={styles.error} role="status">Đang tải sơ đồ ghế…</p>)}
         <button className={styles.confirm} disabled={!available || busy || !props.connected || !props.snapshot} onClick={() => void confirm()}>{busy ? 'Đang xác nhận…' : props.demo && props.characterPreview && picked && available ? `Ngồi thử ghế ${picked}` : ownSeat === picked && ownSeat ? 'Vào xem phim' : picked && available ? `Xác nhận ghế ${picked}` : 'Chọn một ghế để tiếp tục'}<MonitorPlay size={18} /></button>
-        {props.canReturn && ownSeat && <button className={styles.returnButton} onClick={props.onEnter}>Quay lại phim · Giữ ghế {ownSeat}</button>}
-        <p className={styles.note}>{props.demo ? 'Khán giả minh họa. Bản thử mở cả ghế thường và VIP; chưa đồng bộ với phòng thật.' : props.preview ? 'Chọn ghế xem trước: chỗ của bạn chỉ lưu trên thiết bị này, chưa đồng bộ với người khác.' : 'Mỗi người xác nhận một ghế, kể cả chủ phòng. Người đang online chưa chắc đã chọn ghế.'}</p>
+        {props.canReturn && ownSeat && <button className={styles.returnButton} onClick={props.onEnter}>Quay lại phim, vẫn giữ ghế {ownSeat}</button>}
+        <p className={styles.note}>{props.demo ? 'Đây là phòng thử với khán giả mẫu. Bạn ngồi được mọi ghế, kể cả VIP.' : props.preview ? 'Chỗ bạn chọn chỉ lưu trên máy này, người khác chưa thấy.' : 'Mỗi người giữ một ghế, kể cả chủ phòng.'}</p>
       </aside>}
     </div>
     {props.overlays}

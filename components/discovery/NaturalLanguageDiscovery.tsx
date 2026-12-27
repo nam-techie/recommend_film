@@ -1,25 +1,55 @@
 'use client'
+
 import Link from '@/components/AppLink'
-import { MonetizationLink } from '@/components/monetization/MonetizationLink'
 import { useEffect, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
+import { Baby, Ghost, HeartCrack, HeartHandshake, Laugh, Loader2, Mountain, Rocket, Search, Siren } from 'lucide-react'
+import { AuthDialog } from '@/components/auth/AuthDialog'
 import { useAuth } from '@/components/auth/AuthProvider'
-import { useEntitlement } from '@/hooks/useEntitlement'
+import { MonetizationLink } from '@/components/monetization/MonetizationLink'
 import { Button } from '@/components/ui/button'
+import { MovieImage } from '@/components/ui/MovieImage'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { useEntitlement } from '@/hooks/useEntitlement'
+import { getImageUrl } from '@/lib/api'
 import { DISCOVERY_GENRE_LABELS, DISCOVERY_SIGNALS, type DiscoveryResult } from '@/lib/discovery'
-const examples = ['Phim lẻ khoảng 2 tiếng, hơi buồn, plot twist, không quá nặng, xem cùng bạn bè', 'Phim hài dưới 100 phút, không kinh dị', 'Viễn tưởng về du hành thời gian']
-const laneNames = { closest: 'Gần yêu cầu nhất', different: 'Một lựa chọn khác', hidden: 'Đáng khám phá' }
+
+const examples = ['Phim lẻ khoảng 2 tiếng, hơi buồn, có cú lật bất ngờ, xem cùng bạn bè', 'Phim hài dưới 100 phút, không kinh dị', 'Viễn tưởng về du hành thời gian']
+const laneNames = { closest: 'Gần ý bạn nhất', different: 'Một hướng khác', hidden: 'Ít người biết mà hay' }
+const moods = [
+  { label: 'Cười cho đỡ mệt', genre: 'hai-huoc', icon: Laugh },
+  { label: 'Muốn khóc một trận', genre: 'tam-ly', icon: HeartCrack },
+  { label: 'Tim đập nhanh', genre: 'hanh-dong', icon: Siren },
+  { label: 'Sợ mà vẫn xem', genre: 'kinh-di', icon: Ghost },
+  { label: 'Đang yêu', genre: 'tinh-cam', icon: HeartHandshake },
+  { label: 'Muốn đi xa', genre: 'phieu-luu', icon: Mountain },
+  { label: 'Bay ra vũ trụ', genre: 'vien-tuong', icon: Rocket },
+  { label: 'Xem với gia đình', genre: 'gia-dinh', icon: Baby },
+]
+
 export function NaturalLanguageDiscovery() {
   const { user } = useAuth()
   const { entitlement } = useEntitlement()
   const plan = entitlement?.uid === user?.uid ? entitlement?.plan || 'normal' : 'normal'
-  return <section className="mx-auto max-w-5xl px-4 pb-10 pt-8 sm:px-6 sm:pt-12" aria-label="Tìm phim theo yêu cầu">
-    <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Hôm nay bạn muốn xem gì?</h1>
-    <p className="mt-4 max-w-2xl text-base leading-7 text-fg-secondary">Mô tả thể loại, thời lượng và cảm giác bạn muốn. CineMind phân tích theo quy tắc rồi đối chiếu metadata để đưa ra một vài lựa chọn có lý do — không phải model AI.</p>
-    {user ? <DiscoveryForm key={user.uid + ':' + plan} user={user} paid={plan !== 'normal'} />
-      : <div className="mt-6 space-y-3 text-sm text-fg-secondary"><p>Đăng nhập để tìm theo câu mô tả. Bộ lọc cơ bản phía dưới vẫn dùng miễn phí.</p><Link href="/login?returnUrl=/ai-recommender" className="inline-flex min-h-11 items-center text-accent-soft underline underline-offset-4">Đăng nhập để tìm phim</Link></div>}
-  </section>
+  return (
+    <div className="page-shell py-8 lg:py-12">
+      <PageHeader title="Hôm nay bạn muốn xem gì?" description="Bấm một tâm trạng, hoặc tả bộ phim bằng một câu để CineMind tìm giúp." />
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {moods.map(({ label, genre, icon: Icon }) => <li key={genre}><Link href={`/genre/${genre}`} className="flex h-full min-h-16 items-center gap-3 rounded-lg border border-border bg-surface-1 p-4 text-sm font-semibold text-fg transition-colors hover:border-accent/50 hover:bg-surface-2"><Icon className="h-5 w-5 shrink-0 text-accent-soft" aria-hidden />{label}</Link></li>)}
+      </ul>
+      <section aria-labelledby="describe-heading" className="mt-10">
+        <h2 id="describe-heading" className="text-title-2 text-fg">Hoặc tả phim bạn muốn</h2>
+        {user ? <DiscoveryForm key={user.uid + ':' + plan} user={user} paid={plan !== 'normal'} /> : (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-1 p-5">
+            <p className="text-sm leading-6 text-fg-secondary">Ví dụ: “{examples[1]}”.</p>
+            <AuthDialog reason="Đăng nhập để tìm phim bằng câu mô tả."><Button variant="play" className="h-11 rounded-full px-6">Đăng nhập để tả phim</Button></AuthDialog>
+          </div>
+        )}
+      </section>
+    </div>
+  )
 }
+
 function DiscoveryForm({ user, paid }: { user: Pick<User, 'uid' | 'getIdToken'>; paid: boolean }) {
   const [prompt, setPrompt] = useState('')
   const [personalize, setPersonalize] = useState(false)
@@ -54,26 +84,28 @@ function DiscoveryForm({ user, paid }: { user: Pick<User, 'uid' | 'getIdToken'>;
       if (request.current === controller) { request.current = null; setLoading(false) }
     }
   }
-  return <div className="mt-7">
-    <form onSubmit={submit} className="space-y-4">
-      <label className="block text-sm font-medium">Yêu cầu của bạn<textarea value={prompt} required minLength={3} maxLength={600} rows={4} disabled={loading}
-        onChange={event => { setPrompt(event.target.value); setResult(null) }} placeholder="Ví dụ: phim viễn tưởng dưới 120 phút, không kinh dị…"
-        className="mt-3 block w-full resize-y rounded-xl border border-white/15 bg-surface-2 p-4 text-base leading-7 text-fg placeholder:text-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" /></label>
-      <p className="text-right text-xs tabular-nums text-fg-muted">{prompt.length}/600</p>
-      <div className="flex flex-wrap gap-2" aria-label="Yêu cầu mẫu">{examples.map(example => <button key={example} type="button" disabled={loading} onClick={() => { setPrompt(example); setResult(null) }}
-        className="min-h-11 rounded-lg border border-white/10 px-3 py-2 text-left text-sm leading-6 text-fg-secondary hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{example}</button>)}</div>
-      {paid ? <label className="flex min-h-11 items-center gap-3 text-sm text-fg-secondary"><input type="checkbox" className="h-4 w-4 accent-accent" checked={personalize} disabled={loading}
-        onChange={event => { setPersonalize(event.target.checked); setResult(null) }} />Kết hợp gu và lịch sử của tôi khi quyền cá nhân hóa đang bật</label>
-        : <p className="text-sm leading-6 text-fg-secondary">CinePass dùng nội dung yêu cầu. <MonetizationLink context="discovery" locked href="/pricing" className="text-accent-soft underline underline-offset-4">Plus/Ultra</MonetizationLink> có thể kết hợp gu phim nếu bạn cho phép.</p>}
-      <div className="flex flex-wrap items-center gap-3"><Button className="min-h-11" disabled={loading || prompt.trim().length < 3} type="submit">{loading ? 'Đang tìm lựa chọn…' : error ? 'Thử tìm lại' : 'Tìm lựa chọn phù hợp'}</Button>
-        {loading && <Button className="min-h-11" type="button" variant="outline" onClick={stop}>Ngừng chờ</Button>}
-        <Link href="/account?tab=privacy" className="py-3 text-sm text-fg-secondary underline underline-offset-4">Quản lý cá nhân hóa</Link></div>
-    </form>
-    {loading && <p role="status" className="mt-5 text-sm text-fg-secondary">Đang đọc mô tả và thời lượng từ nguồn phim. Chỉ lấy một nhóm ứng viên giới hạn.</p>}
-    {error && <p role="alert" className="mt-5 text-sm text-warn">{error}</p>}
-    {result && <DiscoveryResults result={result} />}
-  </div>
+  return (
+    <div className="mt-4">
+      <form onSubmit={submit} className="space-y-4">
+        <textarea value={prompt} required minLength={3} maxLength={600} rows={3} disabled={loading} aria-label="Tả phim bạn muốn xem"
+          onChange={(event) => { setPrompt(event.target.value); setResult(null) }} placeholder="Thể loại, dài bao lâu, cảm giác thế nào, xem với ai…"
+          className="block w-full resize-y rounded-lg border border-border bg-surface-1 p-4 text-base leading-7 text-fg placeholder:text-fg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" />
+        <div className="flex flex-wrap gap-2" aria-label="Câu mẫu">{examples.map((example) => <button key={example} type="button" disabled={loading} onClick={() => { setPrompt(example); setResult(null) }} className="min-h-10 rounded-full border border-border px-4 py-2 text-left text-sm text-fg-secondary transition-colors hover:border-accent/50 hover:text-fg">{example}</button>)}</div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Button className="h-12 rounded-full px-7" disabled={loading || prompt.trim().length < 3} type="submit">{loading ? <Loader2 className="animate-spin" aria-hidden /> : <Search aria-hidden />}{loading ? 'Đang tìm…' : 'Tìm phim'}</Button>
+          {loading && <Button className="h-11" type="button" variant="ghost" onClick={stop}>Dừng</Button>}
+          {paid
+            ? <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg-secondary"><input type="checkbox" className="h-4 w-4" checked={personalize} disabled={loading} onChange={(event) => { setPersonalize(event.target.checked); setResult(null) }} />Tính cả gu phim của tôi</label>
+            : <p className="text-sm text-fg-muted"><MonetizationLink context="discovery" locked href="/pricing" className="text-accent-soft underline underline-offset-4">Plus và Ultra</MonetizationLink> tìm theo cả gu phim của bạn.</p>}
+        </div>
+      </form>
+      {loading && <p role="status" className="mt-5 text-sm text-fg-secondary">Đang đọc nội dung các phim trong kho, thường mất vài giây.</p>}
+      {error && <p role="alert" className="mt-5 rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-fg-secondary">{error}</p>}
+      {result && <DiscoveryResults result={result} />}
+    </div>
+  )
 }
+
 export function DiscoveryResults({ result }: { result: DiscoveryResult }) {
   const intent = result.intent
   const filters = [
@@ -82,28 +114,34 @@ export function DiscoveryResults({ result }: { result: DiscoveryResult }) {
     ...(intent.runtime ? [intent.runtime.min + '–' + intent.runtime.max + ' phút (phim lẻ)'] : []),
     ...(intent.type ? [intent.type === 'single' ? 'Phim lẻ' : 'Phim bộ'] : []),
     ...(intent.year ? [intent.year.min === intent.year.max ? `Năm ${intent.year.min}` : `Năm ${intent.year.min}–${intent.year.max}`] : []),
-    ...(intent.excludeRecent ? ['Loại tựa đã xem trong 30 ngày'] : []),
-    ...(intent.similarTo ? ['Đối chiếu thể loại với: ' + intent.similarTo] : []),
-    ...(intent.genres.length > 1 ? [intent.genreMode === 'any' ? 'Khớp ít nhất một thể loại' : 'Khớp tất cả thể loại'] : []),
+    ...(intent.excludeRecent ? ['Bỏ phim đã xem trong 30 ngày'] : []),
+    ...(intent.similarTo ? ['Giống phim ' + intent.similarTo] : []),
+    ...(intent.genres.length > 1 ? [intent.genreMode === 'any' ? 'Một trong các thể loại' : 'Đủ các thể loại'] : []),
     ...intent.signals.map(signal => DISCOVERY_SIGNALS[signal].label),
     ...(intent.keyword ? ['Tên phim: ' + intent.keyword] : []),
     ...(intent.context ? [({ friends: 'Xem cùng bạn bè', family: 'Xem cùng gia đình', couple: 'Xem cùng người yêu', solo: 'Xem một mình' })[intent.context]] : []),
   ]
-  return <div className="mt-8 border-t border-white/10 pt-6" aria-live="polite">
-    <h2 className="text-xl font-semibold">CineMind đã hiểu yêu cầu</h2>
-    <p className="mt-3 break-words text-sm leading-6 text-fg-secondary">{filters.join(' · ') || 'Chưa nhận diện được bộ lọc cụ thể.'}</p>
-    {intent.context && <p className="mt-2 text-sm leading-6 text-warn">Bối cảnh xem chỉ là gợi ý xếp hạng. Hãy kiểm tra nội dung/độ tuổi ở trang phim trước khi xem cùng trẻ em hoặc cả nhóm.</p>}
-    <p className="mt-2 text-xs leading-5 text-fg-muted">{result.personalized ? 'Đã kết hợp gu được phép dùng.' : 'Chỉ dùng yêu cầu hiện tại, không dùng gu riêng.'} Đã đọc {result.scanned} phim.</p>
-    {result.state !== 'ready' && <p className="mt-5 text-sm leading-6 text-fg-secondary">{result.state === 'unrecognized' ? 'Hãy viết rõ thể loại, thời lượng bằng số phút hoặc tên phim trong dấu ngoặc kép.' : 'Chưa có phim đủ điều kiện. Bạn có thể sửa yêu cầu phía trên; các điều kiện không được tự nới lỏng.'}</p>}
-    <ol className="mt-6 divide-y divide-white/10">{result.picks.map(pick => <li key={pick.movie.slug} className="py-6 first:pt-0">
-      <h3 className="text-lg font-semibold">{laneNames[pick.lane]} · <Link href={'/movie/' + pick.movie.slug} className="text-accent-soft underline underline-offset-4">{pick.movie.name}</Link></h3>
-      <p className="mt-2 text-sm text-fg-secondary">{pick.movie.year || 'Chưa có năm'}{pick.movie.time ? ' · ' + pick.movie.time : ''}</p>
-      {pick.lane === 'different' && <p className="mt-2 text-xs text-fg-muted">Có ít nhất một thể loại khác lựa chọn đầu, vẫn giữ điều kiện bắt buộc.</p>}
-      {pick.lane === 'hidden' && <p className="mt-2 text-xs text-fg-muted">TMDB từ 7/10 với 20–500 lượt chấm; không khẳng định phim chưa nổi tiếng.</p>}
-      <ul className="mt-3 space-y-2 text-sm text-fg-secondary">{pick.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
-      {pick.missing.length > 0 && <p className="mt-3 text-sm leading-6 text-fg-muted">{pick.missing.join(' · ')}.</p>}
-      <Link href={'/movie/' + pick.movie.slug} className="mt-2 inline-flex min-h-11 items-center text-sm text-accent-soft underline underline-offset-4">Xem chi tiết phim</Link>
-    </li>)}</ol>
-    <details className="mt-5 border-t border-white/10 pt-4"><summary className="cursor-pointer py-2 text-sm font-medium">Cách chọn và giới hạn dữ liệu</summary><ul className="mt-3 space-y-2 text-sm leading-6 text-fg-secondary">{result.notes.map(note => <li key={note}>{note}</li>)}</ul></details>
-  </div>
+  return (
+    <div className="mt-10" aria-live="polite">
+      {filters.length > 0 && <p className="text-sm leading-6 text-fg-secondary">CineMind hiểu là: <strong className="font-semibold text-fg">{filters.join(', ')}</strong>.</p>}
+      {result.state !== 'ready' && <p className="mt-4 rounded-lg border border-border bg-surface-1 px-5 py-8 text-center text-sm leading-6 text-fg-secondary">{result.state === 'unrecognized' ? 'Mình chưa hiểu ý bạn. Thử viết rõ thể loại, số phút, hoặc để tên phim trong dấu ngoặc kép.' : 'Chưa có phim nào đúng hết các điều kiện. Bạn thử bỏ bớt một điều kiện nhé.'}</p>}
+      <ol className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {result.picks.map((pick) => (
+          <li key={pick.movie.slug}>
+            <Link href={'/movie/' + pick.movie.slug} className="group flex h-full gap-4 rounded-lg border border-border bg-surface-1 p-4 transition-colors hover:border-accent/50">
+              <span className="relative block aspect-[2/3] h-fit w-28 shrink-0 overflow-hidden rounded-md bg-surface-2"><MovieImage src={getImageUrl(pick.movie.poster_url)} alt="" fallbackLabel={pick.movie.name} fill sizes="112px" className="object-cover" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-accent-soft">{laneNames[pick.lane]}</span>
+                <span className="mt-1 block font-display text-lg font-bold leading-snug text-fg group-hover:text-accent-soft">{pick.movie.name}</span>
+                <span className="mt-1 block text-sm text-fg-muted">{[pick.movie.year, pick.movie.time].filter(Boolean).join(', ')}</span>
+                <span className="mt-3 block space-y-1 text-sm leading-6 text-fg-secondary">{pick.reasons.slice(0, 4).map((reason) => <span key={reason} className="block">{reason}</span>)}</span>
+                {pick.missing.length > 0 && <span className="mt-2 block text-sm text-fg-muted">{pick.missing.join(', ')}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {result.state === 'ready' && <p className="mt-5 text-sm text-fg-muted">Tìm trong {result.scanned} phim gần ý bạn nhất, dựa vào thể loại và phần giới thiệu phim nên đôi khi chưa sát.{result.unavailable > 0 && ' Vài phim chưa tải được nên có thể còn sót.'}</p>}
+    </div>
+  )
 }

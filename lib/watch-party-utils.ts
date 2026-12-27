@@ -218,7 +218,7 @@ export class WatchPartyManager {
     if (typeof window !== 'undefined') {
       return `${window.location.origin}/watch-party/${roomId}`
     }
-    return `https://moviewiser.com/watch-party/${roomId}`
+    return `${process.env.NEXT_PUBLIC_SITE_URL || ''}/watch-party/${roomId}`
   }
 
   // Utility: Validate room ID format

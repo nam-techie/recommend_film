@@ -33,7 +33,7 @@ export function firebaseAuthError(error: unknown) {
     'auth/operation-not-allowed': 'Phương thức đăng nhập này chưa được kích hoạt. Vui lòng quay lại sau.',
     'auth/unauthorized-domain': 'Ứng dụng không được cấp quyền đăng nhập từ địa chỉ này.',
     'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập Google.',
-    'auth/popup-blocked': 'Trình duyệt đang chặn cửa sổ đăng nhập. Hãy cho phép popup và thử lại.',
+    'auth/popup-blocked': 'Trình duyệt đang chặn cửa sổ đăng nhập. Hãy cho phép cửa sổ bật lên rồi thử lại.',
     'auth/cancelled-popup-request': 'Yêu cầu đăng nhập Google trước đó đã bị hủy. Hãy thử lại.',
     'auth/account-exists-with-different-credential': 'Email này đã đăng ký bằng phương thức khác. Hãy đăng nhập bằng email/mật khẩu trước.',
     'auth/invalid-credential': 'Email hoặc mật khẩu không đúng.',
@@ -244,7 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (beforeDelete) await beforeDelete()
       const deletionToken = await user.getIdToken()
       const deletionResponse = await fetch('/api/me/account-data', { method: 'DELETE', headers: { Authorization: `Bearer ${deletionToken}` } })
-      if (!deletionResponse.ok) throw new Error((await deletionResponse.json().catch(() => ({})) as { error?: string }).error || 'Không thể xóa toàn bộ dữ liệu tài khoản trên server.')
+      if (!deletionResponse.ok) throw new Error((await deletionResponse.json().catch(() => ({})) as { error?: string }).error || 'Chưa xóa hết được dữ liệu tài khoản. Hãy thử lại.')
       await authApi.deleteUser(user)
       setUser(null)
     } catch (error) { throw firebaseAuthError(error) }

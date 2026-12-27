@@ -5,13 +5,13 @@ import { hostPolicy, nightDb, nightError, nightRef, readNight, requireNightFrien
 export const NIGHT_REMINDER_LEAD = 10 * 60_000
 export function scheduledNight(current: MovieNight, startsAt: unknown, now: number): NightSchedule {
   if (!Number.isSafeInteger(startsAt) || Number(startsAt) < now + 15 * 60_000 || Number(startsAt) > now + 90 * 86400000) nightError('Chọn giờ từ 15 phút đến 90 ngày tới.')
-  if (current.kind !== 'night' || current.phase !== 'selected' || !current.winner) nightError('Cần chốt phim cho Movie Night trước khi đặt lịch.', 409)
+  if (current.kind !== 'night' || current.phase !== 'selected' || !current.winner) nightError('Cần chốt phim trước khi đặt lịch.', 409)
   return { token: current.revision + 1, startsAt: Number(startsAt), status: 'scheduled', winner: current.winner!, activatedAt: null }
 }
 export function activateScheduledNight(current: MovieNight, token: number, now: number): MovieNight {
   const schedule = current.schedule
   if (!schedule || schedule.token !== token || schedule.status === 'cancelled' || current.phase !== 'selected' || current.winner !== schedule.winner) return nightError('Lịch đã đổi hoặc bị hủy. Hãy tải lại nhóm.', 409)
-  if (schedule.startsAt > now) nightError('Chưa đến giờ Movie Night.', 409)
+  if (schedule.startsAt > now) nightError('Chưa đến giờ xem phim.', 409)
   if (schedule.status === 'active') return current
   return { ...current, revision: current.revision + 1, updatedAt: now, schedule: { ...schedule, status: 'active', activatedAt: now } }
 }
@@ -45,7 +45,7 @@ async function notifySchedule(night: MovieNight, kind: 'reminder' | 'active', no
     // Preserve read state and createdAt when retrying after partial delivery.
     await nightDb().ref('notifications/' + uid + '/' + notificationId).transaction(current => current || {
       id: notificationId, type: 'movie_night_schedule', eventId: night.id, actorUid: night.ownerUid, actorName: night.ownerName,
-      title: kind === 'active' ? 'Đã đến giờ Movie Night' : 'Movie Night sắp bắt đầu',
+      title: kind === 'active' ? 'Đến giờ xem phim rồi' : 'Buổi xem phim sắp bắt đầu',
       body: night.name + ' · ' + new Date(schedule.startsAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) + ' (giờ Việt Nam). Mở nhóm để xem lịch hiện tại.',
       href: '/movie-nights/' + encodeURIComponent(night.ownerUid) + '/' + night.id, severity: 'info', read: false, createdAt: now,
     })

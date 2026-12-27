@@ -41,7 +41,7 @@ export function ProfileMediaControls({ kind, onChanged }: { kind: ProfileMediaKi
   return <div>
     <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; setError(''); if (!file) return; if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) { setError('Hãy chọn ảnh JPG, PNG, WebP hoặc AVIF.'); return } if (!file.size || file.size > 6 * 1024 * 1024) { setError('Ảnh phải nhỏ hơn 6 MB.'); return } setSelectedFile(file) }} />
     <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => inputRef.current?.click()}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImagePlus className="mr-2 h-4 w-4" />}{kind === 'avatar' ? 'Tải ảnh đại diện' : 'Tải ảnh bìa'}</Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void reset()}><RotateCcw className="mr-2 h-4 w-4" />Đặt lại</Button></div>
-    <p className="mt-2 text-xs text-fg-muted">JPG, PNG, WebP hoặc AVIF · tối đa 6 MB. Ảnh được chuẩn hóa và xóa metadata trên server.</p>
+    <p className="mt-2 text-xs text-fg-muted">JPG, PNG, WebP hoặc AVIF, tối đa 6 MB. Vị trí chụp lưu trong ảnh sẽ được xóa.</p>
     {selectedFile && <ProfileImageCropper file={selectedFile} kind={kind} busy={busy} error={error} onCancel={() => { setSelectedFile(null); setError('') }} onSave={upload} />}
     {error && !selectedFile && <p role="alert" className="mt-2 text-xs text-bad">{error}</p>}
   </div>

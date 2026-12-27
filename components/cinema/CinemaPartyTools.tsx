@@ -27,15 +27,15 @@ export default function CinemaPartyTools(props: Props) {
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', key) }
   }, [panel])
   const toggle = (next: typeof panel, button: HTMLButtonElement) => { trigger.current = button; setPanel(value => value === next ? null : next) }
-  const voiceReason = !props.canVoice ? 'Cần CinePass Ultra' : !props.micAllowed ? 'Cần xác nhận ghế VIP để mở mic' : !props.voiceEnabled ? 'Chủ phòng chưa mở voice' : ''
+  const voiceReason = !props.canVoice ? 'Cần CinePass Ultra' : !props.micAllowed ? 'Cần xác nhận ghế VIP để mở mic' : !props.voiceEnabled ? 'Chủ phòng chưa mở mic' : ''
   return <div className={styles.partyTools} ref={root}>
     <CinemaToolButton label={props.chatOpen ? 'Đóng chat · Trở lại sơ đồ ghế' : 'Mở chat'} aria-pressed={props.chatOpen} onClick={() => { setPanel(null); props.onChat() }}>
       {props.chatOpen ? <Armchair size={17} /> : <MessageCircle size={17} />}
       {props.unread > 0 && <span className={styles.unread}>{Math.min(props.unread, 99)}</span>}
     </CinemaToolButton>
     <CinemaToolButton label={voiceReason || (props.micEnabled ? 'Tắt microphone' : 'Bật microphone')} aria-pressed={props.micEnabled} disabled={Boolean(voiceReason) || !props.connected} onClick={props.onMic}>{props.micEnabled ? <Mic size={17} /> : <MicOff size={17} />}</CinemaToolButton>
-    <CinemaToolButton label={props.speakerEnabled ? 'Tắt tiếng trò chuyện voice' : 'Nghe trò chuyện voice'} aria-pressed={props.speakerEnabled && props.voiceEnabled} disabled={!props.voiceEnabled} onClick={props.onSpeaker}>{props.speakerEnabled ? <Headphones size={17} /> : <VolumeX size={17} />}</CinemaToolButton>
-    {props.isHost && <CinemaToolButton label={!props.canVoice ? 'Voice cần CinePass Ultra' : props.voiceEnabled ? 'Tắt mic cả phòng' : 'Cho phép Ultra ở ghế VIP mở mic'} disabled={!props.canVoice || !props.connected} aria-pressed={props.voiceEnabled} onClick={props.onVoicePermission}><Radio size={17} /></CinemaToolButton>}
+    <CinemaToolButton label={props.speakerEnabled ? 'Tắt tiếng mọi người' : 'Nghe mọi người nói'} aria-pressed={props.speakerEnabled && props.voiceEnabled} disabled={!props.voiceEnabled} onClick={props.onSpeaker}>{props.speakerEnabled ? <Headphones size={17} /> : <VolumeX size={17} />}</CinemaToolButton>
+    {props.isHost && <CinemaToolButton label={!props.canVoice ? 'Mic cần CinePass Ultra' : props.voiceEnabled ? 'Tắt mic cả phòng' : 'Cho phép Ultra ở ghế VIP mở mic'} disabled={!props.canVoice || !props.connected} aria-pressed={props.voiceEnabled} onClick={props.onVoicePermission}><Radio size={17} /></CinemaToolButton>}
     <CinemaToolButton label={`Người trong phòng: ${props.userCount}`} aria-expanded={panel === 'members'} onClick={event => toggle('members', event.currentTarget)}><Users size={17} /><span className={styles.toolCount}>{props.userCount}</span></CinemaToolButton>
     <CinemaToolButton label={props.copied ? 'Đã sao chép link phòng' : 'Sao chép link mời vào phòng'} onClick={props.onCopy}><Copy size={17} /></CinemaToolButton>
     <CinemaToolButton label="Chọn tập phim" aria-expanded={panel === 'episodes'} onClick={event => toggle('episodes', event.currentTarget)}><Film size={17} /></CinemaToolButton>

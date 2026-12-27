@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         title: `Phim ${country.name} - CineMind`,
         description: `Khám phá bộ sưu tập phim ${country.name} chất lượng cao với phụ đề tiếng Việt tại CineMind.`,
         type: 'website',
-        url: `https://moviewiser.com/country/${slug}`,
+        url: `/country/${slug}`,
         siteName: 'CineMind'
       },
       twitter: {
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         description: `Khám phá bộ sưu tập phim ${country.name} chất lượng cao với phụ đề tiếng Việt.`,
       },
       alternates: {
-        canonical: `https://moviewiser.com/country/${slug}`
+        canonical: `/country/${slug}`
       }
     }
   } catch (error) {
@@ -98,5 +98,5 @@ export default async function CountryPage({ params, searchParams }: PageProps) {
   })
   const items = response.data?.items || []
   const pagination = response.data?.params?.pagination
-  return <CatalogPage title={`Phim ${country.name}`} description={`Khám phá phim ${country.name} mới và đáng xem tại CineMind.`} movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} />
+  return <CatalogPage title={`Phim ${country.name}`} movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} />
 }

@@ -27,9 +27,8 @@ export function PersonalizedMovieSection() {
 
   useEffect(() => {
     const refresh = () => setRetry(value => value + 1)
-    window.addEventListener('focus', refresh)
     window.addEventListener('cinemind:personalization-changed', refresh)
-    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('cinemind:personalization-changed', refresh) }
+    return () => window.removeEventListener('cinemind:personalization-changed', refresh)
   }, [])
 
   useEffect(() => {
@@ -101,13 +100,13 @@ export function PersonalizedMovieSection() {
   if (error) return <section className="py-4"><h2 className="text-2xl font-bold">Dành cho bạn</h2><p role="alert" className="mt-2 text-sm text-fg-secondary">{error}</p><Button variant="outline" className="mt-3" onClick={() => setRetry(value => value + 1)}>Thử tải lại gợi ý</Button></section>
   if (!data) return null
   const strategy = data.strategy || { level: 'basic', mode: data.features.enabled ? data.features.eligible ? 'personalized' : 'cold_start' : 'disabled' }
-  const subtitle = strategy.mode === 'disabled' ? 'Cá nhân hóa đang tắt. Danh sách này không dùng lịch sử hay sở thích của bạn.'
+  const subtitle = strategy.mode === 'disabled' ? 'Bạn đang tắt cá nhân hóa nên đây là gợi ý chung cho mọi người.'
     : strategy.mode === 'cold_start' ? strategy.level === 'basic'
-      ? 'Bắt đầu với lựa chọn biên tập. Gợi ý theo gu sẽ mở khi bạn có ít nhất 3 phim và 60 phút xem hợp lệ.'
-      : 'Chưa đủ tín hiệu về gu phim. Bắt đầu với lựa chọn biên tập; gợi ý sẽ cập nhật khi bạn xem hoặc lưu sở thích.'
-    : strategy.level === 'advanced' ? 'Kết hợp gu phim, thư viện và hành vi gần đây; cân bằng các thể loại để bạn khám phá thêm.'
-    : strategy.level === 'personalized' ? 'Kết hợp lịch sử xem, thể loại yêu thích và thư viện phim của bạn.'
-    : 'Dựa trên lịch sử xem hợp lệ của bạn; CinePass vẫn giữ gợi ý cơ bản.'
+      ? 'Phim được chọn sẵn cho bạn bắt đầu. Xem đủ 3 phim và 60 phút là có gợi ý theo gu.'
+      : 'Phim được chọn sẵn cho bạn bắt đầu. Gợi ý sẽ sát hơn khi bạn xem hoặc lưu thêm phim.'
+    : strategy.level === 'advanced' ? 'Chọn theo gu phim, thư viện và những phim bạn xem gần đây.'
+    : strategy.level === 'personalized' ? 'Chọn theo lịch sử xem, thể loại yêu thích và thư viện của bạn.'
+    : 'Chọn theo những phim bạn đã xem.'
   return <div>
     {data.items.length ? <MovieSection title={strategy.mode === 'disabled' ? 'Gợi ý chung' : 'Dành cho bạn'} subtitle={subtitle} href="/search"
       movies={data.items.map(item => item.movie)} onMovieClick={movie => { const item = data.items.find(value => value.movie.slug === movie.slug); if (item) void sendFeedback(item, 'click') }}
@@ -116,7 +115,7 @@ export function PersonalizedMovieSection() {
         return <div className="mt-2 space-y-2"><p className="text-sm leading-5 text-fg-secondary">{item.reason}{item.exploration ? ' · Khám phá thêm' : ''}</p>
           {data.features.enabled && <button type="button" disabled={pendingSlug !== null} aria-label={`Ẩn gợi ý ${movie.name}`} onClick={() => void sendFeedback(item, 'dismiss')} className="min-h-11 text-sm text-fg-muted underline underline-offset-4 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">{pendingSlug === movie.slug ? 'Đang lưu…' : 'Không gợi ý phim này'}</button>}
         </div>
-      }} /> : <section className="py-4"><h2 className="text-2xl font-bold">Chưa có gợi ý phù hợp</h2><p className="mt-2 text-sm text-fg-secondary">Không còn phim phù hợp trong danh sách hiện tại. Bạn vẫn có thể tìm phim trong catalog.</p><Link href="/search" className="mt-3 inline-block text-sm underline underline-offset-4">Khám phá phim</Link></section>}
+      }} /> : <section className="py-4"><h2 className="text-2xl font-bold">Chưa có gợi ý phù hợp</h2><p className="mt-2 text-sm text-fg-secondary">Bạn vẫn có thể tìm trong kho phim.</p><Link href="/search" className="mt-3 inline-block text-sm underline underline-offset-4">Khám phá phim</Link></section>}
     {feedbackError && <p role="alert" className="mt-3 text-sm text-warn">{feedbackError}</p>}
     <p className="mt-4 text-sm text-fg-muted"><Link href="/account?tab=privacy" className="underline underline-offset-4">Quản lý cá nhân hóa</Link>
       {strategy.level === 'basic' && data.features.enabled && <> · Plus bổ sung gu yêu thích và thư viện. <Link href="/pricing" className="underline underline-offset-4">Xem quyền lợi</Link></>}

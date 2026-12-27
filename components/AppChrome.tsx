@@ -4,12 +4,12 @@ import { ReactNode, Suspense, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
-import type { Country, Genre } from '@/lib/api'
+import type { Genre } from '@/lib/api'
 import { MobileTabBar } from '@/components/MobileTabBar'
 import { LanyardDock } from '@/components/lanyard/LanyardDock'
 import { GlobalFloatingActions } from '@/components/GlobalFloatingActions'
 
-export function AppChrome({ children, genres, countries }: { children: ReactNode; genres: Genre[]; countries: Country[] }) {
+export function AppChrome({ children, genres }: { children: ReactNode; genres: Genre[] }) {
   const pathname = usePathname()
   const [immersive, setImmersive] = useState(false)
   useEffect(() => { const listener = (event: Event) => setImmersive(Boolean((event as CustomEvent<boolean>).detail)); window.addEventListener('cinemind:immersive-change', listener); return () => window.removeEventListener('cinemind:immersive-change', listener) }, [])
@@ -18,7 +18,7 @@ export function AppChrome({ children, genres, countries }: { children: ReactNode
   const isKaraokeRoom = /^\/karaoke\/[^/]+/.test(pathname)
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
   if (isRoom || isAdmin) return <main className="min-h-screen">{children}</main>
-  if (isKaraokeRoom) return <><Suspense fallback={null}><Navbar genres={genres} countries={countries} /></Suspense><main>{children}</main></>
+  if (isKaraokeRoom) return <><Suspense fallback={null}><Navbar genres={genres} /></Suspense><main>{children}</main></>
   return (
     <>
       <a
@@ -27,7 +27,7 @@ export function AppChrome({ children, genres, countries }: { children: ReactNode
       >
         Bỏ qua điều hướng, tới nội dung chính
       </a>
-      <div inert={immersive ? true : undefined} aria-hidden={immersive || undefined}><Suspense fallback={null}><Navbar genres={genres} countries={countries} /></Suspense></div>
+      <div inert={immersive ? true : undefined} aria-hidden={immersive || undefined}><Suspense fallback={null}><Navbar genres={genres} /></Suspense></div>
       <main id="main" className="min-w-0 w-full flex-1 overflow-visible pb-10">{children}</main>
       <div className="pb-14 md:pb-0"><Footer /></div>
       <GlobalFloatingActions />

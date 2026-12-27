@@ -5,7 +5,7 @@ import { Mic, MicOff } from 'lucide-react'
 import { monitorKaraokeTrack, SIGNAL_BANDS, type SignalState, type SignalFrame } from '@/lib/karaoke-audio-meter'
 import styles from './KaraokeStage.module.css'
 
-const labels: Record<SignalState, string> = { off: 'Mic đang tắt', waiting: 'Đang chờ tín hiệu', receiving: 'Đang nhận âm', silent: 'Chưa thấy tín hiệu', unavailable: 'Không có biểu đồ âm thanh' }
+const labels: Record<SignalState, string> = { off: 'Mic đang tắt', waiting: 'Đang chờ giọng bạn', receiving: 'Đang nhận âm', silent: 'Chưa nghe thấy giọng', unavailable: 'Không có biểu đồ âm thanh' }
 export function MicSignalPanel({ name, track, own, pending, micError, stageRef }: { name: string; track: MediaStreamTrack | null; own: boolean; pending: boolean; micError: string; stageRef: RefObject<HTMLDivElement> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<SignalState>('off')

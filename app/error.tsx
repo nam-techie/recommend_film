@@ -25,7 +25,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
       </p>
       {error.digest && <p className="mt-2 font-mono text-xs text-fg-faint">Mã lỗi: {error.digest}</p>}
       <div className="mt-7 flex flex-wrap justify-center gap-3">
-        <Button onClick={reset} className="h-11 rounded-full bg-accent px-6 font-semibold text-accent-fg hover:bg-accent-strong">
+        <Button onClick={reset} className="h-11 rounded-full bg-accent px-6 font-semibold text-accent-fg hover:bg-accent/85">
           <RotateCcw className="h-4 w-4" aria-hidden /> Thử lại
         </Button>
         <Button asChild variant="outline" className="h-11 rounded-full border-white/20 px-6">

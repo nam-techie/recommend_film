@@ -11,7 +11,7 @@ import { inviteFriendToRoom } from '@/lib/social-api'
 
 function accountLoadError(error: unknown) {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : ''
-  if (code.includes('permission-denied')) return 'Firebase đang từ chối dữ liệu hồ sơ. Hãy cập nhật Database Rules rồi thử lại.'
+  if (code.includes('permission-denied')) return 'Chưa đọc được hồ sơ của bạn. Hãy thử lại sau.'
   if (code.includes('network') || code.includes('unavailable')) return 'Không thể kết nối dữ liệu tài khoản. Hãy kiểm tra mạng rồi thử lại.'
   return 'Không tải được dữ liệu hồ sơ. Thông tin Google tạm thời vẫn được hiển thị.'
 }

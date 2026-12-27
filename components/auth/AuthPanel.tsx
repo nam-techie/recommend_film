@@ -12,7 +12,7 @@ import { FcGoogle } from 'react-icons/fc'
 
 type AuthMode = 'login' | 'register' | 'forgot'
 
-export function AuthPanel({ initialMode = 'login', compact = false, onAuthenticated }: { initialMode?: AuthMode; compact?: boolean; onAuthenticated?: () => void }) {
+export function AuthPanel({ initialMode = 'login', compact = false, reason, onAuthenticated }: { initialMode?: AuthMode; compact?: boolean; reason?: string; onAuthenticated?: () => void }) {
   const { configured, loading: authLoading, registerWithEmail, resetPassword, signInWithEmail, signInWithGoogle } = useAuth()
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const [name, setName] = useState('')
@@ -24,6 +24,8 @@ export function AuthPanel({ initialMode = 'login', compact = false, onAuthentica
   const [capsLock, setCapsLock] = useState(false)
   const [busyAction, setBusyAction] = useState<'google' | 'form' | null>(null)
   const busy = busyAction !== null
+  // In a dialog the page underneath already has its own h1.
+  const Heading = compact ? 'h2' : 'h1'
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -59,11 +61,11 @@ export function AuthPanel({ initialMode = 'login', compact = false, onAuthentica
   const switchMode = (next: AuthMode) => { setMode(next); setError(null); setNotice(null); setPassword(''); setConfirmation('') }
   const onPasswordKey = (event: KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'))
 
-  return <div className={cn('w-full text-fg', !compact && 'rounded-3xl border border-white/10 bg-[#0b0f1a] p-5 shadow-2xl sm:p-8')}>
+  return <div className={cn('w-full text-fg', !compact && 'rounded-3xl border border-white/10 bg-surface-1 p-5 shadow-2xl sm:p-8')}>
     <div className="mb-6 text-center">
       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent-soft"><ShieldCheck className="h-6 w-6" /></div>
-      <h1 className="text-2xl font-bold">{mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản CineMind' : 'Đặt lại mật khẩu'}</h1>
-      <p className="mt-2 text-sm text-fg-secondary">{mode === 'forgot' ? 'Nhập email để nhận hướng dẫn khôi phục.' : 'Lưu phim, đồng bộ lịch sử và kết nối với bạn xem.'}</p>
+      <Heading className="text-title-1">{mode === 'login' ? 'Chào mừng trở lại' : mode === 'register' ? 'Tạo tài khoản CineMind' : 'Đặt lại mật khẩu'}</Heading>
+      <p className="mt-2 text-sm text-fg-secondary">{mode === 'forgot' ? 'Nhập email để nhận hướng dẫn đặt lại.' : reason || 'Lưu phim, xem tiếp đúng chỗ và xem cùng bạn bè.'}</p>
     </div>
 
     {mode !== 'forgot' && <div className="mb-5 grid grid-cols-2 rounded-xl bg-black/35 p-1" role="tablist" aria-label="Phương thức xác thực"><button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => switchMode('login')} className={cn('h-10 rounded-lg text-sm font-medium transition', mode === 'login' ? 'bg-accent-strong text-fg shadow' : 'text-fg-secondary hover:text-fg')}>Đăng nhập</button><button type="button" role="tab" aria-selected={mode === 'register'} onClick={() => switchMode('register')} className={cn('h-10 rounded-lg text-sm font-medium transition', mode === 'register' ? 'bg-accent-strong text-fg shadow' : 'text-fg-secondary hover:text-fg')}>Đăng ký</button></div>}
@@ -79,7 +81,7 @@ export function AuthPanel({ initialMode = 'login', compact = false, onAuthentica
       {mode === 'register' && <><div className="space-y-2"><Label htmlFor="account-confirmation">Xác nhận mật khẩu</Label><Input id="account-confirmation" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} type={showPassword ? 'text' : 'password'} autoComplete="new-password" className="h-12" /></div><div className="grid gap-1.5 text-xs">{passwordChecks.map((item) => <span key={item.label} className={cn('flex items-center gap-2', item.ok ? 'text-ok' : 'text-fg-muted')}><Check className="h-3.5 w-3.5" />{item.label}</span>)}</div><label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs text-fg-secondary"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-0.5 h-4 w-4 accent-accent" /><span>Tôi đồng ý với <Link href="/terms" className="text-accent-soft hover:underline">Điều khoản</Link> và <Link href="/privacy" className="text-accent-soft hover:underline">Chính sách riêng tư</Link>.</span></label></>}
       {error && <p role="alert" className="flex items-start gap-2 rounded-xl border border-bad/30 bg-bad/10 p-3 text-sm text-bad"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-ok/30 bg-ok/10 p-3 text-sm text-ok">{notice}</p>}
-      <Button type="submit" disabled={busy || authLoading || !configured || !email || (mode === 'login' && password.length < 6) || (mode === 'register' && !registerValid)} className="h-12 w-full bg-accent-strong hover:bg-accent">{busyAction === 'form' ? <Loader2 className="h-5 w-5 animate-spin" /> : mode === 'login' ? <><LogIn className="mr-2 h-4 w-4" />Đăng nhập</> : mode === 'register' ? <><UserPlus className="mr-2 h-4 w-4" />Tạo tài khoản</> : <><Mail className="mr-2 h-4 w-4" />Gửi hướng dẫn</>}</Button>
+      <Button type="submit" disabled={busy || authLoading || !configured || !email || (mode === 'login' && password.length < 6) || (mode === 'register' && !registerValid)} className="h-12 w-full">{busyAction === 'form' ? <Loader2 className="h-5 w-5 animate-spin" /> : mode === 'login' ? <><LogIn className="mr-2 h-4 w-4" />Đăng nhập</> : mode === 'register' ? <><UserPlus className="mr-2 h-4 w-4" />Tạo tài khoản</> : <><Mail className="mr-2 h-4 w-4" />Gửi hướng dẫn</>}</Button>
     </form>
   </div>
 }

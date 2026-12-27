@@ -76,9 +76,92 @@
     --danger-foreground: 0 0% 100%;
     --surface: var(--surface-1);
     --text: var(--fg);
-    --border: 227 20% 17%;
-    --input: 227 20% 17%;
+    --border: var(--surface-3);
+    --input: var(--surface-3);
     --ring: var(--accent);
+  }
+
+  /* ------------------------------------------------------------------------
+     Bộ màu của cả trang (Plus 3 bộ, Ultra 6 bộ). Cùng tên với màu rạp 3D.
+     Đặt data-theme lên <html> là đổi cả trang; đặt lên một ô nhỏ thì chỉ ô đó
+     đổi, bảng chọn màu dùng cách này để cho xem trước.
+     tests/site-theme.test.ts tính lại độ tương phản của từng bộ.
+     --------------------------------------------------------------------- */
+  [data-theme='default'] {
+    --bg: 225 33% 5%;
+    --surface-1: 228 26% 8%;
+    --surface-2: 228 22% 12%;
+    --surface-3: 227 20% 17%;
+    --fg-muted: 220 16% 66%;
+    --accent: 292 84% 61%;
+    --accent-strong: 280 76% 53%;
+    --accent-soft: 292 84% 76%;
+    --accent-fg: 0 0% 100%;
+  }
+
+  /* Cổ điển: gỗ nâu, đèn đồng */
+  [data-theme='classic'] {
+    --bg: 18 28% 5%;
+    --surface-1: 16 24% 8%;
+    --surface-2: 15 21% 12%;
+    --surface-3: 15 19% 18%;
+    --fg-muted: 30 14% 67%;
+    --accent: 37 68% 57%;
+    --accent-strong: 26 62% 38%;
+    --accent-soft: 40 82% 74%;
+    --accent-fg: 22 50% 7%;
+  }
+
+  /* Đêm xanh: xanh mực, ánh lạnh */
+  [data-theme='midnight'] {
+    --bg: 219 52% 6%;
+    --surface-1: 218 42% 9%;
+    --surface-2: 217 37% 14%;
+    --surface-3: 216 32% 20%;
+    --fg-muted: 215 20% 69%;
+    --accent: 211 94% 65%;
+    --accent-strong: 221 76% 50%;
+    --accent-soft: 208 98% 80%;
+    --accent-fg: 220 70% 7%;
+  }
+
+  /* Neon: tím than, xanh ngọc */
+  [data-theme='neon'] {
+    --bg: 270 42% 6%;
+    --surface-1: 267 34% 9%;
+    --surface-2: 265 30% 14%;
+    --surface-3: 263 27% 20%;
+    --fg-muted: 264 16% 70%;
+    --accent: 171 82% 48%;
+    --accent-strong: 266 68% 55%;
+    --accent-soft: 169 84% 70%;
+    --accent-fg: 175 70% 6%;
+  }
+
+  /* Thiên hà: tím xanh đêm */
+  [data-theme='galaxy'] {
+    --bg: 238 46% 7%;
+    --surface-1: 239 36% 10%;
+    --surface-2: 239 31% 15%;
+    --surface-3: 239 27% 22%;
+    --fg-muted: 236 20% 72%;
+    --accent: 249 92% 76%;
+    --accent-strong: 249 62% 54%;
+    --accent-soft: 248 96% 85%;
+    --accent-fg: 244 60% 9%;
+  }
+
+  /* Retro: nâu đất, xanh olive */
+  [data-theme='retro'] {
+    --bg: 40 26% 5%;
+    --surface-1: 39 21% 8%;
+    --surface-2: 38 18% 12%;
+    --surface-3: 37 16% 18%;
+    --fg-muted: 42 13% 67%;
+    --accent: 74 50% 54%;
+    --accent-strong: 84 44% 30%;
+    --accent-soft: 72 62% 73%;
+    --accent-fg: 78 60% 6%;
   }
 }
 
@@ -89,6 +172,8 @@
 
   html {
     scroll-behavior: smooth;
+    /* Ô tích, thanh trượt của trình duyệt theo màu của trang. */
+    accent-color: hsl(var(--accent));
   }
 
   body {
@@ -181,11 +266,24 @@
    Components
    ========================================================================= */
 
+/* Khung nội dung duy nhất: header, footer và mọi trang cùng một mép trái. */
+.page-shell {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1600px;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) { .page-shell { padding-inline: 1.5rem; } }
+@media (min-width: 1024px) { .page-shell { padding-inline: 2rem; } }
+
 /* --- Hero ---------------------------------------------------------------- */
 .hero-shell {
   position: relative;
+  /* Lưới một ô để phần chữ cao bằng banner; height:100% không ăn theo min-height. */
+  display: grid;
   width: 100%;
-  min-height: 470px;
+  min-height: 600px;
   overflow: hidden;
   background: hsl(var(--bg));
 }
@@ -213,9 +311,9 @@
   opacity: 1;
 }
 
-/* Trên thiết bị cảm ứng không có hover → luôn hiện, nếu không sẽ không bấm được. */
+/* Trên thiết bị cảm ứng thì vuốt; mũi tên chỉ che mất chữ. */
 @media (hover: none) {
-  .hero-arrow { opacity: 1; }
+  .hero-arrow { display: none; }
 }
 
 @keyframes heroFade {
@@ -228,9 +326,7 @@
 }
 
 /* --- Movie rail ----------------------------------------------------------
-   Mobile: cuộn ngang có snap.
-   Desktop: 6 cột × 2 hàng khít (data cấp 12 phim/section nên không còn hàng lẻ,
-   và không còn display:none cho item 9-10 như trước — trước đó vẫn tải ảnh rồi ẩn).
+   Một hàng cuộn ngang, có ba cỡ thẻ: poster, ảnh ngang (wide) và Top 10 (ranked).
    ------------------------------------------------------------------------ */
 .movie-rail {
   display: grid;
@@ -246,10 +342,15 @@
 
 .movie-rail::-webkit-scrollbar { display: none; }
 .movie-rail > * { scroll-snap-align: start; }
+.movie-rail-wide { grid-auto-columns: 76vw; }
+.movie-rail-ranked { grid-auto-columns: 54vw; }
+.movie-rail.movie-rail-cast { grid-auto-columns: 7rem; }
 
 @media (min-width: 640px) {
-  .hero-shell { min-height: 560px; }
+  .hero-shell { min-height: 620px; }
   .movie-rail { grid-auto-columns: minmax(160px, 29vw); }
+  .movie-rail-wide { grid-auto-columns: 42vw; }
+  .movie-rail-ranked { grid-auto-columns: 32vw; }
 }
 
 @media (min-width: 1024px) {
@@ -259,11 +360,13 @@
   }
 
   .movie-rail { grid-auto-columns: calc((100% - 5rem) / 6); gap: 1rem; }
+  .movie-rail-wide { grid-auto-columns: calc((100% - 2rem) / 3); }
   .movie-rail-ranked { grid-auto-columns: calc((100% - 3rem) / 4); }
 }
 
 @media (min-width: 1440px) {
   .movie-rail { grid-auto-columns: calc((100% - 6rem) / 7); }
+  .movie-rail-wide { grid-auto-columns: calc((100% - 3rem) / 4); }
   .movie-rail-ranked { grid-auto-columns: calc((100% - 4rem) / 5); }
 }
 
@@ -292,18 +395,27 @@
 
 .rank-number {
   flex: none;
-  /* Fixed column so every poster in the rail keeps the same size, "10" included. */
-  width: 1.05em;
-  text-align: right;
-  letter-spacing: -0.12em;
-  padding-right: 0.08em;
-  padding-bottom: 2.5rem;
   font-family: var(--font-display), system-ui, sans-serif;
-  font-size: clamp(3.5rem, 5.5vw, 6rem);
+  font-size: 3.25rem;
   font-weight: 900;
-  line-height: 0.8;
-  color: hsl(var(--bg));
-  -webkit-text-stroke: 2px hsl(var(--fg-muted));
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  color: transparent;
+  background: linear-gradient(180deg, hsl(var(--fg)) 15%, hsl(var(--accent)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* Chỗ cho nét cuối: chữ tô nền bị cắt đúng ở mép hộp. */
+  padding-right: 0.06em;
+}
+
+/* Cao vừa phần màn hình còn trống dưới header, nên bấm xem là thấy trọn khung phim cùng tên phim. */
+.player-stage {
+  margin-inline: auto;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .player-stage { width: min(100%, calc((100dvh - 11rem) * 16 / 9)); }
 }
 
 /* Chỉ hoãn render các section nằm sâu dưới trang. Áp cho mọi section như trước
@@ -356,6 +468,9 @@
 }
 
 /* --- Buttons ------------------------------------------------------------- */
+/* Nền accent-strong luôn tối, nên chữ trên nó luôn trắng dù bộ màu nào. */
+.bg-accent-strong:not(:hover) { color: #fff; }
+
 .btn-shine {
   position: relative;
   isolation: isolate;
@@ -408,6 +523,77 @@
 }
 
 .liquid-glass-refract { backdrop-filter: url(#liquid-glass) blur(2px) saturate(1.8); }
+
+/* --- Vé mời --------------------------------------------------------------
+   Hai mảnh giấy nối bằng đường răng cưa. Nhận xong thì cuống vé rời ra. */
+.gift-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  filter: drop-shadow(0 24px 40px rgb(0 0 0 / 0.5));
+}
+
+.gift-ticket-main {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: 1rem 1rem 0 0;
+  background: hsl(var(--surface-2));
+}
+
+.gift-ticket-stub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-top: 2px dashed hsl(var(--bg));
+  border-radius: 0 0 1rem 1rem;
+  background: hsl(var(--surface-2));
+  transition: transform 600ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+/* Hai nửa lỗ tròn ở hai đầu đường xé, cùng màu nền trang. */
+.gift-ticket-stub::before,
+.gift-ticket-stub::after {
+  content: '';
+  position: absolute;
+  top: -0.75rem;
+  left: -0.75rem;
+  height: 1.5rem;
+  width: 1.5rem;
+  border-radius: 999px;
+  background: hsl(var(--bg));
+}
+
+.gift-ticket-stub::after { left: auto; right: -0.75rem; }
+
+.gift-ticket-bars {
+  flex: 1;
+  height: 2.5rem;
+  opacity: 0.75;
+  background: repeating-linear-gradient(90deg, hsl(var(--fg)) 0 2px, transparent 2px 5px, hsl(var(--fg)) 5px 6px, transparent 6px 11px);
+}
+
+.gift-ticket[data-torn='true'] .gift-ticket-stub { transform: translateY(0.9rem) rotate(1.6deg); }
+
+@media (min-width: 640px) {
+  .gift-ticket { grid-template-columns: minmax(0, 1fr) 9.5rem; }
+  .gift-ticket-main { border-radius: 1rem 0 0 1rem; }
+
+  .gift-ticket-stub {
+    flex-direction: column;
+    justify-content: center;
+    border-top: 0;
+    border-left: 2px dashed hsl(var(--bg));
+    border-radius: 0 1rem 1rem 0;
+  }
+
+  .gift-ticket-stub::before { top: -0.75rem; left: -0.8rem; }
+  .gift-ticket-stub::after { top: auto; bottom: -0.75rem; left: -0.8rem; right: auto; }
+  .gift-ticket-bars { flex: 1; width: 3.25rem; background: repeating-linear-gradient(0deg, hsl(var(--fg)) 0 2px, transparent 2px 5px, hsl(var(--fg)) 5px 6px, transparent 6px 11px); }
+  .gift-ticket[data-torn='true'] .gift-ticket-stub { transform: translateX(0.9rem) rotate(2.5deg); }
+}
 
 /* --- Skeleton ------------------------------------------------------------ */
 @keyframes skeletonPulse {

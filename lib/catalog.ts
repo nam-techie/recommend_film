@@ -19,9 +19,12 @@ function one(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] || '' : value || ''
 }
 
-const allowedTypes = new Set(['all', 'phim-le', 'phim-bo', 'hoat-hinh', 'tv-shows'])
+export const CATALOG_TYPES: Record<string, string> = { 'phim-le': 'Phim lẻ', 'phim-bo': 'Phim bộ', 'phim-chieu-rap': 'Phim chiếu rạp', 'hoat-hinh': 'Hoạt hình', 'tv-shows': 'Chương trình TV' }
+
+const allowedTypes = new Set(['all', ...Object.keys(CATALOG_TYPES)])
 const allowedLanguages = new Set(['all', 'vietsub', 'thuyet-minh', 'long-tieng'])
-const allowedSortFields = new Set(['modified.time', 'year', '_id', 'name'])
+// The provider silently ignores any other field.
+const allowedSortFields = new Set(['modified.time', 'year', '_id'])
 const safeSlug = (value: string) => value === 'all' || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
 const allowedYear = (value: string) => value === 'all' || /^(19|20)\d{2}$/.test(value)
 

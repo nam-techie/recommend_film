@@ -14,17 +14,17 @@ import { cn } from '@/lib/utils'
 function resultNotice(friendName: string, result: WatchPartyInviteResult) {
   if (result.emailStatus === 'sent') return { tone: 'success' as const, text: `Đã gửi thông báo trên web và email cho ${friendName}.` }
   if (result.emailStatus === 'failed') {
-    const detail = result.emailReason === 'firebase_admin' ? 'Firebase Admin chưa sẵn sàng' : 'dịch vụ email chưa gửi được'
+    const detail = 'dịch vụ email chưa gửi được'
     return { tone: 'warning' as const, text: `Thông báo trên web đã gửi; email chưa gửi (${detail}).` }
   }
   const details: Record<NonNullable<WatchPartyInviteResult['emailReason']>, string> = {
-    not_configured: 'dịch vụ email chưa được cấu hình trên Render',
+    not_configured: 'trang chưa bật gửi email',
     disabled: 'người nhận đã tắt thông báo email',
     no_email: 'tài khoản người nhận không có email',
     unverified: 'email người nhận chưa được xác minh',
-    firebase_admin: 'Firebase Admin chưa sẵn sàng',
+    firebase_admin: 'dịch vụ email chưa gửi được',
     email_api_error: 'dịch vụ email chưa gửi được',
-    smtp_error: 'Gmail SMTP chưa gửi được',
+    smtp_error: 'dịch vụ email chưa gửi được',
   }
   return { tone: 'warning' as const, text: `Thông báo trên web đã gửi; không gửi email vì ${result.emailReason ? details[result.emailReason] : 'email không khả dụng'}.` }
 }
@@ -68,7 +68,7 @@ export function WatchPartyFriendInviteDialog({
   }
 
   return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 px-3 py-5 backdrop-blur-lg" role="dialog" aria-modal="true" aria-labelledby="invite-friends-title" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <div className="flex max-h-[calc(100dvh-2.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#111522] shadow-2xl">
+    <div className="flex max-h-[calc(100dvh-2.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-surface-1 shadow-2xl">
       <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
         <div><h2 id="invite-friends-title" className="text-lg font-semibold">Mời bạn bè xem chung</h2><p className="mt-1 text-sm text-fg-secondary">Tìm trong danh sách bạn bè hoặc kết bạn ngay tại đây. Phòng: {roomId}.</p></div>
         <Button size="icon" variant="ghost" aria-label="Đóng" onClick={onClose} className="shrink-0"><X className="h-4 w-4" /></Button>
@@ -77,7 +77,7 @@ export function WatchPartyFriendInviteDialog({
       <div className="overflow-y-auto p-4 sm:p-5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm bạn theo tên hoặc @username" className="pl-10" autoFocus />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm bạn theo tên" className="pl-10" autoFocus />
         </div>
 
         <div className="mt-4 max-h-64 space-y-2 overflow-y-auto pr-1">

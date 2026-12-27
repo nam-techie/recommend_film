@@ -30,7 +30,7 @@ export function useCinemaTheme(socketRef: RefObject<Socket | null>, roomId: stri
         syncing = false
         if (!active) return
         if (!timeout && result?.ok && result.snapshot) apply(result.snapshot)
-        else if (current.current === previous) { setSnapshot(null); setError('Chưa xác minh được theme của phòng; đang dùng Default. Hãy tải lại theme.') }
+        else if (current.current === previous) { setSnapshot(null); setError('Chưa tải được màu rạp nên đang dùng màu mặc định. Hãy tải lại.') }
       })
     }
     const onTheme = (value: CinemaThemeSnapshot) => { if (active) apply(value) }

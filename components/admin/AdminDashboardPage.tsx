@@ -139,7 +139,7 @@ export function AdminLogin() {
       </div>
     </div>
 
-    <div className="relative mx-auto grid min-h-screen w-full max-w-shell lg:grid-cols-[1.1fr_0.9fr]">
+    <div className="relative mx-auto grid grid-cols-1 min-h-screen w-full max-w-shell lg:grid-cols-[1.1fr_0.9fr]">
       <section className="hidden flex-col justify-between p-12 lg:flex xl:p-16">
         <Link href="/" className="inline-flex w-fit items-center gap-3" aria-label="Về trang chủ CineMind">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-fg shadow-accent"><Clapperboard className="h-5 w-5" /></span>
@@ -171,12 +171,12 @@ export function AdminLogin() {
             <div className="space-y-2"><Label htmlFor="admin-password">Mật khẩu</Label><div className="relative"><LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" /><Input id="admin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Nhập mật khẩu" className="h-12 border-white/10 bg-black/20 px-10" /><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted hover:bg-white/5 hover:text-fg">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
             {!loading && !configured && <p role="alert" className="rounded-xl border border-bad/25 bg-bad/10 p-3 text-sm text-bad">Firebase Authentication chưa được cấu hình.</p>}
             {error && <p role="alert" className="rounded-xl border border-bad/25 bg-bad/10 p-3 text-sm text-bad">{error}</p>}
-            <Button type="submit" disabled={busy || loading || !configured || !email || password.length < 6} className="h-12 w-full bg-accent-strong font-semibold hover:bg-accent">{busy || loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><ShieldCheck className="h-4 w-4" />Vào dashboard</>}</Button>
+            <Button type="submit" disabled={busy || loading || !configured || !email || password.length < 6} className="h-12 w-full font-semibold">{busy || loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><ShieldCheck className="h-4 w-4" />Vào dashboard</>}</Button>
           </form> : <form onSubmit={(event) => void submitMfa(event)} className="space-y-5">
             <div className="rounded-xl border border-accent/25 bg-accent/10 p-4 text-sm leading-6 text-fg-secondary">Mở Google Authenticator và nhập mã 6 số đang hiển thị cho CineMind Admin.</div>
             <div className="space-y-2"><Label htmlFor="admin-mfa-code">Mã xác thực</Label><Input id="admin-mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} className="h-14 text-center font-mono text-2xl tracking-[0.35em]" autoFocus /></div>
             {error && <p role="alert" className="rounded-xl border border-bad/25 bg-bad/10 p-3 text-sm text-bad">{error}</p>}
-            <Button type="submit" disabled={busy || mfaCode.length !== 6} className="h-12 w-full bg-accent-strong font-semibold hover:bg-accent">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <><ShieldCheck className="h-4 w-4" />Xác minh và vào dashboard</>}</Button>
+            <Button type="submit" disabled={busy || mfaCode.length !== 6} className="h-12 w-full font-semibold">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <><ShieldCheck className="h-4 w-4" />Xác minh và vào dashboard</>}</Button>
             <Button type="button" variant="ghost" className="w-full" onClick={() => { setMfaResolver(null); setMfaCode(''); setError(null) }}>Quay lại đăng nhập</Button>
           </form>}
           <p className="mt-8 flex items-center gap-2 text-xs leading-5 text-fg-muted"><LockKeyhole className="h-3.5 w-3.5 shrink-0" />CineMind không lưu mật khẩu quản trị trong mã nguồn.</p>
@@ -286,7 +286,7 @@ function DashboardContent({ data, live }: { data: AdminDashboardSnapshot; live: 
 
       <div className="mt-5"><p className="mb-2 text-xs text-fg-muted">Nguồn dữ liệu xem phim</p><DataSourceIndicator state={data.sources.views === 'live' ? 'real' : data.sources.views === 'unavailable' ? 'unavailable' : 'empty'} since={data.analyticsSince} /></div>
       <p role="status" className="mt-3 text-xs text-fg-muted">Trực tuyến tự cập nhật mỗi phút. {live.error ? 'Tạm mất kết nối cập nhật.' : live.data ? `Lần cuối ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : 'Đang kết nối…'} Tính cả tài khoản admin, mỗi tài khoản một lần.</p>
-      <div className="mt-5 grid gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-5 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Doanh thu hôm nay" value={formatCurrency(data.metrics.revenueToday)} detail={`Tháng này ${formatCurrency(data.metrics.revenueMonth)}`} icon={CircleDollarSign} source={data.sources.revenue} accent />
         <MetricCard label="Tổng người dùng" value={formatNumber.format(data.metrics.totalUsers)} detail="Mặc định CinePass khi chưa có gói" icon={Users} source={data.sources.users} />
         <MetricCard label="Qualified views" value={formatNumber.format(data.metrics.totalViews)} detail="Tối thiểu 30 giây active playback" icon={Eye} source={data.sources.views} />
@@ -301,7 +301,7 @@ function DashboardContent({ data, live }: { data: AdminDashboardSnapshot; live: 
         <MetricCard label="Thanh toán thành công" value={`${successRate.toFixed(1)}%`} detail={`${data.payments.failed} giao dịch thất bại`} icon={WalletCards} source={data.sources.payments} />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.75fr)]">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.75fr)]">
         <section className="min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-surface-1 p-5 shadow-card sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold">Xu hướng doanh thu</p><p className="mt-1 text-xs text-fg-muted">7 ngày gần nhất · VND</p></div><SourceBadge source={data.sources.revenue} /></div>
           <div className="overflow-x-auto"><RevenueChart items={data.revenueSeries} /></div>
@@ -309,7 +309,7 @@ function DashboardContent({ data, live }: { data: AdminDashboardSnapshot; live: 
         <MembershipDonut data={data.memberships} source={data.sources.users} />
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)_minmax(280px,0.8fr)]">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)_minmax(280px,0.8fr)]">
         <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-surface-1 shadow-card">
           <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4"><div><p className="text-sm font-semibold">Phim nổi bật</p><p className="mt-1 text-xs text-fg-muted">Xếp theo lượt xem</p></div><SourceBadge source={data.sources.views} /></div>
           {data.popularMovies.length ? <div className="divide-y divide-white/[0.06]">{data.popularMovies.map((movie, index) => <Link href={`/admin/analytics?movie=${encodeURIComponent(movie.slug)}`} key={movie.slug} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-4 hover:bg-white/[0.035]"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-2 text-xs font-bold tabular-nums text-fg-muted">{String(index + 1).padStart(2, '0')}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{movie.title}</p><p className="mt-1 text-xs text-fg-muted">{movie.genre} · {movie.watchHours} giờ xem</p></div><div className="text-right"><p className="text-sm font-semibold tabular-nums">{formatNumber.format(movie.qualifiedViews)}</p><p className="text-xs text-fg-muted">{movie.completionRate}% hoàn thành</p></div></Link>)}</div> : <EmptyDataNotice />}
@@ -328,8 +328,8 @@ function DashboardContent({ data, live }: { data: AdminDashboardSnapshot; live: 
         </section>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.45fr)]">
-        <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-surface-1 shadow-card"><div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4"><div><p className="text-sm font-semibold">Sức khỏe hệ thống</p><p className="mt-1 text-xs text-fg-muted">Kiểm tra các dịch vụ cốt lõi</p></div><HeartHandshake className="h-5 w-5 text-fg-muted" /></div><div className="divide-y divide-white/[0.06]">{data.health.map((item) => <div key={item.name} className="grid gap-2 px-5 py-4 sm:grid-cols-[minmax(180px,0.55fr)_minmax(0,1fr)_auto] sm:items-center"><p className="text-sm font-semibold">{item.name}</p><p className="text-xs leading-5 text-fg-muted">{item.detail}</p><HealthStatus status={item.status} /></div>)}</div></section>
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.45fr)]">
+        <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-surface-1 shadow-card"><div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4"><div><p className="text-sm font-semibold">Sức khỏe hệ thống</p><p className="mt-1 text-xs text-fg-muted">Kiểm tra các dịch vụ cốt lõi</p></div><HeartHandshake className="h-5 w-5 text-fg-muted" /></div><div className="divide-y divide-white/[0.06]">{data.health.map((item) => <div key={item.name} className="grid grid-cols-1 gap-2 px-5 py-4 sm:grid-cols-[minmax(180px,0.55fr)_minmax(0,1fr)_auto] sm:items-center"><p className="text-sm font-semibold">{item.name}</p><p className="text-xs leading-5 text-fg-muted">{item.detail}</p><HealthStatus status={item.status} /></div>)}</div></section>
         <aside className="rounded-xl border border-warn/20 bg-warn/[0.06] p-5"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-warn/10 text-warn"><ShieldAlert className="h-5 w-5" /></span><div><p className="text-sm font-semibold">Ghi chú dữ liệu</p><p className="text-xs text-fg-muted">Trước khi vận hành thật</p></div></div><ul className="mt-5 space-y-3">{data.notices.map((notice) => <li key={notice} className="flex gap-2 text-xs leading-5 text-fg-secondary"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-warn" />{notice}</li>)}</ul></aside>
       </div>
     </div>
@@ -337,7 +337,7 @@ function DashboardContent({ data, live }: { data: AdminDashboardSnapshot; live: 
 }
 
 export function AccessDenied({ message, onLogout }: { message: string; onLogout: () => void }) {
-  return <div className="flex min-h-screen items-center justify-center bg-bg px-4"><div className="w-full max-w-md rounded-xl border border-bad/25 bg-surface-1 p-7 text-center shadow-raised"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-bad/10 text-bad"><ShieldAlert className="h-7 w-7" /></span><h1 className="mt-5 text-title-2">Không có quyền truy cập</h1><p className="mt-3 text-sm leading-6 text-fg-secondary">{message}</p><div className="mt-6 flex flex-col gap-2 sm:flex-row"><Button asChild variant="outline" className="h-11 flex-1"><Link href="/">Về trang phim</Link></Button><Button onClick={onLogout} className="h-11 flex-1 bg-accent-strong hover:bg-accent">Đăng nhập tài khoản khác</Button></div></div></div>
+  return <div className="flex min-h-screen items-center justify-center bg-bg px-4"><div className="w-full max-w-md rounded-xl border border-bad/25 bg-surface-1 p-7 text-center shadow-raised"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-bad/10 text-bad"><ShieldAlert className="h-7 w-7" /></span><h1 className="mt-5 text-title-2">Không có quyền truy cập</h1><p className="mt-3 text-sm leading-6 text-fg-secondary">{message}</p><div className="mt-6 flex flex-col gap-2 sm:flex-row"><Button asChild variant="outline" className="h-11 flex-1"><Link href="/">Về trang phim</Link></Button><Button onClick={onLogout} className="h-11 flex-1">Đăng nhập tài khoản khác</Button></div></div></div>
 }
 
 export function AdminDashboardPage() {
@@ -373,7 +373,7 @@ export function AdminDashboardPage() {
   if (!user) return <AdminLogin />
   if (denied) return <AccessDenied message={error || 'Tài khoản không có quyền quản trị.'} onLogout={handleLogout} />
   if (!data && loading) return <div className="flex min-h-screen items-center justify-center bg-bg"><div className="text-center"><Loader2 className="mx-auto h-7 w-7 animate-spin text-accent" /><p className="mt-3 text-sm text-fg-secondary">Đang dựng dashboard...</p></div></div>
-  if (!data) return <div className="flex min-h-screen items-center justify-center bg-bg px-4"><div className="w-full max-w-md rounded-xl border border-warn/25 bg-surface-1 p-7 text-center"><ShieldAlert className="mx-auto h-8 w-8 text-warn" /><h1 className="mt-4 text-title-2">Chưa tải được dashboard</h1><p className="mt-3 text-sm text-fg-secondary">{error || 'Đã xảy ra lỗi không xác định.'}</p><div className="mt-6 flex gap-2"><Button variant="outline" onClick={handleLogout} className="flex-1">Đăng xuất</Button><Button onClick={() => void load()} className="flex-1 bg-accent-strong hover:bg-accent">Thử lại</Button></div></div></div>
+  if (!data) return <div className="flex min-h-screen items-center justify-center bg-bg px-4"><div className="w-full max-w-md rounded-xl border border-warn/25 bg-surface-1 p-7 text-center"><ShieldAlert className="mx-auto h-8 w-8 text-warn" /><h1 className="mt-4 text-title-2">Chưa tải được dashboard</h1><p className="mt-3 text-sm text-fg-secondary">{error || 'Đã xảy ra lỗi không xác định.'}</p><div className="mt-6 flex gap-2"><Button variant="outline" onClick={handleLogout} className="flex-1">Đăng xuất</Button><Button onClick={() => void load()} className="flex-1">Thử lại</Button></div></div></div>
 
   return <AdminShell viewer={data.viewer} refreshedAt={refreshedAt} refreshing={loading} onRefresh={() => void load()} onLogout={handleLogout}><DashboardContent data={data} live={live} /></AdminShell>
 }

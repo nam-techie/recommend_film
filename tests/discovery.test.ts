@@ -38,7 +38,7 @@ describe('explainable discovery parsing and ranking', () => {
   it('does not call a genre a proven plot twist and emits no duplicate lanes', () => {
     const result = rankDiscoveryCandidates([movie('film'), movie('film')], parseDiscoveryPrompt('Viễn tưởng, plot twist'), taste())
     expect(result).toHaveLength(1)
-    expect(result[0].missing).toContain('Chưa xác minh: Bất ngờ / plot twist')
+    expect(result[0].missing).toContain('Chưa chắc: Bất ngờ / plot twist')
     expect(result[0].reasons.join(' ')).not.toContain('Mô tả có tín hiệu')
   })
 })

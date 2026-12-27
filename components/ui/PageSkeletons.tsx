@@ -44,7 +44,7 @@ export function HeroSkeleton() {
 
 export function CatalogSkeleton() {
   return (
-    <div className="mx-auto max-w-shell space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="page-shell space-y-6 py-8 lg:py-12">
       <div className="skeleton h-9 w-64 rounded-md" />
       <div className="flex flex-wrap gap-2">
         {Array.from({ length: 5 }).map((_, index) => (

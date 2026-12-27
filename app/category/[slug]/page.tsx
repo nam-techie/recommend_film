@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         title: `${category.name} - CineMind`,
         description: category.description,
         type: 'website',
-        url: `https://moviewiser.com/category/${slug}`,
+        url: `/category/${slug}`,
         siteName: 'CineMind',
         images: [
           {
@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         images: ['/og-category-default.jpg']
       },
       alternates: {
-        canonical: `https://moviewiser.com/category/${slug}`
+        canonical: `/category/${slug}`
       },
       robots: {
         index: true,

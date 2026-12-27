@@ -104,7 +104,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
       player.current = new api.Player(el, { width: '100%', height: '100%', playerVars: { playsinline: 1, origin: location.origin }, events: {
         onReady: () => { lastSong.current = ''; setReady(true) },
         onAutoplayBlocked: () => setError('Trình duyệt chặn phát. Bấm Bật âm thanh hoặc Play trong YouTube.'),
-        onError: () => { setError('Video không phát được. Host hãy chọn bài khác.'); report('error') },
+        onError: () => { setError('Video không phát được. Chủ phòng hãy chọn bài khác.'); report('error') },
         onStateChange: (e: { data: number }) => { if (e.data === 3) { stats.current.buffering++; settledUntil.current = Date.now() + 5000 } report(playerState(e.data)) }
       } })
     })
@@ -130,7 +130,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
         const stable = p.playback.isPlaying && yt.getPlayerState() === 1 && Date.now() > settledUntil.current
         if (Math.abs(drift) >= .75 && Date.now() - lastSeek.current >= 5000) { yt.seekTo(target, true); lastSeek.current = Date.now(); settledUntil.current = Date.now() + 5000; stats.current.corrections++ }
         stats.current.samples.push({ at: Date.now(), driftMs: drift * 1000, offsetMs: delay, rttMs: clocks.current.rtt, reportAgeMs: Date.now() + clocks.current.offset - p.lastReportAt, stable, performanceId: p.performanceId }); if (stats.current.samples.length > 1800) stats.current.samples.shift()
-        setDiagnostic(`Lệch player: ${Math.round(drift * 1000)} ms · RTT: ${clocks.current.rtt} ms`)
+        setDiagnostic(`Lệch video: ${Math.round(drift * 1000)} ms · RTT: ${clocks.current.rtt} ms`)
       } else { if (p.state !== 'playing') yt.pauseVideo(); report() }
     }, 1000); return () => clearInterval(timer)
   // eslint-disable-next-line react-hooks/exhaustive-deps

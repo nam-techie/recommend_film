@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     title: 'Phim Bộ - CineMind',
     description: 'Xem phim bộ chất lượng cao với phụ đề tiếng Việt. Cập nhật tập mới liên tục.',
     type: 'website',
-    url: 'https://moviewiser.com/tv-series',
+    url: '/tv-series',
     siteName: 'CineMind'
   },
   twitter: {
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     description: 'Xem phim bộ chất lượng cao với phụ đề tiếng Việt. Cập nhật tập mới liên tục.',
   },
   alternates: {
-    canonical: 'https://moviewiser.com/tv-series'
+    canonical: '/tv-series'
   }
 }
 
@@ -43,5 +43,5 @@ export default async function TvSeries({ searchParams }: { searchParams: Record<
   ])
   const items = response.data?.items || []
   const pagination = response.data?.params?.pagination
-  return <CatalogPage title="Phim bộ" description="Series mới từ Hàn Quốc, Trung Quốc, Âu Mỹ và nhiều quốc gia khác." movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} countries={countries} />
+  return <CatalogPage title="Phim bộ" movies={items} query={query} totalItems={pagination?.totalItems || items.length} totalPages={pagination?.totalPages || 1} genres={genres} countries={countries} />
 }

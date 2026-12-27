@@ -153,26 +153,26 @@ export function rankDiscoveryCandidates(candidates: Movie[], intent: DiscoveryIn
       const overlap = movieGenres(input.reference).filter(genre => genres.includes(genre))
       if (!overlap.length) return []
       score += Math.min(3, overlap.length)
-      reasons.push('Có thể loại chung với ' + input.reference.name + '; chưa xác nhận tương đồng cốt truyện')
+      reasons.push('Cùng thể loại với ' + input.reference.name + '')
     }
-    if (intent.genres.length) { score += 4; reasons.push('Khớp thể loại đã yêu cầu') }
-    if (intent.runtime) { score += 3; reasons.push('Thời lượng nguồn: ' + minutes + ' phút') }
-    if (intent.year) reasons.push('Năm phát hành khớp yêu cầu: ' + movie.year)
-    if (intent.excludeRecent) reasons.push('Không có lượt xem hợp lệ được ghi nhận trong 30 ngày gần đây')
+    if (intent.genres.length) { score += 4; reasons.push('Đúng thể loại bạn muốn') }
+    if (intent.runtime) { score += 3; reasons.push('Dài ' + minutes + ' phút') }
+    if (intent.year) reasons.push('Đúng năm: ' + movie.year)
+    if (intent.excludeRecent) reasons.push('Bạn chưa xem trong 30 ngày qua')
     const synopsis = foldDiscoveryText((movie.content || '').replace(/<[^>]*>/g, ' ').slice(0, 12000))
     for (const key of intent.signals) {
       const signal = DISCOVERY_SIGNALS[key]
-      if (signal.evidence.some(term => has(synopsis, term))) { score += 2; reasons.push('Mô tả có tín hiệu gần với “' + signal.label + '”') }
-      else missing.push('Chưa xác minh: ' + signal.label)
+      if (signal.evidence.some(term => has(synopsis, term))) { score += 2; reasons.push('Nội dung gần với “' + signal.label + '”') }
+      else missing.push('Chưa chắc: ' + signal.label)
     }
     const contextTerms = intent.context === 'friends' ? ['nhom ban', 'tinh ban', 'friends'] : intent.context === 'family' ? ['gia dinh', 'family'] : intent.context === 'couple' ? ['tinh yeu', 'love', 'romance'] : []
-    if (contextTerms.some(term => has(synopsis, term))) { score += 1; reasons.push('Mô tả nhắc chủ đề liên quan bối cảnh xem') }
+    if (contextTerms.some(term => has(synopsis, term))) { score += 1; reasons.push('Hợp để xem cùng nhau') }
     if (input.personalized) {
       for (const genre of movie.category || []) {
         const key = foldDiscoveryText(genre.name)
         taste += Math.max(0, Math.min(1, affinity.get(key) || 0)) + (favorites.has(key) ? 1 : 0) + (input.advanced ? Math.max(0, Math.min(1, recent.get(key) || 0)) : 0)
       }
-      if (taste > 0) { score += Math.min(3, taste); reasons.push('Gần thể loại yêu thích hoặc lịch sử được phép dùng') }
+      if (taste > 0) { score += Math.min(3, taste); reasons.push('Gần với gu phim của bạn') }
     }
     const rating = movie.tmdb?.vote_average, votes = movie.tmdb?.vote_count
     const rated = typeof rating === 'number' && Number.isFinite(rating) && rating >= 0 && rating <= 10 && typeof votes === 'number' && Number.isFinite(votes) && votes >= 20
@@ -182,7 +182,7 @@ export function rankDiscoveryCandidates(candidates: Movie[], intent: DiscoveryIn
       if (foldDiscoveryText(movie.name).includes(keyword) || foldDiscoveryText(movie.origin_name || '').includes(keyword)) { score += 6; reasons.push('Tên phim khớp từ khóa') }
       else return []
     }
-    if (!reasons.length) reasons.push('Ứng viên từ nguồn catalog; chưa có tín hiệu đủ mạnh để khẳng định hợp gu')
+    if (!reasons.length) reasons.push('Phim mới trong kho, chưa chắc hợp gu bạn')
     return [{ movie, genres, reasons, missing, score, taste, gem: rated && rating! >= 7 && votes! <= 500 }]
   }).sort((a, b) => b.score - a.score || a.movie.slug.localeCompare(b.movie.slug))
   const first = ranked[0]

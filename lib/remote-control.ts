@@ -21,5 +21,5 @@ export const remoteMessage = (code?: string) => ({
   FULLSCREEN_REQUIRES_SCREEN: 'Trình duyệt yêu cầu bật toàn màn hình trực tiếp trên màn hình xem.',
   VOLUME_UNAVAILABLE: 'Thiết bị xem không hỗ trợ đổi âm lượng từ trình duyệt. Dùng nút âm lượng trên thiết bị.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Chờ một chút rồi thử lại.', BUSY: 'Màn hình đang xử lý lệnh trước.',
-  PLAN_CHECK_FAILED: 'Chưa xác minh được quyền. Chờ kết nối ổn định rồi thử lại.',
+  PLAN_CHECK_FAILED: 'Mạng đang chập chờn. Hãy thử lại sau giây lát.',
 } as Record<string,string>)[code || ''] || 'Chưa thực hiện được lệnh. Hãy cập nhật trạng thái rồi thử lại.'

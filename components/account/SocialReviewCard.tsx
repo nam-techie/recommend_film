@@ -28,7 +28,7 @@ export function SocialReviewCard({ review, actor, onReviewDeleted }: { review: S
   useEffect(() => {
     if (!database) return
     const offLikes = onValue(ref(database, `reviewLikes/${review.movieSlug}/${review.authorUid}`), (snapshot) => setLikes(snapshot.val() || {}), () => setInteractionError('Không tải được lượt thích.'))
-    const offReplies = onValue(ref(database, `reviewReplies/${review.movieSlug}/${review.authorUid}`), (snapshot) => setReplies(Object.values((snapshot.val() || {}) as Record<string, ReviewReply>).sort((a, b) => a.createdAt - b.createdAt)), () => setInteractionError('Không tải được bình luận. Hãy publish Firebase Rules mới.'))
+    const offReplies = onValue(ref(database, `reviewReplies/${review.movieSlug}/${review.authorUid}`), (snapshot) => setReplies(Object.values((snapshot.val() || {}) as Record<string, ReviewReply>).sort((a, b) => a.createdAt - b.createdAt)), () => setInteractionError('Chưa tải được bình luận. Hãy thử lại sau.'))
     return () => { offLikes(); offReplies() }
   }, [review.authorUid, review.movieSlug])
 
@@ -38,13 +38,13 @@ export function SocialReviewCard({ review, actor, onReviewDeleted }: { review: S
     if (!actor) return
     setInteractionError('')
     try { await toggleReviewLike(actor, review, !liked) }
-    catch (error) { setInteractionError(error instanceof Error && /permission/i.test(error.message) ? 'Firebase đang từ chối tương tác. Hãy publish Rules mới.' : 'Không cập nhật được lượt thích.') }
+    catch (error) { setInteractionError(error instanceof Error && /permission/i.test(error.message) ? 'Chưa lưu được. Hãy thử lại sau.' : 'Không cập nhật được lượt thích.') }
   }
   const sendReply = async () => {
     if (!actor || !reply.trim() || sendingReply) return
     setSendingReply(true); setInteractionError('')
     try { await addReviewReply(actor, review, reply); setReply(''); setReplyOpen(false) }
-    catch (error) { setInteractionError(error instanceof Error && /permission/i.test(error.message) ? 'Firebase đang từ chối bình luận. Hãy publish Rules mới.' : error instanceof Error ? error.message : 'Không gửi được bình luận.') }
+    catch (error) { setInteractionError(error instanceof Error && /permission/i.test(error.message) ? 'Chưa gửi được bình luận. Hãy thử lại sau.' : error instanceof Error ? error.message : 'Không gửi được bình luận.') }
     finally { setSendingReply(false) }
   }
   const removeOwnReview = async () => {

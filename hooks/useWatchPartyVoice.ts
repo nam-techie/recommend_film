@@ -54,7 +54,7 @@ export function useWatchPartyVoice({ memberId, voiceEnabled, canPublish = false,
         if (attempt !== connectAttemptRef.current) return
         return provider.connect(credentials)
       })
-      .catch((error) => setCredentialError(error instanceof Error ? error.message : 'Không thể lấy quyền truy cập voice.'))
+      .catch((error) => setCredentialError(error instanceof Error ? error.message : 'Chưa mở được mic của phòng.'))
     return () => { connectAttemptRef.current += 1 }
   }, [getVoiceCredentials, memberId, voiceEnabled])
 

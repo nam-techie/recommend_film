@@ -21,7 +21,6 @@ export interface PreviewMovie {
   poster: string
   year?: number
   episode?: string
-  quality?: string
   rating?: number
   categories: string[]
 }
@@ -93,10 +92,9 @@ export function HoverPreview({ movie, children }: { movie: PreviewMovie; childre
             <p className="font-display text-lg font-bold leading-tight text-fg">{movie.name}</p>
             {movie.originName && movie.originName !== movie.name && <p className="truncate text-xs text-fg-muted">{movie.originName}</p>}
             <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-fg-secondary">
-              {movie.rating ? <span className="inline-flex items-center gap-1 rounded-sm bg-rating px-1.5 py-0.5 text-black"><Star className="h-3 w-3 fill-current" aria-hidden />{movie.rating.toFixed(1)}</span> : null}
+              {movie.rating ? <span className="inline-flex items-center gap-1 text-fg"><Star className="h-3.5 w-3.5 fill-rating text-rating" aria-hidden />{movie.rating.toFixed(1)}</span> : null}
               {movie.year ? <span>{movie.year}</span> : null}
               {movie.episode && <span>{movie.episode}</span>}
-              {movie.quality && <span className="rounded-sm border border-white/25 px-1.5">{movie.quality}</span>}
             </p>
             {movie.categories.length > 0 && <p className="truncate text-xs text-fg-muted">{movie.categories.join(' • ')}</p>}
             {/* Saving must not also count as a click on the card underneath. */}

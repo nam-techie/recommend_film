@@ -13,7 +13,7 @@ export function normalizeProfilePatch(value: unknown): ProfilePatchInput {
   const bio = cleanText(input.bio, 180)
   const favoriteGenres = Array.from(new Set(Array.isArray(input.favoriteGenres) ? input.favoriteGenres.filter((genre): genre is string => PROFILE_GENRES.includes(genre as typeof PROFILE_GENRES[number])) : [])).slice(0, 8)
   if (displayName.length < 2) throw new Error('Tên hiển thị cần ít nhất 2 ký tự.')
-  if (!usernamePattern.test(username)) throw new Error('Username cần 3–24 ký tự, chỉ gồm chữ thường, số hoặc _.')
+  if (!usernamePattern.test(username)) throw new Error('Tên người dùng cần 3–24 ký tự, chỉ gồm chữ thường, số hoặc _.')
   if (!Number.isFinite(input.expectedUpdatedAt)) throw new Error('Thiếu phiên bản hồ sơ cần cập nhật.')
   return { expectedUpdatedAt: Number(input.expectedUpdatedAt), displayName, username, bio, favoriteGenres }
 }

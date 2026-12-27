@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { BadgeCheck } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { useAppearance } from '@/hooks/useAppearance'
+import { SITE_THEMES } from '@/lib/appearance'
 import type { ShareCardContext } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 
@@ -53,7 +54,7 @@ function Card({ onStow }: { onStow: () => void }) {
     return () => observer.disconnect()
   }, [area])
   const { user, getIdToken } = useAuth()
-  const { plan } = useAppearance()
+  const { plan, theme } = useAppearance()
   const [faces, setFaces] = useState<{ front: string; back: string } | null>(null)
 
   useEffect(() => {
@@ -86,7 +87,7 @@ function Card({ onStow }: { onStow: () => void }) {
       {faces && height > 0 && (
         // No breeze and no drop-in: a card at rest stops rendering altogether.
         <Lanyard
-          frontImage={faces.front} backImage={faces.back} cardColor="#2a1b4a" finish="matte" metal={plan === 'ultra' ? 'gold' : 'silver'} strapColor={plan === 'ultra' ? '#a21caf' : '#1f2333'}
+          frontImage={faces.front} backImage={faces.back} cardColor="#2a1b4a" finish="matte" metal={plan === 'ultra' ? 'gold' : 'silver'} strapColor={plan === 'ultra' ? SITE_THEMES[theme].strong : '#1f2333'}
           size={share} strapLength={(drop - 0.12) / 0.3} anchor={mouse ? (width - FROM_RIGHT) / width : 'center'} breeze={0} intro={false}
           passThrough={mouse} strapHint="Nhấn đúp vào dây để cất thẻ" onStrapDoubleClick={onStow}
         />

@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import CinemaRoom from './CinemaRoom'
 import CinemaCharacterPicker from './CinemaCharacterPicker'
+import styles from './CinemaCharacters.module.css'
+import { ThemeSwatches } from '@/components/appearance/ThemeSwatches'
+import { CINEMA_THEME_IDS, type CinemaThemeId } from '@/lib/cinema-themes'
 import type { CinemaSeatSnapshot } from '@/lib/cinema-layout'
 import { CINEMA_CHARACTER_DEMO_STORAGE, isCinemaCharacter, type CinemaCharacter, type CharacterStatus } from '@/lib/cinema-character'
 
@@ -16,6 +19,7 @@ export default function CinemaDemo() {
   const [status, setStatus] = useState<CharacterStatus>('loading')
   const [replay, setReplay] = useState(0)
   const [saved, setSaved] = useState(true)
+  const [theme, setTheme] = useState<CinemaThemeId>('default')
   useEffect(() => {
     try { const value = localStorage.getItem(CINEMA_CHARACTER_DEMO_STORAGE); if (isCinemaCharacter(value)) setCharacter(value) }
     catch { setSaved(false) }
@@ -25,7 +29,10 @@ export default function CinemaDemo() {
     try { localStorage.setItem(CINEMA_CHARACTER_DEMO_STORAGE, value); setSaved(true) } catch { setSaved(false) }
   }
   const preview = useMemo(() => ({ character, replay, onStatus: setStatus }), [character, replay])
-  return <CinemaRoom demo canUseVip characterPreview={preview} characterPicker={<CinemaCharacterPicker character={character} choose={choose} status={status} saved={saved} replay={() => setReplay(value => value + 1)} />} roomName="Phòng thử nhân vật" movieTitle="Một buổi tối cùng nhau" memberId="you" members={members} snapshot={snapshot} connected
+  return <CinemaRoom demo canUseVip themeId={theme} characterPreview={preview} characterPicker={<>
+    <section className={styles.picker}><div className={styles.heading}><h2>Màu rạp</h2></div><ThemeSwatches label="Màu rạp" allowed={CINEMA_THEME_IDS} value={theme} onPick={setTheme} /></section>
+    <CinemaCharacterPicker character={character} choose={choose} status={status} saved={saved} replay={() => setReplay(value => value + 1)} />
+  </>} roomName="Phòng thử" movieTitle="Một buổi tối cùng nhau" memberId="you" members={members} snapshot={snapshot} connected
     onConfirm={async seatId => {
       const owner = snapshot.seats[seatId]
       if (owner && owner !== 'you') return { ok: false, code: 'SEAT_TAKEN' }

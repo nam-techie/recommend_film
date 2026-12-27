@@ -1,31 +1,26 @@
 import Link from '@/components/AppLink'
-import { ArrowRight } from 'lucide-react'
+import { SectionHeading } from '@/components/sections/SectionHeading'
+import { MovieImage } from '@/components/ui/MovieImage'
+import type { Topic } from '@/lib/topics'
 
-const topics = [
-  ['Hành động', '/genre/hanh-dong', 'from-rose-600 to-orange-500'],
-  ['Cổ trang', '/genre/co-trang', 'from-amber-700 to-yellow-600'],
-  ['Kinh dị', '/genre/kinh-di', 'from-red-900 to-rose-700'],
-  ['Tình cảm', '/genre/tinh-cam', 'from-pink-600 to-rose-400'],
-  ['Hàn Quốc', '/country/han-quoc', 'from-sky-700 to-indigo-600'],
-  ['Âu Mỹ', '/country/au-my', 'from-emerald-700 to-teal-600'],
-] as const
-
-export function TopicTiles() {
+export function TopicTile({ name, href, image, count }: Topic) {
   return (
-    <section aria-labelledby="topics-heading">
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <h2 id="topics-heading" className="text-title-2 text-fg">Bạn đang quan tâm gì?</h2>
-        <Link href="/genres" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-fg-secondary hover:text-accent-soft">Tất cả thể loại <ArrowRight className="h-4 w-4" aria-hidden /></Link>
-      </div>
+    <Link href={href} className="group relative flex aspect-[16/10] flex-col justify-end overflow-hidden rounded-lg bg-surface-2 p-3 ring-1 ring-white/[0.07] transition-shadow hover:ring-accent/60 sm:p-4">
+      {image && <MovieImage src={image} alt="" fill sizes="(max-width: 640px) 46vw, 300px" className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-105" />}
+      <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/10" />
+      <span className="relative font-display text-base font-bold leading-tight text-white sm:text-lg">{name}</span>
+      {count > 0 && <span className="relative mt-0.5 text-xs text-white/75">{count.toLocaleString('vi-VN')} phim</span>}
+    </Link>
+  )
+}
+
+export function TopicTiles({ topics }: { topics: Topic[] }) {
+  if (!topics.length) return null
+  return (
+    <section>
+      <SectionHeading title="Xem theo thể loại" href="/genres" />
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {topics.map(([name, href, colors]) => (
-          <li key={href}>
-            <Link href={href} className={`group flex h-24 flex-col justify-end rounded-lg bg-gradient-to-br p-4 transition-transform hover:brightness-110 motion-safe:hover:-translate-y-1 sm:h-28 ${colors}`}>
-              <span className="font-display text-lg font-bold text-fg drop-shadow">{name}</span>
-              <span className="flex items-center gap-1 text-xs font-semibold text-fg/85">Xem phim <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" aria-hidden /></span>
-            </Link>
-          </li>
-        ))}
+        {topics.map((topic) => <li key={topic.href}><TopicTile {...topic} /></li>)}
       </ul>
     </section>
   )
