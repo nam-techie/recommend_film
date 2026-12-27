@@ -411,7 +411,8 @@
 /* Cao vừa phần màn hình còn trống dưới header, nên bấm xem là thấy trọn khung phim cùng tên phim. */
 .player-stage {
   margin-inline: auto;
-  width: 100%;
+  /* Never taller than the screen under the header, or a phone on its side loses the controls. */
+  width: min(100%, calc((100dvh - 4rem) * 16 / 9));
 }
 
 @media (min-width: 1024px) {
@@ -621,4 +622,14 @@
     animation-name: none;
     opacity: 1;
   }
+}
+
+/* --- Điện thoại xoay ngang ------------------------------------------------
+   Màn hình chỉ cao chừng 390px: tiêu đề và nút phải nằm trong tầm nhìn.
+   Cùng điều kiện với biến thể `short:` trong tailwind.config.ts.
+   ------------------------------------------------------------------------ */
+@media (max-height: 540px) and (orientation: landscape) {
+  .text-display { font-size: 2.125rem; }
+  .hero-shell { min-height: 100dvh; }
+  .gift-ticket { max-width: 28rem; }
 }

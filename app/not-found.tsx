@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 
 export default function NotFound() {
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 text-center">
+    <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 py-10 text-center">
       <span className="text-display bg-gradient-to-br from-accent to-accent-strong bg-clip-text text-transparent">404</span>
       <h1 className="text-title-1 mt-2 text-fg">Không tìm thấy phim này</h1>
       <p className="mt-3 text-sm leading-6 text-fg-muted">

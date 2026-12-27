@@ -316,7 +316,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
       {stageOpen ? (
         <>
           {/* Pinned under the header on phones. Not while full screen: a pinned box would trap the picture below the header. */}
-          <div className={cn('bg-black', !immersive && (lightsOff ? 'relative z-[70]' : 'sticky top-16 z-30 lg:static'))}>
+          <div className={cn('bg-black', !immersive && (lightsOff ? 'relative z-[70]' : 'sticky top-16 z-30 lg:static short:static'))}>
             {/* This box stays while episodes change, so full screen survives "next episode". */}
             <div ref={playerContainerRef} className={cn('player-stage bg-black', immersive && 'watch-party-pseudo-fullscreen h-[100dvh]')}>
               {showPlayer && shownEpisode ? (
@@ -382,13 +382,13 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
           </div>
         </>
       ) : (
-        <section className="relative grid min-h-[600px] overflow-hidden lg:min-h-[640px]">
+        <section className="relative grid min-h-[600px] overflow-hidden lg:min-h-[640px] short:min-h-0">
           <MovieImage src={backdrop} alt="" fill priority quality={72} sizes="100vw" className="object-cover object-top" />
           <div className="absolute inset-0 hidden bg-gradient-to-r from-bg via-bg/70 to-bg/10 lg:block" />
           <div className="absolute inset-0 bg-gradient-to-t from-bg from-25% via-bg/80 via-55% to-black/10 lg:from-0% lg:via-transparent lg:via-60%" />
 
-          <div className="page-shell relative flex items-end gap-10 pb-10 pt-24 lg:items-center">
-            <div className="relative hidden aspect-[2/3] w-56 shrink-0 overflow-hidden rounded-lg bg-surface-2 shadow-raised ring-1 ring-white/15 md:block xl:w-64">
+          <div className="page-shell relative flex items-end gap-10 pb-10 pt-24 lg:items-center short:gap-6 short:py-6">
+            <div className="relative hidden aspect-[2/3] w-56 shrink-0 short:w-40 overflow-hidden rounded-lg bg-surface-2 shadow-raised ring-1 ring-white/15 md:block xl:w-64">
               <MovieImage src={getImageUrl(movie.poster_url)} alt={title} fallbackLabel={title} fill sizes="260px" className="object-cover" />
             </div>
 

@@ -45,22 +45,27 @@ export const HOWL_DB = -6
 const HOWL_CHECK_MS = 250, HOWL_CHECKS = 4
 
 /** Plays the singer's own mic back to them. Never stops or changes the published track. */
-export function startVocalMonitor(track: MediaStreamTrack, mix: VocalMix, onHowl: () => void) {
+export function startVocalMonitor(track: MediaStreamTrack, mix: VocalMix, onHowl: () => void, onSilent: (silent: boolean) => void = () => {}) {
   const context = new AudioContext({ latencyHint: 'interactive' }) as AudioContext & { setSinkId?: (id: string) => Promise<void> }
   const source = context.createMediaStreamSource(new MediaStream([track]))
   const set = buildVocalChain(context, source); set(mix)
   const meter = context.createAnalyser(), samples = new Float32Array(meter.fftSize); source.connect(meter)
-  void context.resume().catch(() => {})
+  // Phones start this paused when the tap is too long ago, and pause it again after a call: the next tap wakes it.
+  const wake = () => { if (context.state !== 'running' && context.state !== 'closed') void context.resume().then(() => onSilent(false)).catch(() => {}) }
+  const taps = ['touchend', 'click']
+  taps.forEach(tap => document.addEventListener(tap, wake)); wake()
 
   // A voice does not stay this loud for a whole second; speakers feeding the mic do.
-  let loud = 0
+  let loud = 0, silent = 0
   const timer = setInterval(() => {
+    if (context.state !== 'running') { if (++silent === HOWL_CHECKS) onSilent(true); return }
+    silent = 0
     meter.getFloatTimeDomainData(samples)
     const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length)
     loud = 20 * Math.log10(rms || 1e-9) > HOWL_DB ? loud + 1 : 0
     if (loud >= HOWL_CHECKS) { stop(); onHowl() }
   }, HOWL_CHECK_MS)
-  const stop = () => { clearInterval(timer); source.disconnect(); if (context.state !== 'closed') void context.close().catch(() => {}) }
+  const stop = () => { taps.forEach(tap => document.removeEventListener(tap, wake)); clearInterval(timer); source.disconnect(); if (context.state !== 'closed') void context.close().catch(() => {}) }
   /** An empty id means the system's default speaker. */
   const output = async (speakerId: string) => { if (context.state !== 'closed') await context.setSinkId?.(speakerId) }
   return { set, output, stop }

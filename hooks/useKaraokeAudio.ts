@@ -49,7 +49,7 @@ export function useVocalMonitor(track: MediaStreamTrack | null, prefs: KaraokeAu
     if (!track || !hear) return
     setNotice('')
     try {
-      monitor.current = startVocalMonitor(track, prefs, () => { turnOff(); setNotice('Loa đang dội vào mic nên đã tắt nghe giọng mình. Hãy đeo tai nghe rồi bật lại.') })
+      monitor.current = startVocalMonitor(track, prefs, () => { turnOff(); setNotice('Loa đang dội vào mic nên đã tắt nghe giọng mình. Hãy đeo tai nghe rồi bật lại.') }, silent => setNotice(silent ? 'Điện thoại đang chặn tiếng của bạn. Chạm vào màn hình một lần để nghe giọng mình.' : ''))
     } catch { setNotice('Trình duyệt này chưa phát lại được giọng của bạn. Bạn bè vẫn nghe bình thường.') }
     return () => { monitor.current?.stop(); monitor.current = undefined }
   // The mix and the speaker are applied live below.

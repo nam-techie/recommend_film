@@ -63,3 +63,10 @@
 
 /* The character pilot keeps picker and seat map in one reading order on tablets. */
 @media(min-width:521px) and (max-width:900px){.room[data-character-preview=true] .panel{display:flex}}
+
+/* Finger-sized seats on tablets, where the desktop layout would shrink them. */
+@media(pointer:coarse){.panel .row,.panel .row button{min-height:40px;height:40px}.back{width:44px;height:44px}}
+@media(max-width:520px){.hint{left:16px;right:16px;text-align:center}}
+@media(max-width:359px){.hint{display:none}}
+/* A phone on its side: one header row, room and seats next to each other. The canvas swallows swipes, so it may not fill the page. */
+@media(max-height:540px) and (orientation:landscape) and (min-width:621px){.room{--cinema-header-height:56px}.header{height:56px;flex-wrap:nowrap;padding:0 14px}.header .connection,.hint{display:none}.identity{flex:0 1 auto;overflow:hidden}.headerTools{order:0;flex-basis:auto;flex-wrap:nowrap;margin-left:auto}.content{grid-template-columns:minmax(0,1fr) 300px}.stage,.room[data-wide-scene=true]:not(.screenFullscreen) .stage{height:calc(100dvh - 56px);min-height:0;max-height:none}.panel{display:flex;flex-direction:column;height:calc(100dvh - 56px);overflow:auto;border-top:0;border-left:1px solid var(--cinema-line);padding:16px}.cameraBar{bottom:12px}.cameraBar button{padding:0 10px}.cameraBar button:has(span) svg{display:none}.sceneTitle{top:14px}}
