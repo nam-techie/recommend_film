@@ -33,6 +33,17 @@ describe('hearing your own voice', () => {
     expect(howl).toHaveBeenCalledOnce(); expect(context.close).toHaveBeenCalledOnce()
   })
 
+  it('says so when the phone keeps it silent, and the next tap wakes it', async () => {
+    const silent = vi.fn(); context.state = 'suspended'; context.resume = vi.fn(() => new Promise(() => {}))
+    const monitor = startVocalMonitor(track, mix, vi.fn(), silent)
+    vi.advanceTimersByTime(1000); expect(silent).toHaveBeenLastCalledWith(true)
+    context.resume = vi.fn(async () => { context.state = 'running' })
+    document.dispatchEvent(new Event('touchend')); await Promise.resolve(); await Promise.resolve()
+    expect(silent).toHaveBeenLastCalledWith(false)
+    monitor.stop(); context.resume.mockClear(); context.state = 'suspended'; document.dispatchEvent(new Event('touchend'))
+    expect(context.resume).not.toHaveBeenCalled()
+  })
+
   it('lists each real device once and names the system default', () => {
     const device = (deviceId: string, label: string) => ({ kind: 'audiooutput' as const, deviceId, label })
     const list = pickDevices([device('default', 'Default - Headset Earphone (AB17X USB Audio)'), device('communications', 'Communications - Headset'), device('a', 'Headset Earphone'), device('b', 'Speakers'), device('', '')], 'audiooutput')

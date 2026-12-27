@@ -20,6 +20,6 @@ describe('karaoke pilot access and error states', () => {
     fireEvent.change(screen.getByLabelText('Link hoặc mã phòng'),{target:{value:'bad'}});fireEvent.click(screen.getByRole('button',{name:'Vào phòng'}));expect(screen.getByRole('alert')).toHaveTextContent('10 ký tự')
   })
   it('does not call a video that is still starting paused, which would take the mic back',()=>{
-    expect([-1,5,3].map(playerState)).toEqual(['buffering','buffering','buffering']);expect([0,1,2].map(playerState)).toEqual(['ended','playing','paused'])
+    expect([-1,5,3].map(code => playerState(code))).toEqual(['buffering','buffering','buffering']);expect([0,1,2].map(code => playerState(code))).toEqual(['ended','playing','paused']);expect(playerState(2, false)).toBe('buffering')
   })
 })

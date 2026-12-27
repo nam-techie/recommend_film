@@ -10,12 +10,14 @@ import styles from './KaraokeStage.module.css'
 type Props = {
   canSing: boolean; cheers: ReactNode
   room: KaraokeRoom; uid?: string; tracks: Record<string, MediaStreamTrack>; own: boolean; host: boolean; disabled: boolean
+  /** Why the singer cannot hear themselves. On a phone the audio panel is far below the video. */
+  notice: string
   mic: boolean; pending: boolean; micError: string; voiceReady: boolean; myTurn?: KaraokeQueueItem
   mount: RefObject<HTMLDivElement>; stageRef: RefObject<HTMLDivElement>
   addSong: () => void; takeTurn: (id: string) => void; openAudio: () => void
   listen: () => void; prepare: () => void; start: () => void; resume: () => void; pause: () => void; end: () => void; mute: () => void
 }
-export function KaraokePerformanceDesk({ canSing, cheers, room, uid, tracks, own, host, disabled, mic, pending, micError, voiceReady, myTurn, mount, stageRef, addSong, takeTurn, openAudio, listen, prepare, start, resume, pause, end, mute }: Props) {
+export function KaraokePerformanceDesk({ canSing, cheers, room, uid, tracks, own, host, disabled, notice, mic, pending, micError, voiceReady, myTurn, mount, stageRef, addSong, takeTurn, openAudio, listen, prepare, start, resume, pause, end, mute }: Props) {
   const p = room.performance?.state === 'ended' ? null : room.performance
   const participating = !!p && (own || p.duetMemberId === uid), playing = p?.state === 'playing'
   const singer = own ? 'Bạn' : p ? room.members[p.singerMemberId]?.displayName || 'Thành viên' : ''
@@ -48,6 +50,7 @@ export function KaraokePerformanceDesk({ canSing, cheers, room, uid, tracks, own
         {p && !participating && <StageButton primary={!voiceReady} quiet={voiceReady} disabled={disabled} onClick={listen}><Headphones size={18} aria-hidden="true" />{voiceReady ? 'Bật lại âm thanh' : 'Bật âm thanh'}</StageButton>}
         {participating && mic && <StageButton quiet onClick={mute}><MicOff size={18} aria-hidden="true" />Tắt mic</StageButton>}
         {p && (host || own) && <StageButton quiet disabled={disabled} onClick={end}><SkipForward size={18} aria-hidden="true" />Bài tiếp</StageButton>}
+        {participating && notice && <p className={styles.fine} role="alert">{notice}</p>}
         {hint && <p className={styles.fine}>{hint}</p>}
         <StageButton quiet className={styles.audioShortcut} onClick={openAudio}><SlidersHorizontal size={18} aria-hidden="true" />Âm thanh</StageButton>
       </div>
