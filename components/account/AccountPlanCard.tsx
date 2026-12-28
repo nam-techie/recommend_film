@@ -1,6 +1,7 @@
 'use client'
 
 import Link from '@/components/AppLink'
+import { useState } from 'react'
 import { Check, Crown, Loader2, RefreshCw, Sparkles, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useEntitlement } from '@/hooks/useEntitlement'
@@ -13,6 +14,7 @@ const sourceLabels = { default: '', discount: 'Nhận bằng mã vé', payment: 
 
 export function AccountPlanCard() {
   const { entitlement, loading, error, refresh } = useEntitlement()
+  const [refreshing, setRefreshing] = useState(false)
   if (loading && !entitlement) return <div className="flex min-h-28 items-center justify-center rounded-lg border border-border bg-surface-1"><Loader2 className="h-5 w-5 animate-spin text-accent" aria-label="Đang tải gói" /></div>
   const plan = entitlement?.plan || 'normal'
   const Icon = icons[plan]
@@ -29,7 +31,7 @@ export function AccountPlanCard() {
           <p className="mt-0.5 text-sm text-fg-secondary">{[expiry, sourceLabels[entitlement?.source || 'default']].filter(Boolean).join('. ')}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="icon" variant="ghost" aria-label="Tải lại gói" title="Tải lại" onClick={() => void refresh()} disabled={loading} className="h-11 w-11"><RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} aria-hidden /></Button>
+          <Button type="button" size="icon" variant="ghost" aria-label="Tải lại gói" title="Tải lại" onClick={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)) }} disabled={refreshing} className="h-11 w-11"><RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} aria-hidden /></Button>
           <Button asChild variant="outline" className="h-11"><Link href="/redeem">Nhập mã vé</Link></Button>
           <Button asChild variant={plan === 'ultra' ? 'outline' : 'default'} className="h-11"><Link href="/pricing">{plan === 'ultra' ? 'So sánh các gói' : 'Xem Ultra'}</Link></Button>
         </div>

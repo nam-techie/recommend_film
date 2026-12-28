@@ -2,6 +2,7 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const fixture = vi.hoisted(() => ({ user: null as null | { uid: string }, handlers: {} as Record<string, (...a: any[]) => void> }))
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: fixture.user, loading:false, getIdToken:async()=> 'token', signInWithGoogle:async()=>{} }) }))
+vi.mock('@/hooks/useEntitlement', () => ({ useEntitlement: () => ({ entitlement: null }) }))
 vi.mock('socket.io-client', () => ({ io: () => ({ on:(event:string, fn:(...a:any[])=>void)=>{fixture.handlers[event]=fn}, disconnect:()=>{}, connected:false }) }))
 vi.mock('livekit-client', () => ({ Room:vi.fn(), RoomEvent:{}, Track:{} }))
 vi.mock('@/hooks/useKaraokeLibrary', () => ({ useKaraokeLibrary: () => ({library:{revision:0,songs:{},playlists:{}},loading:false,loadError:'',reload:vi.fn(),mutate:vi.fn(),favorite:vi.fn(),exportSongs:vi.fn()}) }))

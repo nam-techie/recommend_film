@@ -17,6 +17,8 @@ export interface ViewingAnalytics {
   state: 'disabled' | 'empty' | 'ready'
   computedAt: number
   basic: Pick<ViewingPeriod, 'titles' | 'episodes' | 'sessions' | 'minutes'>
+  /** Minutes watched per day in Vietnam, keyed YYYY-MM-DD. */
+  days: Record<string, number>
   full?: ViewingPeriod & {
     weeks: { label: string; minutes: number; sessions: number }[]
     months: { label: string; minutes: number; sessions: number }[]
@@ -43,10 +45,10 @@ function basic(period: ViewingPeriod) {
 }
 
 function summarize(sessions: PlaybackSessionRecord[]): ViewingPeriod {
-  const titles = new Set<string>(), episodes = new Set<string>()
+  const titles = new Set<string>(), episodes = new Set<string>(), watched = new Set<string>(), finished = new Set<string>()
   const genres = new Map<string, { name: string; seconds: number }>()
   const bands = new Map<string, number>()
-  let seconds = 0, completed = 0, returnSessions = 0
+  let seconds = 0, returnSessions = 0
   for (const session of sessions) {
     const active = Math.min(session.activeSeconds, DAY / 1000)
     seconds += active
@@ -56,7 +58,10 @@ function summarize(sessions: PlaybackSessionRecord[]): ViewingPeriod {
       if (episodes.has(key)) returnSessions++
       episodes.add(key)
     }
-    if (session.completed) completed++
+    // Counted per episode: finishing one over three evenings is still one finished episode.
+    const episode = JSON.stringify([session.movieSlug, session.episodeKey || ''])
+    watched.add(episode)
+    if (session.completed) finished.add(episode)
     const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(session.startedAt))
     const band = hour < 6 ? 'Đêm' : hour < 12 ? 'Sáng' : hour < 18 ? 'Chiều' : 'Tối'
     bands.set(band, (bands.get(band) || 0) + active)
@@ -76,7 +81,7 @@ function summarize(sessions: PlaybackSessionRecord[]): ViewingPeriod {
   const genreSeconds = [...genres.values()].reduce((sum, value) => sum + value.seconds, 0)
   return {
     titles: titles.size, episodes: episodes.size, sessions: sessions.length, minutes: Math.floor(seconds / 60),
-    completionPercent: sessions.length ? Math.round(completed / sessions.length * 100) : null,
+    completionPercent: watched.size ? Math.round(finished.size / watched.size * 100) : null,
     returnSessions,
     genres: [...genres.values()].map(value => ({ name: value.name, percent: Math.round(value.seconds / genreSeconds * 100) }))
       .sort((a, b) => b.percent - a.percent || a.name.localeCompare(b.name, 'vi')),
@@ -94,9 +99,14 @@ export function buildViewingAnalytics(uid: string, level: MovieDnaLevel, records
   const monthEnd = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - 7 * 3600_000
   const monthStart = Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - 1, 1) - 7 * 3600_000
   const recap = summarize(sessions.filter(row => row.startedAt >= monthStart && row.startedAt < monthEnd))
+  const days: Record<string, number> = {}
+  for (const row of sessions) {
+    const day = new Date(row.startedAt + 7 * 3600_000).toISOString().slice(0, 10)
+    days[day] = (days[day] || 0) + Math.min(row.activeSeconds, DAY / 1000) / 60
+  }
   const result: ViewingAnalytics = {
     level, state: !enabled ? 'disabled' : sessions.length ? 'ready' : 'empty', computedAt: now,
-    basic: basic(period),
+    basic: basic(period), days,
     recap: { month: new Date(monthStart + 7 * 3600_000).toISOString().slice(0, 7), private: true, basic: basic(recap) },
   }
   if (!enabled || level === 'preview') return result
