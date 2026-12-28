@@ -31,7 +31,7 @@ export function KaraokePerformanceDesk({ canSing, cheers, room, uid, tracks, own
   return <section className={styles.desk} ref={stageRef} data-playing={playing}>
     <div className={styles.videoFrame}>
       <div ref={mount} className={styles.player} aria-label="Video karaoke YouTube" />
-      {!room.performance && <div className={styles.playerEmpty}><Play size={40} strokeWidth={1.3} aria-hidden="true" /><strong>Sân khấu đang chờ bạn</strong><span>Dán link YouTube ở Hàng chờ để đăng ký lượt hát.</span></div>}
+      {!room.performance && <div className={styles.playerEmpty}><Play size={40} strokeWidth={1.3} aria-hidden="true" /><strong>Sân khấu đang chờ bạn</strong><span>Tìm bài ở Hàng chờ rồi bấm để đăng ký lượt hát.</span></div>}
     </div>
     <div className={styles.deck}>
       <div className={styles.deckTop}>

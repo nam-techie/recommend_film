@@ -171,6 +171,21 @@
 .addSong { display: grid; gap: 8px; }
 .addSong > div { display: flex; gap: 8px; }
 .addSong > div input { flex: 1; }
+.songSearch { display: grid; gap: 10px; }
+.songIdeas { display: flex; flex-wrap: wrap; gap: 6px; }
+.songIdeas button { min-height: 36px; padding: 4px 12px; border: 1px solid var(--stage-line); border-radius: 999px; color: hsl(var(--fg-secondary)); font-size: 13px; }
+.songIdeas button:hover:not(:disabled) { border-color: var(--stage-accent); color: var(--stage-ink); }
+.songFound { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--stage-muted); }
+.songFound button { min-height: 36px; color: var(--stage-accent); }
+.songResults { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: min(52vh, 420px); overflow-y: auto; scrollbar-width: thin; }
+.songResults button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; border-radius: var(--radius-md); text-align: left; }
+.songResults button:hover:not(:disabled) { background: var(--stage-raised); }
+.songResults button:disabled { opacity: .6; }
+.songResults img { flex-shrink: 0; width: 96px; height: 54px; object-fit: cover; border-radius: var(--radius-sm); background: var(--stage-raised); }
+.songResults span { flex: 1; min-width: 0; }
+.songResults strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.songResults small { display: block; font-size: 12px; color: var(--stage-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.songResults svg { flex-shrink: 0; color: var(--stage-accent); }
 .currentSong { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; padding: 10px 12px; border-radius: var(--radius-md); background: hsl(var(--accent) / .1); }
 .currentSong > div:first-child { flex: 1; min-width: 0; }
 .currentSong span { font-size: 12px; color: var(--stage-accent); }

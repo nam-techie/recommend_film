@@ -13,6 +13,7 @@ import { useKaraokeLibrary } from '@/hooks/useKaraokeLibrary'
 import { KaraokeLibraryPanel } from './KaraokeLibraryPanel'
 import { useKaraokeTitles } from '@/hooks/useKaraokeTitles'
 import { fetchKaraokeYoutubeTitle, karaokeYoutubeId } from '@/lib/karaoke-youtube-title'
+import type { KaraokeSong } from '@/lib/karaoke-search'
 import { ConfirmButton, StageButton } from './KaraokePrimitives'
 import { KaraokeLobby } from './KaraokeLobby'
 import { KaraokePerformanceDesk } from './KaraokePerformanceDesk'
@@ -41,7 +42,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   const [room, setRoom] = useState<KaraokeRoom | null>(null), [error, setError] = useState(''), [connected, setConnected] = useState(false)
   const [queueNotice, setQueueNotice] = useState('')
   const displayRoom = useKaraokeTitles(room)
-  const [link, setLink] = useState(''), [label, setLabel] = useState(''), [name, setName] = useState('Phòng hát thử'), [joinId, setJoinId] = useState('')
+  const [name, setName] = useState('Phòng hát thử'), [joinId, setJoinId] = useState('')
   const [panel, setPanel] = useState<KaraokePanel>('queue'), [copied, setCopied] = useState(false)
   const audio = useKaraokeAudio()
   const [access, setAccess] = useState(karaokeCapabilities('normal'))
@@ -152,6 +153,12 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
       lastSeek.current = Date.now(); settledUntil.current = Date.now() + 5000; manualAdjustments.current++
     }
   }
+  const findSongs = async (query: string): Promise<KaraokeSong[]> => {
+    const response = await fetch(`/api/karaoke/search?q=${encodeURIComponent(query)}`, { headers: { Authorization: `Bearer ${await auth.getIdToken()}` } })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw Error(data.error || 'Chưa tìm được bài. Bạn thử lại nhé.')
+    return data.songs
+  }
   const pageRef = useRef<HTMLDivElement>(null), mySong = displayRoom ? nextSong(displayRoom) : undefined
   const leave = () => void run(async () => { mute(); await command(host ? 'room:close' : 'room:leave'); location.href = '/karaoke' })
   const takeTurn = (songId: string) => void run(() => command('performance:prepare', { songId }))
@@ -193,8 +200,12 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
         <KaraokeRoomPanels canSing={access.canSing} panel={panel} setPanel={setPanel} audio={<KaraokeAudioPanel audio={audio} notice={monitorNotice} unlock={() => void run(audio.unlock)}
           friends={p && p.state !== 'ended' ? [p.singerMemberId, p.duetMemberId].filter((id): id is string => !!id && id !== auth.user?.uid).map(id => ({ id, name: displayRoom!.members[id]?.displayName || 'Thành viên' })) : []} friendVolumes={participantVolumes} setFriendVolume={(id, value) => setParticipantVolumes(old => ({ ...old, [id]: value }))}
           delay={p && !own ? { value: draftOffset, onChange: setDraftOffset, apply: applyOffset } : undefined} />}
-          room={displayRoom!} host={host} uid={auth.user?.uid} library={personal.library} favorite={song=>void run(async()=>{await personal.favorite(song)})} command={(event,data)=>void run(()=>command(event,data))} link={link} setLink={setLink} label={label} setLabel={setLabel} disabled={disabled} queueNotice={queueNotice}
-          add={() => void run(async () => { const id = karaokeYoutubeId(link); const title = label.trim() || (id ? await fetchKaraokeYoutubeTitle(id) : null) || ''; await command('queue:add', { url: link, label: title }); setLink(''); setLabel('') })}
+          room={displayRoom!} host={host} uid={auth.user?.uid} library={personal.library} favorite={song=>void run(async()=>{await personal.favorite(song)})} command={(event,data)=>void run(()=>command(event,data))} disabled={disabled} queueNotice={queueNotice}
+          search={findSongs} add={async (url, title) => {
+            let added = false
+            await run(async () => { const id = karaokeYoutubeId(url); await command('queue:add', { url, label: title || (id ? await fetchKaraokeYoutubeTitle(id) : null) || '' }); added = true })
+            return added
+          }}
           select={takeTurn}
           move={(id, direction) => void run(() => command('queue:move', { id, direction }))}
           shuffle={() => void run(async () => { setQueueNotice('Đang trộn bài…'); try { await command('queue:shuffle'); setQueueNotice('Đã trộn lại thứ tự hàng chờ.') } catch (e) { setQueueNotice('Chưa trộn được hàng chờ.'); throw e } })}
