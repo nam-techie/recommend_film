@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Room, RoomEvent, Track, type LocalAudioTrack } from 'livekit-client'
-import type { KaraokeRoom } from '@/lib/karaoke-types'
+import { onStage, type KaraokeRoom } from '@/lib/karaoke-types'
 import { karaokeVoiceError } from '@/lib/karaoke-voice-error'
 
 type Command = (event: string, data?: object) => Promise<any>
@@ -39,14 +39,13 @@ export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefine
     if (!v || v.state !== 'connected' || !online || !p || p.state === 'ended') { clearElements(); setTrack(null); setTracks({}); return }
     const received: Record<string, MediaStreamTrack> = {}
     const wanted = new Set<Track>()
-    for (const id of [p.singerMemberId,p.duetMemberId]) {
-      if (!id) continue
+    for (const id of onStage(p)) {
       if (id === user && p.mics[id]?.authorized && !p.mics[id]?.revocationPending) {
         const publication=v.localParticipant.getTrackPublication(Track.Source.Microphone)
         if (micOn.current && publication && !publication.isMuted && publication.track) received[id]=publication.track.mediaStreamTrack
         continue
       }
-      if (p.state !== 'playing' || !p.mics[id]?.authorized || p.mics[id]?.revocationPending) continue
+      if (!p.mics[id]?.authorized || p.mics[id]?.revocationPending) continue
       const publication=v.remoteParticipants.get(id)?.getTrackPublication(Track.Source.Microphone), audio=publication?.track
       if (!audio || publication?.isMuted || audio.kind !== Track.Kind.Audio) continue
       wanted.add(audio)
@@ -79,11 +78,6 @@ export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefine
   // Changing a performance invalidates in-flight permission requests.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room?.id, room?.performance?.performanceId, room?.performance?.singerMemberId, uid, connected])
-  useEffect(() => {
-    if (room?.performance?.state !== 'playing') mute()
-    syncTracks()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room?.performance?.state])
   useEffect(() => {
     if (!uid || !room?.performance?.mics[uid]?.authorized || room.performance.mics[uid]?.revocationPending) mute()
     syncTracks()
@@ -137,12 +131,13 @@ export function useKaraokeVoice(room: KaraokeRoom | null, uid: string | undefine
     // Connection-state events may invalidate the generation while connecting.
     setMicError(''); setPending(true)
     const performanceId = current.current.room?.performance?.performanceId
+    const chosen = () => { const p = current.current.room?.performance; return !!p && !!performanceId && p.performanceId === performanceId && onStage(p).includes(current.current.uid || '') }
     let phase: 'connection' | 'microphone' = 'connection'
     try {
       await connectVoice()
       phase = 'microphone'
       const ticket = ++generation.current, v = voice.current!
-      const valid = () => alive.current && generation.current === ticket && current.current.connected && !!performanceId && current.current.room?.performance?.performanceId === performanceId && [current.current.room?.performance?.singerMemberId,current.current.room?.performance?.duetMemberId].includes(current.current.uid || '') && voice.current === v && v?.state === 'connected'
+      const valid = () => alive.current && generation.current === ticket && current.current.connected && chosen() && voice.current === v && v?.state === 'connected'
       if (!valid()) throw Error('Lượt hát đã thay đổi. Hãy bật mic lại.')
       setPending(true)
       await current.current.command('voice:authorize', { performanceId })

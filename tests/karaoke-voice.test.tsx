@@ -21,19 +21,20 @@ vi.mock('livekit-client', () => ({
   },
 }))
 import { useKaraokeVoice } from '@/hooks/useKaraokeVoice'
-function room(): KaraokeRoom { return { id: '123456ABCD', name: 'Test', revision: 1, expiresAt: 9999, members: {}, queue: [], micBlocked: {}, banned: {}, performance: { performanceId: 'p1', singerMemberId: 'me', duetMemberId: null, requests: [], mics: { me: { authorized: true, revocationPending: false } }, state: 'preparing', lastReportAt: 0, song: { id: 'song', label: 'Test', videoId: 'abcdefghijk', addedBy: 'me', requests: [], duetMemberId: null }, playback: { currentTime: 0, isPlaying: false, serverUpdatedAt: 0 } } } }
+function room(): KaraokeRoom { return { id: '123456ABCD', name: 'Test', revision: 1, expiresAt: 9999, members: {}, queue: [], micBlocked: {}, chatMuted: {}, banned: {}, performance: { performanceId: 'p1', control: 0, singerMemberId: 'me', partners: [], requests: [], mics: { me: { authorized: true, revocationPending: false } }, state: 'preparing', lastReportAt: 0, song: { id: 'song', label: 'Test', videoId: 'abcdefghijk', addedBy: 'me', requests: [], partners: [] }, playback: { currentTime: 0, isPlaying: false, serverUpdatedAt: 0 } } } }
 describe('karaoke microphone and received-track lifecycle', () => {
   const command = vi.fn(async () => ({ serverUrl: 'wss://example.invalid', participantToken: 'test' }))
   beforeEach(() => { fixture.rooms = []; fixture.enable.mockReset(); command.mockClear() })
   const mount = (initialRoom = room(), uid = 'me') => renderHook(({ r, online }) => useKaraokeVoice(r, uid, online, 70, command), { initialProps: { r: initialRoom as KaraokeRoom | null, online: true } })
-  it('keeps prepared mic through the authorization snapshot and start, then mutes on pause', async () => {
+  it('keeps prepared mic through the authorization snapshot and start, keeps it while paused, then mutes once it is taken back', async () => {
     const r = room(), { result, rerender } = mount(r)
     await act(() => result.current.prepareMic())
     expect(result.current.mic).toBe(true); expect(result.current.track?.label).toBe('USB microphone')
     const authorized = { ...r, performance: { ...r.performance!, mics: { me: { authorized: true, revocationPending: false } } } }
     rerender({ r: authorized, online: true }); expect(result.current.mic).toBe(true)
     rerender({ r: { ...authorized, performance: { ...authorized.performance!, state: 'playing' } }, online: true }); expect(result.current.mic).toBe(true)
-    rerender({ r: { ...r, performance: { ...r.performance!, state: 'paused' } }, online: true })
+    rerender({ r: { ...authorized, performance: { ...authorized.performance!, state: 'paused' } }, online: true }); expect(result.current.mic).toBe(true)
+    rerender({ r: { ...r, revision: 9, performance: { ...r.performance!, mics: {} } }, online: true })
     expect(result.current.mic).toBe(false); expect(result.current.track).toBeNull()
     expect(fixture.enable).toHaveBeenCalledWith(false)
   })
@@ -110,8 +111,8 @@ describe('karaoke microphone and received-track lifecycle', () => {
     unmount(); await act(async () => { resolve(); await preparing })
     expect(fixture.enable).toHaveBeenLastCalledWith(false)
   })
-  it('receives two selected singers, ignores a third track, and keeps audio attached across reports',async()=>{
-    const r=room();r.performance={...r.performance!,singerMemberId:'lead',duetMemberId:'duet',state:'playing',mics:{lead:{authorized:true,revocationPending:false},duet:{authorized:true,revocationPending:false}}}
+  it('receives every chosen singer, ignores anyone else, and keeps audio attached across reports',async()=>{
+    const r=room();r.performance={...r.performance!,singerMemberId:'lead',partners:['duet'],state:'playing',mics:{lead:{authorized:true,revocationPending:false},duet:{authorized:true,revocationPending:false}}}
     const volumes={lead:25,duet:90}
     const {result,rerender}=renderHook(({room})=>useKaraokeVoice(room,'listener',true,70,command,volumes),{initialProps:{room:r}})
     await act(()=>result.current.connectVoice())
@@ -127,7 +128,7 @@ describe('karaoke microphone and received-track lifecycle', () => {
     expect(audio.third.attach).not.toHaveBeenCalled()
     rerender({room:{...r,revision:2}})
     expect(audio.lead.attach).toHaveBeenCalledTimes(1);expect(audio.duet.detach).not.toHaveBeenCalled()
-    rerender({room:{...r,revision:3,performance:{...r.performance!,duetMemberId:null,mics:{lead:{authorized:true,revocationPending:false},duet:{authorized:false,revocationPending:false}}}}})
+    rerender({room:{...r,revision:3,performance:{...r.performance!,partners:[],mics:{lead:{authorized:true,revocationPending:false},duet:{authorized:false,revocationPending:false}}}}})
     expect(audio.duet.detach).toHaveBeenCalled();expect(result.current.tracks.duet).toBeUndefined()
   })
 })

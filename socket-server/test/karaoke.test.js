@@ -59,27 +59,58 @@ test('turn ownership is immutable; another user may register the same video; bul
   assert.equal(room.performance.singerMemberId,'duet');assert.equal(room.performance.state,'preparing')
   assert.equal(room.performance.playback.isPlaying,false)
 })
-test('duet requests survive preparing the turn; only owner may select and replacement waits for revocation',async()=>{
+test('three may sing along; only the owner picks them, invited or on request, and a pending revocation blocks new mics',async()=>{
   const {pilot,room,command}=setup()
   await command('owner','queue:add',{url:'https://youtu.be/abcdefghijk'})
   const turnId=room.queue[0].id
   await command('duet','duet:request',{turnId});await command('duet','duet:request',{turnId})
-  await command('other','duet:request',{turnId})
-  assert.equal(room.queue[0].requests.length,2)
-  await assert.rejects(command('host','duet:select',{turnId,accountPlan:'ultra',memberId:'duet'}))
-  await command('owner','duet:select',{turnId,accountPlan:'ultra',memberId:'duet'})
+  assert.deepEqual(room.queue[0].requests,['duet'])
+  await assert.rejects(command('host','duet:select',{turnId,memberId:'duet'}))
+  await command('owner','duet:select',{turnId,memberId:'duet'})
   await command('owner','performance:prepare',{songId:turnId})
   const p=room.performance
-  assert.equal(p.duetMemberId,'duet');assert.deepEqual(p.mics,{})
+  await command('owner','duet:select',{turnId,memberId:'other'});await command('owner','duet:select',{turnId,memberId:'host'})
+  assert.deepEqual(p.partners,['duet','other','host']);assert.deepEqual(p.requests,[]);assert.deepEqual(p.mics,{})
+  await assert.rejects(command('owner','duet:select',{turnId,memberId:'owner'}));await assert.rejects(command('owner','duet:select',{turnId,memberId:'nobody'}))
   p.state='playing';p.playback.isPlaying=true;p.mics.duet={authorized:true,revocationPending:false}
   pilot.livekit.updateParticipant=async()=>{throw Error('provider secret')}
-  await assert.rejects(command('owner','duet:select',{turnId,accountPlan:'ultra',memberId:'other'}),/thu hồi mic/)
-  assert.equal(p.duetMemberId,'duet');assert.equal(p.mics.duet.revocationPending,true)
-  assert.equal(p.state,'playing')
+  await assert.rejects(command('owner','duet:remove',{turnId,memberId:'duet'}),/thu hồi mic/)
+  assert.deepEqual(p.partners,['other','host']);assert.equal(p.mics.duet.revocationPending,true);assert.equal(p.state,'playing')
   pilot.livekit.updateParticipant=async()=>{}
-  await command('owner','duet:select',{turnId,accountPlan:'ultra',memberId:'other'})
-  assert.equal(p.duetMemberId,'other');assert.equal(p.mics.duet.authorized,false)
-  assert.equal(p.mics.other,undefined)
+  await pilot.revokeMember(room,'duet');assert.equal(p.mics.duet.authorized,false)
+  await command('host','duet:leave',{turnId});assert.deepEqual(p.partners,['other'])
+})
+test('only the singer and the host steer the song, and a late report cannot undo them',async()=>{
+  const {room,command}=setup()
+  await command('owner','queue:add',{url:'https://youtu.be/abcdefghijk'})
+  await command('owner','performance:prepare',{songId:room.queue[0].id})
+  const p=room.performance,performanceId=p.performanceId
+  await assert.rejects(command('host','performance:start',{performanceId}),/bật mic/)
+  await assert.rejects(command('owner','performance:seek',{performanceId,position:5}))
+  p.mics.owner={authorized:true,revocationPending:false}
+  await command('owner','performance:start',{performanceId})
+  for (const event of ['performance:pause','performance:seek','performance:end']) await assert.rejects(command('duet',event,{performanceId,position:9}),/điều khiển/)
+  const before=p.control
+  await command('host','performance:seek',{performanceId,position:60})
+  assert.equal(p.state,'playing');assert.equal(p.playback.currentTime,60);assert.equal(p.control,before+1)
+  for (const position of [-1,NaN,'9',undefined]) await assert.rejects(command('host','performance:seek',{performanceId,position}))
+  await command('host','performance:pause',{performanceId})
+  assert.equal(p.state,'paused');assert.equal(p.mics.owner.authorized,true)
+  assert.match(room.messages.at(-1).text,/host đã tạm dừng/)
+  await command('host','performance:start',{performanceId});assert.equal(p.state,'playing')
+  for (const event of ['member:ban','member:mic','member:chat']) await assert.rejects(command('duet',event,{memberId:'other',blocked:true}),/chủ phòng/)
+  await command('host','member:chat',{memberId:'other',blocked:true});assert.equal(room.chatMuted.other,true)
+  await command('host','performance:end',{performanceId});assert.equal(p.state,'ended')
+})
+test('chat trims, limits speed and length, honours a chat lock and stays out of snapshots',()=>{
+  const {pilot,room}=setup(),owner=room.members.owner
+  pilot.chat(room,owner,'  xin   chào '+'a'.repeat(400))
+  assert.equal(room.messages[0].text.length,200);assert.ok(room.messages[0].text.startsWith('xin chào'))
+  assert.throws(()=>pilot.chat(room,owner,'   '))
+  for(let i=0;i<4;i++) pilot.chat(room,owner,'hi')
+  assert.throws(()=>pilot.chat(room,owner,'hi'),/nhanh/)
+  room.chatMuted.duet=true;assert.throws(()=>pilot.chat(room,room.members.duet,'hi'),/khóa/)
+  const view=pilot.snapshot(room);assert.equal(view.messages,undefined);assert.equal(view.chatTimes,undefined);assert.equal(view.ownerUid,undefined)
 })
 test('mic blocks end owner turn, skip blocked owners, and never restore a duet automatically',async()=>{
   const {room,command}=setup()
@@ -105,7 +136,7 @@ test('duet disconnect keeps solo playing; owner disconnect holds a paused turn a
   await command('owner','performance:prepare',{songId:turnId})
   const p=room.performance;p.state='playing';p.playback.isPlaying=true;p.mics.owner={authorized:true};p.mics.duet={authorized:true}
   await pilot.depart(room,room.members.duet)
-  assert.equal(p.duetMemberId,null);assert.equal(p.state,'playing');assert.equal(p.mics.owner.authorized,true)
+  assert.deepEqual(p.partners,[]);assert.equal(p.state,'playing');assert.equal(p.mics.owner.authorized,true)
   await command('owner','queue:add',{url:'https://youtu.be/lmnopqrstuv'})
   await pilot.depart(room,room.members.owner)
   assert.equal(p.state,'paused');assert.equal(p.mics.owner.authorized,false);assert.ok(p.ownerDeadline);assert.equal(room.queue.length,1)

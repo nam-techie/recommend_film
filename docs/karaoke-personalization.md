@@ -14,21 +14,33 @@ Giới hạn transaction: 500 bài, 20 playlist, 100 bài/playlist. Mọi lần 
 
 `POST /api/me/karaoke/export` chỉ nhận danh sách video ID để tra trong thư viện của tài khoản hiện tại. Word được tạo tại server theo yêu cầu, chỉ có đoạn tên bài được đánh số bằng OOXML. Không có hyperlink, URL, thông tin tài khoản, phòng hay người hát. Bài chưa có tên ngoài video ID hoặc tên chứa URL phải được đổi tên/lấy lại tiêu đề. Không tải media và không kết nối Google Drive.
 
-## Quyền lượt hát
+## Quyền trong phòng
 
-`addedBy` do server đặt từ thành viên đăng nhập, đồng thời là chủ lượt. `performanceId` dùng ID lượt trong hàng chờ, nên yêu cầu song ca tồn tại khi lượt chuyển sang chuẩn bị. Chỉ chủ lượt hợp lệ đầu hàng được chuẩn bị; sau kết thúc server chọn bài hợp lệ kế tiếp nhưng không tự mở mic/phát nhạc.
+| Thao tác | Người chọn bài | Chủ phòng |
+| --- | --- | --- |
+| Phát, tạm dừng, tua, qua bài | bài của mình | mọi bài |
+| Bắt đầu lượt, chọn người hát cùng | bài của mình | không |
+| Xóa bài chờ | bài của mình | mọi bài |
+| Đổi thứ tự, trộn hàng chờ | không | có |
+| Chặn mic, khóa chat, chặn khỏi phòng, đóng phòng | không | có |
 
-Chủ lượt bắt đầu, tiếp tục, tạm dừng, kết thúc và gửi báo cáo đồng hồ nhạc. Host quản lý thứ tự, trộn, xóa bài, bỏ lượt, chặn mic và ban; không được gán chủ lượt hoặc chọn người song ca thay. Một người không đăng ký trùng video đang chờ/đang hát của chính họ; người khác có thể đăng ký cùng video.
+Server quyết định mọi quyền (`controls`, `requireHost` trong `socket-server/karaoke.js`); giao diện chỉ ẩn nút theo cùng luật. Khung YouTube bị khóa (`inert`, `controls: 0`) với mọi người, chỉ mở khi phòng đang phát mà video trên máy đó chưa chạy, vì điện thoại có thể đòi chạm vào video và quảng cáo có nút bỏ qua riêng. Điều khiển bài của người khác được ghi vào chat.
 
-Chủ lượt mất kết nối: pause, thu hồi cả hai mic, giữ lượt 30 giây. Vào lại vẫn cần tự chuẩn bị mic/phát nhạc; quá hạn chuyển lượt. Chủ động rời hoặc ban xóa bài đang chờ của người đó. Người song ca rời/mất kết nối trở về solo. Chặn mic chủ lượt kết thúc lượt; chặn người song ca bỏ phần song ca. Bài chờ của người bị chặn được giữ và bỏ qua khi chọn bài hợp lệ. Gỡ chặn không tự phục hồi trạng thái hát.
+`performance.control` tăng sau mỗi lần phát, dừng, tua. Trình phát của người hát là đồng hồ của phòng và gửi kèm số này; báo cáo mang số cũ bị bỏ qua nên không thể đảo ngược lệnh vừa ra.
 
-## Hai microphone
+Chủ phòng rời phòng, hoặc mất kết nối quá 30 giây: người vào sớm nhất lên thay. Người tạo phòng quay lại thì lấy lại quyền. Phòng vẫn đóng nếu gói Ultra của người tạo hết hạn khi họ đang ở trong phòng.
 
-Mỗi performance có `mics[memberId] = { authorized, revocationPending }`, không có cờ cấp mic chung. Chọn người song ca không cấp mic. Chỉ chủ lượt và người được chọn còn hợp lệ có thể tự xin cấp quyền, tối đa hai người trong luồng khóa tuần tự của phòng.
+Người hát mất kết nối: dừng bài, thu hồi mọi mic, giữ lượt 30 giây. Chủ động rời hoặc bị chặn thì xóa bài đang chờ của người đó. Chặn mic người hát kết thúc lượt; chặn mic người hát cùng chỉ đưa người đó xuống.
 
-Đổi người song ca thu hồi người cũ trước. Lỗi thu hồi giữ lựa chọn cũ và trạng thái đang xử lý; không cấp thêm mic. Người dùng chọn lại sau khi xử lý thành công. Grant không rõ kết quả cũng tạo một lần thu hồi bắt buộc. Các mic pending được retry độc lập, kể cả khi playback đã pause. Kết thúc lượt và gỡ người song ca đang pending được hoàn tất sau khi provider xác nhận. Participant không tồn tại được xem là đã thu hồi.
+## Chat
 
-Client nhận tối đa hai remote microphone, không attach microphone local vào loa. Mỗi người có meter thật riêng và nhãn local/remote; âm lượng giọng nhận được là cài đặt tại máy. Audio element được giữ qua các report playback; chỉ tháo khi track không còn hợp lệ. Không thêm bù trễ hai chiều hoặc cam kết song ca khớp nhạc.
+Dùng chung `components/ui/RoomChatPanel.tsx` với phòng phim. Mọi gói đều chat được, 200 ký tự mỗi tin, 5 tin mỗi 10 giây. Server giữ 100 tin gần nhất trong RAM, gửi khi vào phòng (`chat:history`), không nằm trong snapshot.
+
+## Nhiều microphone
+
+Mỗi performance có `partners` (người hát cùng) và `mics[memberId] = { authorized, revocationPending }`. Số mic chỉ bị giới hạn bởi sức chứa bốn người của phòng. Người hát mời thẳng hoặc đồng ý yêu cầu; được chọn không tự bật mic, từng người tự bật. Hát cùng cần CinePass Ultra ở cả người mời lẫn người được mời.
+
+Mic nghe được từ lúc chuẩn bị đến hết lượt, kể cả khi tạm dừng. Đưa một người xuống có hiệu lực ngay; mic của họ giữ trạng thái đang thu hồi, server thử lại đến khi LiveKit xác nhận và không cấp thêm mic nào trong lúc đó. Mic của người đã xuống không được phát ở máy người nghe.
 
 Ban từ chối join và lệnh ứng dụng theo UID, disconnect socket và gọi `RemoveParticipant`; provider lỗi thì retry ngắt voice. **Giới hạn provider cần kiểm tra:** LiveKit self-host không vô hiệu token đã cấp khi remove/update participant; Cloud có cơ chế thu hồi riêng và cutoff mặc định có buffer thời gian. SDK hiện có chỉ hỗ trợ `removeParticipant(room, identity)`. Vì vậy việc chống phát lại token provider đã cache, đặc biệt token được refresh khi còn quyền mic, chưa được nghiệm thu; không coi kiểm tra Socket.IO giả lập là bằng chứng cho quyền provider sau reconnect. Xem [LiveKit token lifecycle](https://docs.livekit.io/frontends/reference/tokens-grants/) và [Remove participant](https://docs.livekit.io/intro/basics/rooms-participants-tracks/participants/).
 

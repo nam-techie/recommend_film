@@ -1,14 +1,14 @@
 # Karaoke Pilot
 
-Phiên bản thư viện cá nhân, chủ lượt và song ca hai mic: xem [karaoke-personalization.md](karaoke-personalization.md). Phần kết quả ban đầu dưới đây thuộc phiên bản cũ, không chứng minh thay đổi mới đã được kiểm tra.
+Phiên bản thư viện cá nhân, quyền trong phòng, chat và hát nhiều mic: xem [karaoke-personalization.md](karaoke-personalization.md). Phần kết quả ban đầu dưới đây thuộc phiên bản cũ, không chứng minh thay đổi mới đã được kiểm tra.
 
 ## Chạy thử
 
 ### Giao diện sân khấu và chế độ mở local
 
-Chạy `node scripts/dev-karaoke-local.cjs`, rồi mở `http://localhost:3000/karaoke`. Lệnh này chạy web và socket trên loopback, bật pilot cho mọi tài khoản Firebase đã đăng nhập ở localhost mà không cần danh sách tester. Không thay đổi `.env` hoặc cấu hình production. Chế độ này yêu cầu `NODE_ENV=development` cùng `KARAOKE_PILOT_ALLOW_ALL_LOCAL=true`; server bỏ qua chế độ mở khi chạy production. Giới hạn 4 thành viên, chủ lượt điều khiển bài của mình và quyền publish tối đa hai người hát được chọn vẫn áp dụng. Nếu web/socket đã chạy trên cổng 3000/4001, dừng các tiến trình đó trước khi chạy lệnh gộp.
+Chạy `node scripts/dev-karaoke-local.cjs`, rồi mở `http://localhost:3000/karaoke`. Lệnh này chạy web và socket trên loopback, bật pilot cho mọi tài khoản Firebase đã đăng nhập ở localhost mà không cần danh sách tester. Không thay đổi `.env` hoặc cấu hình production. Chế độ này yêu cầu `NODE_ENV=development` cùng `KARAOKE_PILOT_ALLOW_ALL_LOCAL=true`; server bỏ qua chế độ mở khi chạy production. Giới hạn 4 thành viên, quyền trong phòng và quyền mic của người được chọn vẫn áp dụng. Nếu web/socket đã chạy trên cổng 3000/4001, dừng các tiến trình đó trước khi chạy lệnh gộp.
 
-Trang phòng: video và thanh điều khiển bên trái; bên phải là ba tab Hàng chờ, Âm thanh, Bạn bè (màn hình nhỏ xếp dưới). Thanh điều khiển chỉ hiện nút dùng được lúc đó: Lên hát → Bật mic → Bắt đầu hát → Tạm dừng → Hát tiếp (tự mở lại mic). Tắt mic chỉ thu hồi mic của bạn, không kết thúc lượt. Đánh giá và xuất JSON nằm trong mục chẩn đoán thu gọn cuối trang.
+Trang phòng: video và thanh điều khiển bên trái; bên phải là bốn tab Hàng chờ, Chat, Âm thanh, Bạn bè (màn hình nhỏ xếp dưới). Thanh điều khiển chỉ hiện nút dùng được lúc đó: Lên hát → Bật mic → Bắt đầu hát → Tạm dừng → Hát tiếp (mic vẫn mở khi dừng). Tắt mic chỉ thu hồi mic của bạn, không kết thúc lượt. Đánh giá và xuất JSON nằm trong mục chẩn đoán thu gọn cuối trang.
 
 Tab Âm thanh (`KaraokeAudioPanel`, `hooks/useKaraokeAudio.ts`): chọn micro và loa, âm lượng, bốn kiểu giọng và phần nâng cao Bass/Mid/Treble/Vang/Nhại/Nhịp. Lựa chọn lưu trong trình duyệt. Đổi mic khi đang hát không mất lượt. Loa đã chọn chỉ áp dụng cho giọng hát: trình duyệt không cho trang đổi loa hoặc chỉnh âm sắc của khung YouTube, nên nhạc luôn ra loa mặc định của máy.
 
