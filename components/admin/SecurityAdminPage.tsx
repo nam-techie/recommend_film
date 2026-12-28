@@ -7,6 +7,7 @@ import {
   TotpMultiFactorGenerator,
   multiFactor,
   reauthenticateWithCredential,
+  browserPopupRedirectResolver,
   reauthenticateWithPopup,
   type TotpSecret,
 } from 'firebase/auth'
@@ -66,7 +67,7 @@ export function SecurityAdminPage() {
     setBusy(true); setError(null); setNotice(null)
     try {
       if (provider === 'password') await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password))
-      else await reauthenticateWithPopup(user, new GoogleAuthProvider())
+      else await reauthenticateWithPopup(user, new GoogleAuthProvider(), browserPopupRedirectResolver)
       const nextSecret = await TotpMultiFactorGenerator.generateSecret(await multiFactor(user).getSession())
       const uri = nextSecret.generateQrCodeUrl(user.email, 'CineMind Admin')
       setSecret(nextSecret)

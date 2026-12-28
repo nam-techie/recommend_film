@@ -21,6 +21,7 @@ function Probe() {
 
 describe('MonetizationProvider', () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).includes('/api/me/entitlement')) return new Response(JSON.stringify({ entitlement: { uid: 'u1', plan: 'premium', billingCycle: 'monthly', status: 'active', startsAt: 1, expiresAt: 9_999_999_999_999, autoRenew: false, source: 'discount', updatedAt: 1 }, capabilities: PLAN_CAPABILITIES.premium, serverNow: 2 }), { status: 200 })
@@ -45,5 +46,21 @@ describe('MonetizationProvider', () => {
     expect(fetch).toHaveBeenCalledTimes(4)
     act(() => { vi.advanceTimersByTime(60_000) })
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(6))
+  })
+
+  it('shows the remembered plan at once, corrects it from the server, and never shows it to someone else or past its end', async () => {
+    const saved = (over = {}) => localStorage.setItem('cinemind:entitlement', JSON.stringify({ uid: 'u1', plan: 'ultra', expiresAt: 9_999_999_999_999, ...over }))
+    saved()
+    const view = render(<MonetizationProvider><Probe /></MonetizationProvider>)
+    expect(screen.getByText(/\|ultra\|/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText(/\|premium\|/)).toBeInTheDocument())
+    expect(JSON.parse(localStorage.getItem('cinemind:entitlement')!).plan).toBe('premium')
+    view.unmount()
+    for (const wrong of [{ uid: 'someone-else' }, { expiresAt: 1 }, { plan: 'constructor-x' }]) {
+      saved(wrong)
+      const next = render(<MonetizationProvider><Probe /></MonetizationProvider>)
+      expect(screen.getByText(/\|none\|/)).toBeInTheDocument()
+      next.unmount()
+    }
   })
 })

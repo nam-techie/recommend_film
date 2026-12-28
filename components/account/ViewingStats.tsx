@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { Loader2 } from 'lucide-react'
 import Link from '@/components/AppLink'
+import { ActivityHeatmap } from '@/components/account/ActivityHeatmap'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { MonetizationLink } from '@/components/monetization/MonetizationLink'
 import { Button } from '@/components/ui/button'
@@ -70,6 +71,8 @@ function Stats({ user, plan }: { user: Pick<User, 'uid' | 'getIdToken'>; plan: A
           <div key={label} className="rounded-lg border border-border bg-surface-1 p-4"><dt className="text-sm text-fg-muted">{label}</dt><dd className="mt-1 font-display text-2xl font-bold text-fg">{value}</dd></div>
         ))}
       </dl>
+
+      <ActivityHeatmap title="Lịch xem phim" summary="Mỗi ô là một ngày, càng đậm là xem càng lâu" values={viewing.days} steps={[1, 30, 60, 120]} describe={(minutes) => minutes ? hours(Math.round(minutes)) : 'không xem'} weeks={25} />
 
       {full && <Card title="Mỗi tuần bạn xem bao nhiêu"><WeekColumns weeks={full.weeks} /></Card>}
 

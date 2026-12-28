@@ -2,6 +2,7 @@
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { Auth, User } from 'firebase/auth'
+import { readAuthHint, writeAuthHint } from '@/lib/auth-hint'
 
 type AuthApi = typeof import('firebase/auth')
 type AccountApi = typeof import('@/lib/account-service')
@@ -82,7 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     let unsubscribe: (() => void) | undefined
-    const timeout = window.setTimeout(() => { if (active) setLoading(false) }, 4000)
+    const hint = readAuthHint()
+    if (hint === 'out') setLoading(false)
+    // A member on a slow connection must not be taken for a guest and sent to the sign-in page.
+    const timeout = window.setTimeout(() => { if (active) setLoading(false) }, hint === 'in' ? 15_000 : 4000)
 
     void loadFirebaseRuntime().then(({ auth, authApi, configured: runtimeConfigured }) => {
       if (!active) return
@@ -94,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       unsubscribe = authApi.onAuthStateChanged(auth, (nextUser) => {
         window.clearTimeout(timeout)
+        writeAuthHint(Boolean(nextUser))
         setUser(nextUser)
         setLoading(false)
         if (nextUser) {
@@ -152,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { auth, authApi, accountApi } = await requireRuntime()
       const provider = new authApi.GoogleAuthProvider()
       provider.setCustomParameters({ prompt: 'select_account' })
-      const signedInUser = (await authApi.signInWithPopup(auth, provider)).user
+      const signedInUser = (await authApi.signInWithPopup(auth, provider, authApi.browserPopupRedirectResolver)).user
       provisionProfile(accountApi, signedInUser)
       return signedInUser
     } catch (error) {
@@ -239,7 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!password || !user.email) throw new Error('Hãy nhập mật khẩu để xác nhận.')
         await authApi.reauthenticateWithCredential(user, authApi.EmailAuthProvider.credential(user.email, password))
       } else {
-        await authApi.reauthenticateWithPopup(user, new authApi.GoogleAuthProvider())
+        await authApi.reauthenticateWithPopup(user, new authApi.GoogleAuthProvider(), authApi.browserPopupRedirectResolver)
       }
       if (beforeDelete) await beforeDelete()
       const deletionToken = await user.getIdToken()

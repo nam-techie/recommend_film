@@ -8,7 +8,7 @@ vi.mock('@/hooks/useEntitlement', () => ({ useEntitlement: () => ({ entitlement:
 vi.mock('@/components/monetization/MonetizationLink', () => ({ MonetizationLink: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }))
 
 const basic = { titles: 3, episodes: 9, sessions: 12, minutes: 90 }
-const full = (genre = 'Hành động') => ({ level: 'advanced', state: 'ready', basic, recap: {}, full: { ...basic, completionPercent: 67, returnSessions: 0, genres: [{ name: genre, percent: 60 }], timeBands: [{ name: 'Tối', percent: 100 }], weeks: [{ label: '01/12', minutes: 30, sessions: 2 }, { label: '08/12', minutes: 60, sessions: 4 }], months: [{ label: '2026-10', minutes: 60, sessions: 1 }, { label: '2026-11', minutes: 180, sessions: 2 }] }, advanced: { state: 'ready', shifts: [{ name: genre, previousPercent: 20, recentPercent: 60, change: 40 }], newGenres: ['Hài'] } })
+const full = (genre = 'Hành động') => ({ level: 'advanced', state: 'ready', basic, days: { '2026-12-01': 90 }, recap: {}, full: { ...basic, completionPercent: 67, returnSessions: 0, genres: [{ name: genre, percent: 60 }], timeBands: [{ name: 'Tối', percent: 100 }], weeks: [{ label: '01/12', minutes: 30, sessions: 2 }, { label: '08/12', minutes: 60, sessions: 4 }], months: [{ label: '2026-10', minutes: 60, sessions: 1 }, { label: '2026-11', minutes: 180, sessions: 2 }] }, advanced: { state: 'ready', shifts: [{ name: genre, previousPercent: 20, recentPercent: 60, change: 40 }], newGenres: ['Hài'] } })
 const answer = (body: unknown, ok = true) => ({ ok, json: async () => body })
 
 beforeEach(() => {
@@ -33,7 +33,7 @@ describe('viewing statistics', () => {
 
   it('gives the free plan its two genres and a way to compare plans', async () => {
     state.plan = 'normal'
-    state.fetch.mockImplementation(async (path: string) => answer(path.endsWith('movie-dna') ? { genres: [{ name: 'Tâm lý', affinity: 100 }] } : { level: 'preview', state: 'ready', basic }))
+    state.fetch.mockImplementation(async (path: string) => answer(path.endsWith('movie-dna') ? { genres: [{ name: 'Tâm lý', affinity: 100 }] } : { level: 'preview', state: 'ready', basic, days: {} }))
     render(<ViewingStats />)
     expect(await screen.findByText('Tâm lý')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'So sánh các gói' })).toHaveAttribute('href', '/pricing')

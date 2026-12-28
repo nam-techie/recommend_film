@@ -1,6 +1,7 @@
 import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app'
 import { getDatabase, type Database } from 'firebase/database'
-import { getAuth, type Auth } from 'firebase/auth'
+import { browserLocalPersistence, browserSessionPersistence, getAuth, indexedDBLocalPersistence, initializeAuth, type Auth } from 'firebase/auth'
+import { readAuthHint } from '@/lib/auth-hint'
 
 export const firebaseConfig: FirebaseOptions = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -22,7 +23,11 @@ let database: Database | null = null
 if (hasAuthConfig) {
   try {
     app = getApps()[0] || initializeApp(firebaseConfig)
-    auth = getAuth(app)
+    // On phones and Safari, getAuth loads Google's sign-in frame before it says who is signed in. A member who already
+    // is does not need that frame, so popup calls pass browserPopupRedirectResolver themselves and load it when used.
+    auth = typeof window !== 'undefined' && readAuthHint() === 'in'
+      ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] })
+      : getAuth(app)
   } catch (error) {
     console.error('Firebase Auth initialization failed:', error)
   }

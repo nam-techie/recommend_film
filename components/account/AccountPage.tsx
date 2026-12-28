@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Activity, AlertTriangle, BarChart3, Bell, Bookmark, Check, ChevronRight, Eye, Film, Heart, History, KeyRound, LayoutDashboard, Loader2, Lock, LogOut, RefreshCcw, Save, Settings, Shield, Ticket, Trash2, UserPlus, UserRound, Users, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, Bell, Bookmark, Check, ChevronRight, Eye, Film, Heart, History, KeyRound, LayoutDashboard, Loader2, Lock, LogOut, RefreshCcw, Save, Settings, Ticket, Trash2, UserPlus, UserRound, Users, X } from 'lucide-react'
 import { useAccount } from '@/hooks/useAccount'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AccountPlanCard } from '@/components/account/AccountPlanCard'
@@ -17,7 +17,9 @@ import { PersonalizationSetting } from '@/components/account/PersonalizationSett
 import { ProfileCoverPreview } from '@/components/account/ProfileCoverPreview'
 import { ProfileMediaControls } from '@/components/account/ProfileMediaControls'
 import { ResumeRow } from '@/components/sections/ContinueWatching'
+import { SessionsPanel } from '@/components/account/SessionsPanel'
 import { SectionHeading } from '@/components/sections/SectionHeading'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,23 +38,19 @@ const ViewingStats = dynamic(() => import('@/components/account/ViewingStats').t
 const MovieListsPanel = dynamic(() => import('@/components/account/MovieListsPanel').then((module) => module.MovieListsPanel), { ssr: false, loading })
 const ShareCardBuilder = dynamic(() => import('@/components/account/ShareCardBuilder').then((module) => module.ShareCardBuilder), { ssr: false, loading })
 const FriendSearchPanel = dynamic(() => import('@/components/account/FriendSearchPanel').then((module) => module.FriendSearchPanel), { ssr: false, loading })
-const AccountActivityPanel = dynamic(() => import('@/components/account/AccountActivityPanel').then((module) => module.AccountActivityPanel), { ssr: false, loading })
 const GithubStarClaimPanel = dynamic(() => import('@/components/account/GithubStarClaimPanel').then((module) => module.GithubStarClaimPanel), { ssr: false, loading })
 const FeedbackHistoryPanel = dynamic(() => import('@/components/account/FeedbackHistoryPanel').then((module) => module.FeedbackHistoryPanel), { ssr: false, loading })
 
-type Tab = 'overview' | 'movies' | 'stats' | 'friends' | 'notifications' | 'profile' | 'plan' | 'activity' | 'privacy' | 'security'
+type Tab = 'overview' | 'movies' | 'stats' | 'friends' | 'notifications' | 'profile' | 'plan' | 'privacy' | 'security'
 type MovieFilter = 'all' | 'watchLater' | 'favorite' | 'watching' | 'completed'
-const tabs: Array<{ id: Tab; label: string; icon: typeof UserRound }> = [
-  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'movies', label: 'Phim của tôi', icon: Bookmark },
-  { id: 'stats', label: 'Thống kê', icon: BarChart3 },
-  { id: 'friends', label: 'Bạn bè', icon: Users },
-  { id: 'notifications', label: 'Thông báo', icon: Bell },
-  { id: 'profile', label: 'Hồ sơ', icon: UserRound },
-  { id: 'plan', label: 'Gói và hỗ trợ', icon: Ticket },
-  { id: 'activity', label: 'Hoạt động', icon: Activity },
-  { id: 'privacy', label: 'Quyền riêng tư', icon: Shield },
-  { id: 'security', label: 'Bảo mật', icon: Lock },
+const tabLabels: Record<Tab, string> = { overview: 'Tổng quan', movies: 'Phim của tôi', stats: 'Thống kê', friends: 'Bạn bè', notifications: 'Thông báo', profile: 'Hồ sơ', plan: 'Gói và hỗ trợ', privacy: 'Riêng tư', security: 'Bảo mật' }
+/** The menu. A section with several tabs opens on its first one and lists the rest above the page. */
+const sections: Array<{ label: string; icon: typeof UserRound; tabs: Tab[] }> = [
+  { label: 'Tổng quan', icon: LayoutDashboard, tabs: ['overview'] },
+  { label: 'Phim của tôi', icon: Bookmark, tabs: ['movies'] },
+  { label: 'Thống kê', icon: BarChart3, tabs: ['stats'] },
+  { label: 'Bạn bè', icon: Users, tabs: ['friends', 'notifications'] },
+  { label: 'Cài đặt', icon: Settings, tabs: ['profile', 'plan', 'privacy', 'security'] },
 ]
 const movieFilters: Array<{ id: MovieFilter; label: string; keep: (item: WatchlistMovie) => boolean }> = [
   { id: 'all', label: 'Tất cả', keep: () => true },
@@ -85,7 +83,7 @@ function LibraryCard({ item, onChange, onRemove }: { item: WatchlistMovie; onCha
       <div className="-ml-2 flex items-center">
         <button type="button" aria-pressed={Boolean(item.watchLater)} aria-label={`Xem sau ${item.title}`} title="Xem sau" onClick={() => onChange({ watchLater: !item.watchLater })} className={cn(toggle, item.watchLater ? 'text-accent-soft' : 'text-fg-muted hover:text-fg')}><Bookmark className={cn('h-5 w-5', item.watchLater && 'fill-current')} aria-hidden /></button>
         <button type="button" aria-pressed={Boolean(item.favorite)} aria-label={`Yêu thích ${item.title}`} title="Yêu thích" onClick={() => onChange({ favorite: !item.favorite })} className={cn(toggle, item.favorite ? 'text-bad' : 'text-fg-muted hover:text-fg')}><Heart className={cn('h-5 w-5', item.favorite && 'fill-current')} aria-hidden /></button>
-        <button type="button" aria-label={`Bỏ ${item.title} khỏi danh sách`} title="Bỏ khỏi danh sách" onClick={onRemove} className={cn(toggle, 'ml-auto text-fg-muted hover:text-bad')}><Trash2 className="h-5 w-5" aria-hidden /></button>
+        <span className="ml-auto"><ConfirmButton variant="ghost" size="icon-lg" iconSize="lg" aria-label={`Bỏ ${item.title} khỏi danh sách`} confirm="Bỏ?" onConfirm={onRemove} className="rounded-full text-fg-muted hover:text-bad"><Trash2 aria-hidden /></ConfirmButton></span>
       </div>
     </li>
   )
@@ -96,6 +94,7 @@ export function AccountPage() {
   const account = useAccount(); const { records, episodeRecords } = useWatchProgress()
   const { entitlement } = useEntitlement()
   const [tab, setTab] = useState<Tab>('overview'); const [draft, setDraft] = useState<PublicProfile | null>(null); const [usernameState, setUsernameState] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle')
+  const [settingsBusy, setSettingsBusy] = useState(false)
   const [saving, setSaving] = useState(false); const [message, setMessage] = useState<string | null>(null); const [deleteOpen, setDeleteOpen] = useState(false); const [deletePassword, setDeletePassword] = useState('')
   const [movieFilter, setMovieFilter] = useState<MovieFilter>('all')
   const [securityMessage, setSecurityMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
@@ -115,7 +114,8 @@ export function AccountPage() {
   }, [user])
   useEffect(() => {
     const requestedTab = searchParams.get('tab') || (searchParams.get('upgrade') ? 'plan' : null)
-    if (tabs.some((item) => item.id === requestedTab)) setTab(requestedTab as Tab)
+    // The old activity tab now lives under security.
+    setTab(requestedTab === 'activity' ? 'security' : requestedTab && Object.hasOwn(tabLabels, requestedTab) ? requestedTab as Tab : 'overview')
   }, [searchParams])
   useEffect(() => {
     const notice = window.sessionStorage.getItem('cinemind:auth-notice')
@@ -142,7 +142,7 @@ export function AccountPage() {
   const hasEmailIdentity = !user.isAnonymous && Boolean(user.email)
 
   const selectTab = (nextTab: Tab) => {
-    setTab(nextTab)
+    setTab(nextTab); setMessage(null)
     router.replace(`/account?tab=${nextTab}`, { scroll: false })
   }
 
@@ -185,14 +185,18 @@ export function AccountPage() {
     catch (error) { setMessage(error instanceof Error ? error.message : 'Không lưu được hồ sơ.') }
     finally { setSaving(false) }
   }
-  const updatePrivacy = (key: keyof AccountSettings['privacy'], value: boolean) => {
+  const changeSettings = async (change: Partial<AccountSettings>) => {
     if (account.degraded) { setMessage('Hãy khôi phục kết nối dữ liệu trước khi thay đổi quyền riêng tư.'); return }
-    void account.updateSettings({ ...account.settings, privacy: { ...account.settings.privacy, [key]: value }, updatedAt: Date.now() })
+    setSettingsBusy(true); setMessage(null)
+    try { await account.updateSettings({ ...account.settings, ...change, updatedAt: Date.now() }); setMessage('Đã lưu.') }
+    catch (error) { setMessage(`Chưa lưu được. ${error instanceof Error ? error.message : 'Hãy thử lại.'}`) }
+    finally { setSettingsBusy(false) }
   }
 
   const plan = entitlement?.plan || 'normal'
   const planUntil = plan !== 'normal' && entitlement?.expiresAt ? ` đến ${formatDate(entitlement.expiresAt)}` : ''
   const watchedEpisodes = episodeRecords.filter((item) => item.completed).length
+  const section = sections.find((item) => item.tabs.includes(tab))!
   const shownMovies = watchlistItems.filter(movieFilters.find((filter) => filter.id === movieFilter)!.keep)
 
   return (
@@ -206,11 +210,11 @@ export function AccountPage() {
           </div>
           <MembershipBadge plan={plan} compact className="md:mr-12 lg:hidden" />
         </div>
-        <nav aria-label="Mục tài khoản" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:px-0">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => selectTab(id)} className={cn('flex h-11 shrink-0 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors lg:w-full', tab === id ? 'bg-accent/15 text-accent-soft' : 'text-fg-secondary hover:bg-surface-2 hover:text-fg')}>
+        <nav aria-label="Mục tài khoản" className="flex gap-1 lg:block lg:space-y-1">
+          {sections.map(({ label, icon: Icon, tabs }) => (
+            <button key={label} type="button" aria-current={section.label === label ? 'page' : undefined} onClick={() => selectTab(tabs[0])} className={cn('relative flex h-14 min-w-0 flex-auto flex-col items-center justify-center gap-1 whitespace-nowrap rounded-md text-xs font-medium transition-colors lg:h-11 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm', section.label === label ? 'bg-accent/15 text-accent-soft' : 'text-fg-secondary hover:bg-surface-2 hover:text-fg')}>
               <Icon className="h-4 w-4" aria-hidden />{label}
-              {id === 'notifications' && account.unreadCount > 0 && <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-fg">{account.unreadCount}</span>}
+              {tabs.includes('notifications') && account.unreadCount > 0 && <span className="absolute -top-1 right-0 min-w-4 rounded-full bg-accent px-1 text-center text-xs font-bold leading-4 text-accent-fg lg:static lg:ml-auto lg:px-2 lg:py-0.5">{account.unreadCount}</span>}
             </button>
           ))}
         </nav>
@@ -223,6 +227,12 @@ export function AccountPage() {
             <p className="min-w-0 flex-1 text-fg-secondary"><strong className="block font-semibold text-fg">Chưa kết nối được tài khoản</strong>{account.error} Phim và thông báo sẽ hiện lại khi có kết nối.</p>
             <Button type="button" variant="outline" onClick={account.retry} className="h-11 shrink-0"><RefreshCcw className="h-4 w-4" aria-hidden />Thử lại</Button>
           </div>
+        )}
+
+        {section.tabs.length > 1 && (
+          <nav aria-label={section.label} className="mb-6 flex flex-wrap gap-2">
+            {section.tabs.map((id) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => selectTab(id)} className={cn('min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors', tab === id ? 'border-accent bg-accent/15 text-fg' : 'border-border text-fg-secondary hover:border-accent/50 hover:text-fg')}>{tabLabels[id]}{id === 'notifications' && account.unreadCount > 0 && ` (${account.unreadCount})`}</button>)}
+          </nav>
         )}
 
         {tab === 'overview' && (
@@ -301,8 +311,6 @@ export function AccountPage() {
           </>
         )}
 
-        {tab === 'activity' && <AccountActivityPanel sessions={account.sessions} activities={account.activities} presence={account.selfPresence} />}
-
         {tab === 'friends' && (
           <>
             <PageHeader title="Bạn bè" description="Kết bạn để mời nhau xem chung và hát karaoke." />
@@ -314,7 +322,7 @@ export function AccountPage() {
               <section>
                 <h2 className="text-title-2 mb-4 text-fg">Danh sách bạn bè</h2>
                 {Object.keys(account.friends).length
-                  ? <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{Object.values(account.friends).map((friend) => <li key={friend.uid}><Person name={friend.displayName} username={friend.username} avatar={friend.avatar} status={<PresenceBadge presence={account.friendPresence[friend.uid]} className="mt-1" />}><Button size="sm" variant="ghost" className="text-fg-muted" onClick={() => void account.unfriend(friend.uid)}>Hủy kết bạn</Button></Person></li>)}</ul>
+                  ? <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{Object.values(account.friends).map((friend) => <li key={friend.uid}><Person name={friend.displayName} username={friend.username} avatar={friend.avatar} status={<PresenceBadge presence={account.friendPresence[friend.uid]} className="mt-1" />}><ConfirmButton size="sm" variant="ghost" className="text-fg-muted" confirm="Chắc chắn hủy?" onConfirm={() => void account.unfriend(friend.uid)}>Hủy kết bạn</ConfirmButton></Person></li>)}</ul>
                   : <Empty icon={UserPlus} title="Chưa có bạn bè" text="Tìm bằng tên người dùng hoặc email ở ô phía trên." />}
               </section>
             </div>
@@ -332,19 +340,19 @@ export function AccountPage() {
           <>
             <PageHeader title="Quyền riêng tư" description="Bạn chọn người khác được thấy gì." />
             <div className="max-w-3xl space-y-5">
+              {message && <p role="status" className={cn(box, 'sticky top-20 z-10 p-3 text-sm text-fg shadow-lg')}>{message}</p>}
               <div className={cn(box, 'divide-y divide-border')}>
-                {privacyOptions.map(({ key, label, text, icon: Icon }) => <label key={key} className="flex cursor-pointer items-center gap-4 p-4"><Icon className="h-5 w-5 shrink-0 text-accent-soft" aria-hidden /><span className="min-w-0 flex-1"><span className="block font-medium text-fg">{label}</span><span className="block text-sm text-fg-muted">{text}</span></span><input type="checkbox" checked={account.settings.privacy[key]} onChange={(event) => updatePrivacy(key, event.target.checked)} className="h-5 w-5 shrink-0" /></label>)}
+                {privacyOptions.map(({ key, label, text, icon: Icon }) => <label key={key} className="flex cursor-pointer items-center gap-4 p-4"><Icon className="h-5 w-5 shrink-0 text-accent-soft" aria-hidden /><span className="min-w-0 flex-1"><span className="block font-medium text-fg">{label}</span><span className="block text-sm text-fg-muted">{text}</span></span><input type="checkbox" checked={account.settings.privacy[key]} disabled={settingsBusy} onChange={(event) => void changeSettings({ privacy: { ...account.settings.privacy, [key]: event.target.checked } })} className="h-5 w-5 shrink-0" /></label>)}
               </div>
               <PersonalizationSetting enabled={account.settings.personalizationEnabled} />
-              <EmailNotificationSetting />
-              {message && <p role="status" className="text-sm text-fg-secondary">{message}</p>}
+              <EmailNotificationSetting enabled={account.settings.emailNotifications} disabled={settingsBusy} onChange={(emailNotifications) => void changeSettings({ emailNotifications })} />
             </div>
           </>
         )}
 
         {tab === 'security' && (
           <>
-            <PageHeader title="Bảo mật" description="Email, mật khẩu và đăng xuất." />
+            <PageHeader title="Bảo mật" description="Email, mật khẩu, thiết bị và đăng xuất." />
             <div className="max-w-3xl space-y-5">
               {securityMessage && <p role={securityMessage.tone === 'error' ? 'alert' : 'status'} className={cn('rounded-lg border p-3 text-sm text-fg', securityMessage.tone === 'error' ? 'border-bad/30 bg-bad/10' : 'border-ok/30 bg-ok/10')}>{securityMessage.text}</p>}
               <div className={cn(box, 'divide-y divide-border')}>
@@ -356,6 +364,7 @@ export function AccountPage() {
                   <Button variant="outline" className="h-11" disabled={!hasEmailIdentity || securityBusy !== null} onClick={() => user.email && void runSecurityAction('reset', () => resetPassword(user.email!), 'Đã gửi email đặt lại mật khẩu.')}>{securityBusy === 'reset' ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Đang gửi" /> : 'Gửi email'}</Button>
                 </SettingRow>
               </div>
+              <SessionsPanel sessions={account.sessions} />
               <Button variant="outline" className="h-11" onClick={() => void logout().then(() => router.replace('/'))}><LogOut className="h-4 w-4" aria-hidden />Đăng xuất</Button>
               <div className="rounded-lg border border-bad/30 bg-bad/[0.06] p-5">
                 <h2 className="font-semibold text-fg">Xóa tài khoản</h2>

@@ -19,6 +19,18 @@ const FALLBACK_PLANS = Object.fromEntries((['normal', 'premium', 'ultra'] as Acc
   source: 'fallback_unavailable' as const,
 }])) as Record<AccountPlan, PlanCatalogEntry>
 
+const REMEMBERED = 'cinemind:entitlement'
+/** The plan this browser saw last, shown while the server is asked again. It changes looks only: every paid action is checked on the server. */
+function rememberedEntitlement(uid: string): AccountEntitlement | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REMEMBERED) || 'null') as AccountEntitlement | null
+    return saved?.uid === uid && saved.plan in PLAN_CAPABILITIES && (!saved.expiresAt || saved.expiresAt > Date.now()) ? saved : null
+  } catch { return null }
+}
+function rememberEntitlement(value: AccountEntitlement | null) {
+  try { if (value) localStorage.setItem(REMEMBERED, JSON.stringify(value)); else localStorage.removeItem(REMEMBERED) } catch { /* Private mode: ask every time. */ }
+}
+
 export interface MonetizationContextValue {
   plans: Record<AccountPlan, PlanCatalogEntry>
   entitlement: AccountEntitlement | null
@@ -37,7 +49,6 @@ export function MonetizationProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth()
   const [plans, setPlans] = useState(FALLBACK_PLANS)
   const [entitlement, setEntitlement] = useState<AccountEntitlement | null>(null)
-  const [capabilities, setCapabilities] = useState<PlanCapabilities | null>(null)
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [entitlementLoading, setEntitlementLoading] = useState(true)
   const [catalogError, setCatalogError] = useState<string | null>(null)
@@ -61,20 +72,22 @@ export function MonetizationProvider({ children }: { children: ReactNode }) {
 
   const refreshEntitlement = useCallback(async () => {
     if (!user) {
+      rememberEntitlement(null)
       setEntitlement(null)
-      setCapabilities(null)
       setEntitlementError(null)
       setEntitlementLoading(false)
       return
     }
-    setEntitlementLoading(true)
+    const known = rememberedEntitlement(user.uid)
+    setEntitlement((current) => current?.uid === user.uid ? current : known)
+    setEntitlementLoading(!known)
     try {
       const token = await user.getIdToken()
       const response = await fetch('/api/me/entitlement', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
-      const payload = await response.json().catch(() => ({})) as { entitlement?: AccountEntitlement; capabilities?: PlanCapabilities; error?: string }
+      const payload = await response.json().catch(() => ({})) as { entitlement?: AccountEntitlement; error?: string }
       if (!response.ok || !payload.entitlement) throw new Error(payload.error || 'Không thể tải thông tin gói.')
+      rememberEntitlement(payload.entitlement)
       setEntitlement(payload.entitlement)
-      setCapabilities(payload.capabilities || PLAN_CAPABILITIES[payload.entitlement.plan])
       setEntitlementError(null)
     } catch (error) {
       setEntitlementError(error instanceof Error ? error.message : 'Không thể tải thông tin gói.')
@@ -111,14 +124,14 @@ export function MonetizationProvider({ children }: { children: ReactNode }) {
   const value = useMemo<MonetizationContextValue>(() => ({
     plans,
     entitlement,
-    capabilities,
+    capabilities: entitlement && PLAN_CAPABILITIES[entitlement.plan],
     catalogLoading,
     entitlementLoading: authLoading || entitlementLoading,
     catalogError,
     entitlementError,
     refreshCatalog,
     refreshEntitlement,
-  }), [authLoading, capabilities, catalogError, catalogLoading, entitlement, entitlementError, entitlementLoading, plans, refreshCatalog, refreshEntitlement])
+  }), [authLoading, catalogError, catalogLoading, entitlement, entitlementError, entitlementLoading, plans, refreshCatalog, refreshEntitlement])
 
   return <MonetizationContext.Provider value={value}>{children}</MonetizationContext.Provider>
 }

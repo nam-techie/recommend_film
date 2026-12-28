@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { io, Socket } from 'socket.io-client'
 import { useAuth } from '@/components/auth/AuthProvider'
+import { useEntitlement } from '@/hooks/useEntitlement'
 import { Check, Copy, Download, Heart, ListMusic, LogIn, LogOut, Maximize, Mic2, X } from 'lucide-react'
 import { useKaraokeVoice, VOICE_READY } from '@/hooks/useKaraokeVoice'
 import { useKaraokeAudio, useVocalMonitor } from '@/hooks/useKaraokeAudio'
@@ -52,7 +53,9 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   const [messages, setMessages] = useState<WatchPartyMessage[]>([]), [unread, setUnread] = useState(0)
   const [videoCode, setVideoCode] = useState(-1), [clock, setClock] = useState({ at: 0, length: 0 })
   const audio = useKaraokeAudio()
-  const [access, setAccess] = useState(karaokeCapabilities('normal'))
+  // Until the room service answers, show the plan the site already knows instead of a locked room.
+  const { entitlement } = useEntitlement(), [granted, setAccess] = useState<ReturnType<typeof karaokeCapabilities> | null>(null)
+  const access = granted || karaokeCapabilities(entitlement?.plan)
   const [reactions, setReactions] = useState<Array<KaraokeReaction & { at: number }>>([])
   const [tab, setTab] = useState<'room' | 'favorites' | 'playlists'>('room')
   const [participantVolumes, setParticipantVolumes] = useState<Record<string, number>>({})
@@ -76,7 +79,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   // Device names appear only after the browser has granted the mic.
   useEffect(() => { if (mic) audio.refresh() }, [mic]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    setAccess(karaokeCapabilities('normal')); setReactions([])
+    setAccess(null); setReactions([])
     if (!auth.user || !base()) return
     const s = io(`${base().replace(/\/$/, '')}/karaoke`, { auth: async cb => cb({ firebaseIdToken: await auth.getIdToken() }) }); socket.current = s
     const calibrate = async () => {

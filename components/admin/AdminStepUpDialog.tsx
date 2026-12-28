@@ -6,6 +6,7 @@ import {
   TotpMultiFactorGenerator,
   getMultiFactorResolver,
   signInWithEmailAndPassword,
+  browserPopupRedirectResolver,
   signInWithPopup,
   signOut,
   type MultiFactorResolver,
@@ -96,7 +97,7 @@ export function useAdminStepUp() {
       const auth = await getAdminStepUpAuth()
       try {
         const credential = provider === 'google'
-          ? await signInWithPopup(auth, new GoogleAuthProvider())
+          ? await signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver)
           : await signInWithEmailAndPassword(auth, user.email, password)
         await exchangeCredential(credential)
       } catch (nextError) {
