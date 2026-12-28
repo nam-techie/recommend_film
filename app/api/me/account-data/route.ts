@@ -23,6 +23,7 @@ export async function DELETE(request: Request) {
       [`accountSessions/${identity.uid}`]: null,
       [`movieLists/${identity.uid}`]: null,
       [`karaokeLibraries/${identity.uid}`]: null,
+      [`karaokeCatalogAdds/${identity.uid}`]: null,
       [`movieListRate/${identity.uid}`]: null,
       [`discoveryRate/${identity.uid}`]: null,
       [`analytics/onlineSessions/${identity.uid}`]: null,

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { KaraokeSongSearch } from '@/components/karaoke/KaraokeSongSearch'
 import { karaokeQuery, parseSongs } from '@/lib/karaoke-search'
+import { findSongs, readCatalog } from '@/lib/karaoke-catalog'
 import { MonetizationError } from '@/lib/server/monetization-error'
 
 const requireUser = vi.hoisted(() => vi.fn())
@@ -21,16 +22,36 @@ describe('finding a karaoke song', () => {
     expect(parseSongs(null)).toEqual([])
   })
 
-  it('adds a found song with one tap, and a pasted link without searching', async () => {
-    const search = vi.fn(async () => [song]), add = vi.fn(async () => true)
-    const view = render(<KaraokeSongSearch disabled={false} full={false} queued={[]} search={search} add={add} />)
-    const box = screen.getByRole('textbox')
-    fireEvent.change(box, { target: { value: 'nơi này có anh' } }); fireEvent.click(screen.getByRole('button', { name: 'Tìm' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Thêm Nơi Này Có Anh' }))
-    expect(add).toHaveBeenCalledWith('https://www.youtube.com/watch?v=abcdefghijk', 'Nơi Này Có Anh')
-    view.rerender(<KaraokeSongSearch disabled={false} full={false} queued={['abcdefghijk']} search={search} add={add} />)
-    expect(screen.getByRole('button', { name: /đã có trong hàng chờ/ })).toBeDisabled()
-    fireEvent.change(box, { target: { value: 'https://youtu.be/12345678901' } }); fireEvent.click(screen.getByRole('button', { name: 'Thêm' }))
+  it('looks through the catalogue while typing, without tone marks, exact names first', () => {
+    const songs = readCatalog({ channels: ['ACV'], songs: [['aaaaaaaaaaa', 0, 'Có Anh Nơi Này Karaoke'], ['bbbbbbbbbbb', 0, 'Karaoke Nơi Này Có Anh'], ['ccccccccccc', 0, 'Đom Đóm Beat']] })
+    expect(findSongs(songs, 'noi nay co anh').map(found => found.videoId)).toEqual(['bbbbbbbbbbb', 'aaaaaaaaaaa'])
+    expect(findSongs(songs, 'dom')[0]).toMatchObject({ videoId: 'ccccccccccc', channel: 'ACV' }); expect(findSongs(songs, 'n')).toEqual([])
+    for (const typo of ['noi nay co ah', 'nio nay co anh', 'noi nayy co anh']) expect(findSongs(songs, typo).map(found => found.videoId), typo).toContain('bbbbbbbbbbb')
+    expect(findSongs(songs, 'noii nayy co anh')).toEqual([])
+  })
+})
+
+describe('the song box', () => {
+  const songs = Array.from({ length: 12 }, (_, i) => [`lactroi${String(i).padStart(4, '0')}`, 0, `Lạc Trôi Karaoke ${i}`])
+  const show = (props = {}) => { const search = vi.fn(async () => [song]), add = vi.fn(async () => true); const view = render(<KaraokeSongSearch disabled={false} full={false} queued={[]} search={search} add={add} {...props} />); return { ...view, search, add, box: screen.getByRole('textbox') } }
+  const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } })
+  const rows = () => screen.queryAllByRole('button', { name: /^Thêm / })
+  beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => Response.json({ channels: ['ACV'], songs }))) })
+
+  it('shows a few songs while typing and more on Enter, without spending a search', async () => {
+    const { box, search, add } = show()
+    fireEvent.focus(box); type('lac tr'); await waitFor(() => expect(rows()).toHaveLength(4))
+    fireEvent.click(rows()[0]); expect(add).toHaveBeenCalledWith('https://www.youtube.com/watch?v=lactroi0000', 'Lạc Trôi Karaoke 0')
+    fireEvent.submit(screen.getByRole('search')); await waitFor(() => expect(rows()).toHaveLength(10))
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' })); expect(rows()).toHaveLength(12); expect(search).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm thêm trên YouTube' })); await screen.findByRole('button', { name: 'Thêm Nơi Này Có Anh' }); expect(search).toHaveBeenCalledOnce()
+  })
+
+  it('asks YouTube by itself for a song the catalogue does not have, and adds a pasted link at once', async () => {
+    const { box, search, add } = show({ queued: ['abcdefghijk'] })
+    fireEvent.focus(box); type('bài lạ'); fireEvent.submit(screen.getByRole('search'))
+    expect(await screen.findByRole('button', { name: /đã có trong hàng chờ/ })).toBeDisabled(); expect(search).toHaveBeenCalledWith('bài lạ')
+    type('https://youtu.be/12345678901'); fireEvent.click(screen.getByRole('button', { name: 'Thêm' }))
     await waitFor(() => expect(add).toHaveBeenLastCalledWith('https://youtu.be/12345678901', '')); expect(search).toHaveBeenCalledOnce()
   })
 })
