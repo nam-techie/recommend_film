@@ -26,6 +26,8 @@ describe('finding a karaoke song', () => {
     const songs = readCatalog({ channels: ['ACV'], songs: [['aaaaaaaaaaa', 0, 'Có Anh Nơi Này Karaoke'], ['bbbbbbbbbbb', 0, 'Karaoke Nơi Này Có Anh'], ['ccccccccccc', 0, 'Đom Đóm Beat']] })
     expect(findSongs(songs, 'noi nay co anh').map(found => found.videoId)).toEqual(['bbbbbbbbbbb', 'aaaaaaaaaaa'])
     expect(findSongs(songs, 'dom')[0]).toMatchObject({ videoId: 'ccccccccccc', channel: 'ACV' }); expect(findSongs(songs, 'n')).toEqual([])
+    for (const typo of ['noi nay co ah', 'nio nay co anh', 'noi nayy co anh']) expect(findSongs(songs, typo).map(found => found.videoId), typo).toContain('bbbbbbbbbbb')
+    expect(findSongs(songs, 'noii nayy co anh')).toEqual([])
   })
 })
 

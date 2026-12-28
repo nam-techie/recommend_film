@@ -14,6 +14,7 @@ import { KaraokeLibraryPanel } from './KaraokeLibraryPanel'
 import { useKaraokeTitles } from '@/hooks/useKaraokeTitles'
 import { fetchKaraokeYoutubeTitle, karaokeYoutubeId } from '@/lib/karaoke-youtube-title'
 import type { KaraokeSong } from '@/lib/karaoke-search'
+import { contributeSong } from '@/lib/karaoke-catalog'
 import { ConfirmButton, StageButton } from './KaraokePrimitives'
 import { KaraokeLobby } from './KaraokeLobby'
 import { KaraokePerformanceDesk } from './KaraokePerformanceDesk'
@@ -203,7 +204,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
           room={displayRoom!} host={host} uid={auth.user?.uid} library={personal.library} favorite={song=>void run(async()=>{await personal.favorite(song)})} command={(event,data)=>void run(()=>command(event,data))} disabled={disabled} queueNotice={queueNotice}
           search={findSongs} add={async (url, title) => {
             let added = false
-            await run(async () => { const id = karaokeYoutubeId(url); await command('queue:add', { url, label: title || (id ? await fetchKaraokeYoutubeTitle(id) : null) || '' }); added = true })
+            await run(async () => { const id = karaokeYoutubeId(url); await command('queue:add', { url, label: title || (id ? await fetchKaraokeYoutubeTitle(id) : null) || '' }); added = true; if (id) void contributeSong(id, auth.getIdToken) })
             return added
           }}
           select={takeTurn}

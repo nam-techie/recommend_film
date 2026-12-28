@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     if (!q) throw new MonetizationError('INVALID_QUERY', 'Nhập ít nhất 2 chữ cái.')
     if (!key) throw new MonetizationError('SEARCH_OFF', 'Web chưa bật tìm bài. Bạn dán link YouTube vào ô này nhé.', 503)
     const url = new URL('https://www.googleapis.com/youtube/v3/search')
-    url.search = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', maxResults: '15', regionCode: 'VN', relevanceLanguage: 'vi', safeSearch: 'moderate', q }).toString()
+    url.search = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', maxResults: '50', regionCode: 'VN', relevanceLanguage: 'vi', safeSearch: 'moderate', q }).toString()
     // shortcut: 100 searches a day for the whole site, shared through a 7-day cache; ask YouTube for more quota or limit each member when it runs out.
     const response = await fetch(url, { headers: { 'X-Goog-Api-Key': key }, next: { revalidate: 604800 }, signal: AbortSignal.timeout(6000) })
     if (response.status === 403 || response.status === 429) throw new MonetizationError('SEARCH_LIMIT', 'Hôm nay web đã hết lượt tìm bài. Bạn dán link YouTube vào ô này nhé.', 503)

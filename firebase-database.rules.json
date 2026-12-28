@@ -1,6 +1,8 @@
 {
   "rules": {
     "karaokeLibraries": { ".read": false, ".write": false },
+    "karaokeCatalog": { ".indexOn": ["at"], ".read": false, ".write": false },
+    "karaokeCatalogAdds": { ".read": false, ".write": false },
     "movieLists": { ".read": false, ".write": false },
     "movieListRate": { ".read": false, ".write": false },
     "discoveryRate": { ".read": false, ".write": false },
