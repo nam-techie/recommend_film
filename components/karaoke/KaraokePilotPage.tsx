@@ -20,9 +20,11 @@ import { KaraokeLobby } from './KaraokeLobby'
 import { KaraokePerformanceDesk } from './KaraokePerformanceDesk'
 import { KaraokeRoomPanels, nextSong, type KaraokePanel } from './KaraokeRoomPanels'
 import styles from './KaraokeStage.module.css'
-import { karaokeTarget, KaraokeDiagnostics, KaraokeRoom } from '@/lib/karaoke-types'
+import { controlsSong, karaokeTarget, KaraokeDiagnostics, KaraokeRoom, onStage } from '@/lib/karaoke-types'
+import type { WatchPartyMessage } from '@/lib/watch-party-types'
+import { KaraokeChat } from './KaraokeChat'
 
-type Player = { loadVideoById(id: string): void; cueVideoById(id: string): void; playVideo(): void; pauseVideo(): void; seekTo(n: number, ahead: boolean): void; getCurrentTime(): number; getPlayerState(): number; setVolume(n: number): void; destroy(): void }
+type Player = { loadVideoById(id: string): void; cueVideoById(id: string, startSeconds?: number): void; playVideo(): void; pauseVideo(): void; seekTo(n: number, ahead: boolean): void; getCurrentTime(): number; getDuration(): number; getPlayerState(): number; setVolume(n: number): void; destroy(): void }
 type YTApi = { Player: new (el: HTMLElement, options: object) => Player }
 let apiPromise: Promise<YTApi> | undefined
 function youtubeApi() {
@@ -36,6 +38,8 @@ function youtubeApi() {
 }
 // Only 2 is a real pause. A video that is about to start reports -1 or 5, and calling that a pause makes the server take the mic back.
 // The same goes for a phone that refuses to start the video: it was never playing, so nobody paused it.
+/** YouTube's code for a video that is loaded but has never been started. */
+const CUED = 5
 export const playerState = (code: number, played = true) => code === 0 ? 'ended' : code === 1 ? 'playing' : code === 2 && played ? 'paused' : 'buffering'
 const base = () => process.env.NEXT_PUBLIC_WATCH_PARTY_SOCKET_URL || process.env.NEXT_PUBLIC_WATCH_PARTY_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:4001' : '')
 export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
@@ -45,6 +49,8 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   const displayRoom = useKaraokeTitles(room)
   const [name, setName] = useState('Phòng hát thử'), [joinId, setJoinId] = useState('')
   const [panel, setPanel] = useState<KaraokePanel>('queue'), [copied, setCopied] = useState(false)
+  const [messages, setMessages] = useState<WatchPartyMessage[]>([]), [unread, setUnread] = useState(0)
+  const [videoCode, setVideoCode] = useState(-1), [clock, setClock] = useState({ at: 0, length: 0 })
   const audio = useKaraokeAudio()
   const [access, setAccess] = useState(karaokeCapabilities('normal'))
   const [reactions, setReactions] = useState<Array<KaraokeReaction & { at: number }>>([])
@@ -54,7 +60,7 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   const [offset, setOffset] = useState(0), [draftOffset, setDraftOffset] = useState(0)
   const [syncRating, setSyncRating] = useState(4), [voiceRating, setVoiceRating] = useState(4)
   const [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [diagnostic, setDiagnostic] = useState('Chưa có mẫu')
-  const current = useRef({ room, offset, uid: auth.user?.uid, connected }); current.current = { room, offset, uid: auth.user?.uid, connected }
+  const current = useRef({ room, offset, uid: auth.user?.uid, panel }); current.current = { room, offset, uid: auth.user?.uid, panel }
   const clocks = useRef({ offset: 0, rtt: 0 }), seq = useRef(0), lastSeek = useRef(0), lastSong = useRef('')
   /** When the singer last pressed play, and whether the video has really played since. */
   const startedAt = useRef(0), played = useRef(false)
@@ -84,12 +90,17 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
     s.on('account:access', a => setAccess(karaokeCapabilities(a.plan)))
     s.on('room:reaction', (event: KaraokeReaction) => { if (['heart','clap','fire'].includes(event.kind)) setReactions(old => [...old.slice(-7), { ...event, at: Date.now() }]) })
     s.on('room:snapshot', (r: KaraokeRoom) => {
-      if (!r.micBlocked || !r.banned || (r.performance && !r.performance.mics)) {
+      if (!r.micBlocked || !r.banned || !r.chatMuted || (r.performance && !r.performance.mics)) {
         mute(); player.current?.pauseVideo(); setRoom(null)
         setError('Socket karaoke đang dùng phiên bản cũ. Cần restart socket; thao tác này sẽ kết thúc các phòng đang chạy.')
         return
       }
       setRoom(old => !old || old.id !== r.id || r.revision >= old.revision ? r : old)
+    })
+    s.on('chat:history', setMessages)
+    s.on('chat:new', (message: WatchPartyMessage) => {
+      setMessages(old => [...old.slice(-99), message])
+      if (message.type === 'user' && message.memberId !== current.current.uid && current.current.panel !== 'chat') setUnread(n => n + 1)
     })
     s.on('room:replaced', () => { mute(); setRoom(null); setError('Phiên đã chuyển sang tab khác.') })
     s.on('room:banned', () => { mute(); player.current?.pauseVideo(); setRoom(null); setError('Bạn đã bị ban khỏi phòng này.') })
@@ -106,11 +117,11 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
     void youtubeApi().then(api => {
       if (stopped || !mount.current) return
       const el = document.createElement('div'); mount.current.appendChild(el)
-      player.current = new api.Player(el, { width: '100%', height: '100%', playerVars: { playsinline: 1, origin: location.origin }, events: {
+      player.current = new api.Player(el, { width: '100%', height: '100%', playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, origin: location.origin }, events: {
         onReady: () => { lastSong.current = ''; setReady(true) },
         onAutoplayBlocked: () => setError('Điện thoại chưa cho tự phát nhạc. Hãy bấm nút Play ngay trên video.'),
         onError: () => { setError('Video không phát được. Chủ phòng hãy chọn bài khác.'); report('error') },
-        onStateChange: (e: { data: number }) => { if (e.data === 1) played.current = true; if (e.data === 3) { stats.current.buffering++; settledUntil.current = Date.now() + 5000 } report(playerState(e.data, played.current)) }
+        onStateChange: (e: { data: number }) => { setVideoCode(e.data); if (e.data === 1) played.current = true; if (e.data === 3) { stats.current.buffering++; settledUntil.current = Date.now() + 5000 } report(playerState(e.data, played.current)) }
       } })
     })
     return () => { stopped = true; player.current?.destroy(); player.current = undefined; setReady(false) }
@@ -119,29 +130,57 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
   const report = (state?: string) => {
     const { room: r, uid } = current.current, p = r?.performance
     if (!p || p.singerMemberId !== uid || !socket.current?.connected || !player.current) return
-    void command('player:report', { performanceId: p.performanceId, seq: ++seq.current, currentTime: player.current.getCurrentTime(), state: state || playerState(player.current.getPlayerState(), played.current) }).catch(() => {})
+    const code = player.current.getPlayerState()
+    // A video that has not started says 0 whatever the room says, for example after a page reload mid-song.
+    const currentTime = code === CUED || code === -1 ? karaokeTarget(p, Date.now() + clocks.current.offset, 0) : player.current.getCurrentTime()
+    void command('player:report', { performanceId: p.performanceId, control: p.control, seq: ++seq.current, currentTime, state: state || playerState(code, played.current) }).catch(() => {})
   }
+  // Play, pause and seek can come from the host, so every player follows the room, the singer's own included.
+  useEffect(() => {
+    const p = room?.performance, yt = player.current
+    if (!p || !yt || !ready || lastSong.current !== p.performanceId) return
+    const mine = p.singerMemberId === current.current.uid, target = karaokeTarget(p, Date.now() + clocks.current.offset, mine ? 0 : current.current.offset)
+    if (Math.abs(yt.getCurrentTime() - target) > 1.5) {
+      lastSeek.current = Date.now(); settledUntil.current = Date.now() + 5000
+      // Seeking a video that has not started would start it.
+      if (yt.getPlayerState() === CUED) yt.cueVideoById(p.song.videoId, target); else yt.seekTo(target, true)
+    }
+    if (!mine) return
+    if (p.state === 'playing') { played.current = yt.getPlayerState() === 1; yt.playVideo() }
+    else if (p.state === 'paused') { startedAt.current = 0; yt.pauseVideo() }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room?.performance?.performanceId, room?.performance?.control])
   useEffect(() => { setOffset(0); setDraftOffset(0); lastSeek.current = 0 }, [room?.performance?.performanceId, room?.performance?.singerMemberId])
   useEffect(() => {
     const timer = setInterval(() => {
       const { room: r, uid, offset: delay } = current.current, p = r?.performance, yt = player.current
       if (!p || !yt || !ready) return
-      if (lastSong.current !== p.performanceId) { lastSong.current = p.performanceId; settledUntil.current = Date.now() + 5000; yt.cueVideoById(p.song.videoId); return }
+      if (lastSong.current !== p.performanceId) { lastSong.current = p.performanceId; settledUntil.current = Date.now() + 5000; yt.cueVideoById(p.song.videoId, karaokeTarget(p, Date.now() + clocks.current.offset, 0)); return }
+      setClock({ at: karaokeTarget(p, Date.now() + clocks.current.offset, 0), length: yt.getDuration() || 0 })
       const isSinger = p.singerMemberId === uid, target = karaokeTarget(p, Date.now() + clocks.current.offset, isSinger ? 0 : delay)
       if (!isSinger) {
         if (p.playback.isPlaying && yt.getPlayerState() !== 1 && yt.getPlayerState() !== 3) yt.playVideo()
         if (!p.playback.isPlaying && yt.getPlayerState() === 1) yt.pauseVideo()
         const drift = yt.getCurrentTime() - target
         const stable = p.playback.isPlaying && yt.getPlayerState() === 1 && Date.now() > settledUntil.current
-        if (Math.abs(drift) >= .75 && Date.now() - lastSeek.current >= 5000) { yt.seekTo(target, true); lastSeek.current = Date.now(); settledUntil.current = Date.now() + 5000; stats.current.corrections++ }
+        if (yt.getPlayerState() !== CUED && Math.abs(drift) >= .75 && Date.now() - lastSeek.current >= 5000) { yt.seekTo(target, true); lastSeek.current = Date.now(); settledUntil.current = Date.now() + 5000; stats.current.corrections++ }
         stats.current.samples.push({ at: Date.now(), driftMs: drift * 1000, offsetMs: delay, rttMs: clocks.current.rtt, reportAgeMs: Date.now() + clocks.current.offset - p.lastReportAt, stable, performanceId: p.performanceId }); if (stats.current.samples.length > 1800) stats.current.samples.shift()
         setDiagnostic(`Lệch video: ${Math.round(drift * 1000)} ms · RTT: ${clocks.current.rtt} ms`)
-      } else { if (p.state !== 'playing' && Date.now() - startedAt.current > 5000) yt.pauseVideo(); report() }
+      } else {
+        if (p.state !== 'playing') { if (Date.now() - startedAt.current > 5000) yt.pauseVideo() }
+        else if (!played.current && ![1, 3].includes(yt.getPlayerState())) yt.playVideo()
+        report()
+      }
     }, 1000); return () => clearInterval(timer)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready])
   useEffect(() => { player.current?.setVolume(audio.prefs.music) }, [audio.prefs.music, ready])
   const p = displayRoom?.performance, host = !!room?.members[auth.user?.uid || '']?.host, own = p?.singerMemberId === auth.user?.uid
+  const canControl = !!room && controlsSong(room, auth.user?.uid)
+  // Nobody steers YouTube itself: the buttons below follow the room's rules. It opens up only while the room plays and this
+  // video does not, because a phone may ask for a tap on the video and adverts have their own skip button.
+  const locked = !(p?.state === 'playing' && videoCode !== 1)
+  useEffect(() => { if (mount.current) mount.current.inert = locked }, [locked, room?.id])
   const exportStats = () => {
     const stable = stats.current.samples.filter(s => s.stable).map(s => Math.abs(s.driftMs)).sort((a,b) => a-b)
     const blob = new Blob([JSON.stringify({ ...stats.current, p95StableDriftMs: stable.length ? stable[Math.ceil(stable.length * .95) - 1] : null, manualAdjustments: manualAdjustments.current, connectionDurationMs: Date.now() - stats.current.startedAt, voiceState, captureSettings: settings, exportedAt: Date.now(), note: 'Offset là giá trị thử; RTT không phải độ trễ giọng một chiều.' }, null, 2)], { type: 'application/json' })
@@ -161,7 +200,8 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
     return data.songs
   }
   const pageRef = useRef<HTMLDivElement>(null), mySong = displayRoom ? nextSong(displayRoom) : undefined
-  const leave = () => void run(async () => { mute(); await command(host ? 'room:close' : 'room:leave'); location.href = '/karaoke' })
+  const leave = (event: 'room:leave' | 'room:close') => void run(async () => { mute(); await command(event); location.href = '/karaoke' })
+  const openPanel = (next: KaraokePanel) => { setPanel(next); if (next === 'chat') setUnread(0) }
   const takeTurn = (songId: string) => void run(() => command('performance:prepare', { songId }))
   const sing = async () => {
     // Phones only allow sound straight from the tap, so play before asking the server.
@@ -184,22 +224,23 @@ export default function KaraokePilotPage({ roomId }: { roomId?: string }) {
       <div className={styles.roomHeader}><div className={styles.roomInfo}><h2>{room.name}</h2><p className={styles.connection} data-connected={connected}>{connected ? 'Đã kết nối' : 'Mất kết nối · mic đã tắt'} · Phòng {room.id}</p></div><div className={styles.row}>
         <StageButton onClick={()=>void run(async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await pageRef.current?.requestFullscreen()})}><Maximize size={16} aria-hidden="true" />Toàn màn hình</StageButton>
         <StageButton onClick={() => void run(async () => { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000) })} disabled={busy}>{copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}<span aria-live="polite">{copied ? 'Đã chép link' : 'Mời bạn bè'}</span></StageButton>
-        {host ? <ConfirmButton quiet disabled={disabled} confirm="Bấm lần nữa để đóng phòng" onConfirm={leave}><LogOut size={16} aria-hidden="true" />Đóng phòng</ConfirmButton> : <StageButton quiet disabled={disabled} onClick={leave}><LogOut size={16} aria-hidden="true" />Rời phòng</StageButton>}
+        <StageButton quiet disabled={disabled} onClick={() => leave('room:leave')}><LogOut size={16} aria-hidden="true" />Rời phòng</StageButton>
+        {host && <ConfirmButton quiet disabled={disabled} confirm="Bấm lần nữa để đóng phòng" onConfirm={() => leave('room:close')}><X size={16} aria-hidden="true" />Đóng phòng</ConfirmButton>}
       </div></div>
       <div className={styles.layout}>
-        <KaraokePerformanceDesk canSing={access.canSing} cheers={<KaraokeReactions events={reactions} disabled={disabled} send={kind => void run(() => command('reaction:send', { kind }))} />} room={displayRoom!} uid={auth.user?.uid} tracks={tracks} own={own} host={host} disabled={disabled} notice={mic || !audio.prefs.hear ? monitorNotice : ''} mic={mic} pending={pending} micError={micError} voiceReady={voiceState === VOICE_READY} mount={mount} stageRef={stageRef}
+        <KaraokePerformanceDesk canSing={access.canSing} cheers={<KaraokeReactions events={reactions} disabled={disabled} send={kind => void run(() => command('reaction:send', { kind }))} />} room={displayRoom!} uid={auth.user?.uid} tracks={tracks} own={own} canControl={canControl} clock={clock} seek={position => void run(async () => { setClock(old => ({ ...old, at: position })); await command('performance:seek', { performanceId: p?.performanceId, position }) })} disabled={disabled} notice={mic || !audio.prefs.hear ? monitorNotice : ''} mic={mic} pending={pending} micError={micError} voiceReady={voiceState === VOICE_READY} mount={mount} stageRef={stageRef}
           myTurn={mySong?.addedBy === auth.user?.uid ? mySong : undefined} takeTurn={takeTurn}
-          addSong={() => { setPanel('queue'); setTimeout(() => document.getElementById('song-url')?.focus()) }}
-          openAudio={() => { setPanel('audio'); setTimeout(() => pageRef.current?.querySelector('aside')?.scrollIntoView({ block: 'start' })) }}
+          addSong={() => { openPanel('queue'); setTimeout(() => document.getElementById('song-url')?.focus()) }}
+          openAudio={() => { openPanel('audio'); setTimeout(() => pageRef.current?.querySelector('aside')?.scrollIntoView({ block: 'start' })) }}
           listen={() => void run(async () => { await connectVoice(); if (p?.state === 'playing') player.current?.playVideo() })}
-          prepare={() => { setPanel('audio'); void run(prepareMic) }}
-          start={() => void run(sing)}
+          prepare={() => { openPanel('audio'); void run(prepareMic) }}
+          start={() => void run(own ? sing : () => command('performance:start', { performanceId: p?.performanceId }))}
           resume={() => void run(async () => { await prepareMic(); await sing() })}
-          pause={() => void run(async () => { startedAt.current = 0; mute(); await command('performance:pause', { performanceId: p?.performanceId }) })}
-          end={() => void run(async () => { mute(); await command('performance:end', { performanceId: p?.performanceId }) })}
+          pause={() => void run(async () => { startedAt.current = 0; await command('performance:pause', { performanceId: p?.performanceId }) })}
+          end={() => void run(() => command('performance:end', { performanceId: p?.performanceId }))}
           mute={() => void run(async () => { mute(); await command('voice:release', { performanceId: p?.performanceId }) })} />
-        <KaraokeRoomPanels canSing={access.canSing} panel={panel} setPanel={setPanel} audio={<KaraokeAudioPanel audio={audio} notice={monitorNotice} unlock={() => void run(audio.unlock)}
-          friends={p && p.state !== 'ended' ? [p.singerMemberId, p.duetMemberId].filter((id): id is string => !!id && id !== auth.user?.uid).map(id => ({ id, name: displayRoom!.members[id]?.displayName || 'Thành viên' })) : []} friendVolumes={participantVolumes} setFriendVolume={(id, value) => setParticipantVolumes(old => ({ ...old, [id]: value }))}
+        <KaraokeRoomPanels canSing={access.canSing} panel={panel} setPanel={openPanel} unread={unread} chat={<KaraokeChat messages={messages} uid={auth.user?.uid || ''} online={Object.values(room.members).filter(m => m.connected).length} connected={connected} muted={!!room.chatMuted[auth.user?.uid || '']} send={text => command('chat:send', { text })} />} audio={<KaraokeAudioPanel audio={audio} notice={monitorNotice} unlock={() => void run(audio.unlock)}
+          friends={p && p.state !== 'ended' ? onStage(p).filter(id => id !== auth.user?.uid).map(id => ({ id, name: displayRoom!.members[id]?.displayName || 'Thành viên' })) : []} friendVolumes={participantVolumes} setFriendVolume={(id, value) => setParticipantVolumes(old => ({ ...old, [id]: value }))}
           delay={p && !own ? { value: draftOffset, onChange: setDraftOffset, apply: applyOffset } : undefined} />}
           room={displayRoom!} host={host} uid={auth.user?.uid} library={personal.library} favorite={song=>void run(async()=>{await personal.favorite(song)})} command={(event,data)=>void run(()=>command(event,data))} disabled={disabled} queueNotice={queueNotice}
           search={findSongs} add={async (url, title) => {

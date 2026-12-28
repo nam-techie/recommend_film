@@ -99,7 +99,9 @@
 .songHeading p { font-size: 12px; color: var(--stage-muted); }
 .songHeading p[data-live='true'] { color: var(--stage-accent); }
 .page .songHeading h2 { margin-top: 2px; font-size: 17px; line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.signals { display: grid; gap: 6px; min-width: 0; }
+.signals { display: grid; gap: 6px 16px; min-width: 0; }
+.signals[data-many='true'] { grid-template-columns: 1fr 1fr; }
+.signals[data-many='true'] .signal { grid-template-columns: minmax(0, 1fr) 40px; }
 .signal { display: grid; grid-template-columns: minmax(0, 1fr) 110px; align-items: center; gap: 4px 12px; }
 .signalHeader { min-width: 0; }
 .signalTitle { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
@@ -109,6 +111,10 @@
 .signal[data-signal='unavailable'] .signalStatus { color: hsl(var(--bad)); }
 .signal > p { grid-column: 1 / -1; }
 .equalizer { display: block; width: 100%; height: 28px; }
+.seek { display: flex; align-items: center; gap: 10px; color: var(--stage-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.page .seek input:disabled { cursor: default; opacity: .7; }
+.page .seek input:disabled::-webkit-slider-thumb { visibility: hidden; }
+.page .seek input:disabled::-moz-range-thumb { visibility: hidden; }
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .transport .fine { margin-left: 4px; }
 .page .audioShortcut { display: none; margin-left: auto; }
@@ -157,6 +163,12 @@
 .sidebar { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .page .sidebar :is(button, input, select, summary):focus-visible { outline-offset: -2px; }
 .panelTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-lg, 12px); background: var(--stage-surface); }
+.sidebar .panelTabs { grid-template-columns: repeat(4, auto); }
+.sidebar .panelTabs button { white-space: nowrap; }
+@media (max-width: 1500px) { .sidebar .panelTabs button svg { display: none; } }
+.panelTabs small[data-alert='true'] { min-width: 18px; padding: 1px 5px; border-radius: 999px; background: hsl(var(--accent)); color: hsl(var(--bg)); font-weight: 700; text-align: center; }
+.chat { height: min(520px, 70dvh); border-radius: var(--radius-lg, 12px); overflow: hidden; }
+.page .sidebar .chat input { min-height: 40px; border: 0; background: transparent; outline: none; }
 .tabs { width: fit-content; margin-bottom: 24px; }
 .panelTabs button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px; border-radius: var(--radius-md); color: var(--stage-muted); font-size: 13px; font-weight: 600; transition: background-color .2s, color .2s; }
 .panelTabs button:hover { color: var(--stage-ink); }

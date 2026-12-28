@@ -68,7 +68,7 @@ test('Ultra duet and downgrade revoke a previously granted mic',async t=>{
   assert.equal((await call(guest,'voice:authorize',{performanceId:turnId})).ok,true)
   plans.duet='normal';room.planCheckedAt=0
   await new Promise(resolve=>setTimeout(resolve,1400))
-  assert.equal(room.performance.duetMemberId,null)
+  assert.deepEqual(room.performance.partners,[])
   assert.ok(grants.some(g=>g.id==='duet' && !g.canPublish))
   assert.equal((await call(guest,'voice:authorize',{performanceId:turnId})).ok,false)
 })
