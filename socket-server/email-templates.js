@@ -53,14 +53,15 @@ export function buildWatchPartyInviteEmail({
     headerText(movieLanguage),
     Number.isFinite(movieRating) && movieRating > 0 ? `★ ${Number(movieRating).toFixed(1)}` : '',
   ].filter(Boolean)
-  const expiry = new Intl.DateTimeFormat('vi-VN', {
+  // Without a room it is an invitation to watch the film on one's own.
+  const expiry = room && new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(new Date(expiresAt))
   const subject = `${actor} mời bạn xem ${movie} trên CineMind`
   const textDetails = [headerText(movieOriginalTitle), ...meta, ...(genres.length ? [`Thể loại: ${genres.join(', ')}`] : [])].filter(Boolean).join(' · ')
-  const text = `${actor} mời bạn xem ${movie} trên CineMind.${textDetails ? ` ${textDetails}.` : ''} Mã phòng: ${room}. Tham gia: ${joinUrl}. Phòng hết hạn lúc ${expiry}.`
+  const text = `${actor} mời bạn xem ${movie} trên CineMind.${textDetails ? ` ${textDetails}.` : ''} ${room ? `Mã phòng: ${room}. Tham gia: ${joinUrl}. Phòng hết hạn lúc ${expiry}.` : `Xem tại: ${joinUrl}`}`
 
   const posterCell = safePosterUrl ? `<td class="poster-cell stack-column" width="184" valign="top" style="width:184px;padding:0 0 28px 28px"><img class="poster-image" src="${safePosterUrl}" width="184" alt="Poster ${safeMovie}" style="display:block;width:184px;max-width:184px;height:auto;border:0;border-radius:16px;background:#090c14;box-shadow:0 18px 45px rgba(0,0,0,.35)"></td>` : ''
   const highlightBadges = highlights.map((label) => renderBadge(label, label.startsWith('★') ? '#facc15' : '#f0abfc')).join('')
@@ -90,7 +91,7 @@ export function buildWatchPartyInviteEmail({
         <tr><td style="padding:28px 28px 22px">
           <div style="color:#e879f9;font-size:12px;font-weight:800;letter-spacing:.15em;text-transform:uppercase">✦ CineMind Spotlight</div>
           <h1 class="email-title" style="margin:13px 0 7px;font-size:29px;line-height:1.18;color:#ffffff">${safeActor} mời bạn xem phim</h1>
-          <p style="margin:0;color:#94a3b8;font-size:14px;line-height:1.55">Một lời mời xem chung đang chờ bạn.</p>
+          <p style="margin:0;color:#94a3b8;font-size:14px;line-height:1.55">${room ? 'Một lời mời xem chung đang chờ bạn.' : 'Bạn của bạn nghĩ bạn sẽ thích phim này.'}</p>
         </td></tr>
         <tr><td>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
@@ -101,16 +102,16 @@ export function buildWatchPartyInviteEmail({
               ${safeOriginalTitle ? `<p style="margin:7px 0 0;color:#94a3b8;font-size:14px;line-height:1.45">${safeOriginalTitle}</p>` : ''}
               ${meta.length ? `<p style="margin:13px 0 0;color:#cbd5e1;font-size:13px;line-height:1.6">${meta.map(escapeHtml).join(' &nbsp;•&nbsp; ')}</p>` : ''}
               ${genreBadges ? `<div style="margin-top:15px">${genreBadges}</div>` : ''}
-              <p style="margin:13px 0 18px;color:#cbd5e1;font-size:14px;line-height:1.6">Cùng đồng bộ phát, tạm dừng và tua phim ngay trên CineMind.</p>
+              ${room ? `<p style="margin:13px 0 18px;color:#cbd5e1;font-size:14px;line-height:1.6">Cùng đồng bộ phát, tạm dừng và tua phim ngay trên CineMind.</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;border:1px solid #2b3040;border-radius:14px;background:#090c14">
                 <tr><td style="padding:14px 16px"><div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.08em">Mã phòng</div><div style="margin-top:5px;font-size:22px;font-weight:800;letter-spacing:.13em;color:#f0abfc">${safeRoom}</div></td></tr>
-              </table>
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#c026d3" style="border-radius:12px;background:#c026d3"><a href="${safeJoinUrl}" style="display:inline-block;padding:13px 20px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800">Tham gia xem chung</a></td></tr></table>
+              </table>` : '<div style="height:18px"></div>'}
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#c026d3" style="border-radius:12px;background:#c026d3"><a href="${safeJoinUrl}" style="display:inline-block;padding:13px 20px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800">${room ? 'Tham gia xem chung' : 'Xem phim'}</a></td></tr></table>
             </td>
           </tr></table>
         </td></tr>
         <tr><td style="padding:18px 28px 24px;border-top:1px solid #242938;background:#0c101b">
-          <p style="margin:0;color:#94a3b8;font-size:12px;line-height:1.6">Phòng hết hạn lúc ${escapeHtml(expiry)}. Nếu nút không mở được, sao chép liên kết:<br><a href="${safeJoinUrl}" style="color:#e879f9;word-break:break-all">${safeJoinUrl}</a></p>
+          <p style="margin:0;color:#94a3b8;font-size:12px;line-height:1.6">${room ? `Phòng hết hạn lúc ${escapeHtml(expiry)}. ` : ''}Nếu nút không mở được, sao chép liên kết:<br><a href="${safeJoinUrl}" style="color:#e879f9;word-break:break-all">${safeJoinUrl}</a></p>
         </td></tr>
       </table>
       <p style="margin:16px 0 0;color:#64748b;font-size:11px;line-height:1.5">Email này được gửi vì tài khoản CineMind của bạn đang bật lời mời xem chung.</p>

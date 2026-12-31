@@ -37,8 +37,7 @@ export function isAllowedMediaUrl(value, configuredHosts = []) {
     if (/^10\.|^127\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false
     if (/^[sv]\d+\.kkphimplayer\d*\.com$/.test(host) || host === 'kkphimplayer.com' || host.endsWith('.kkphimplayer.com')) return true
     if (/^s\d+\.phim1280\.tv$/.test(host)) return true
-    if (host === 'a.kvp1202.com') return true // PhimAPI's main HLS CDN
-    if (host === 'a.kvp726.com') return true
+    if (/^a\.kvp\d{3,4}\.com$/.test(host)) return true // PhimAPI's main HLS CDN; the number changes every few months
     return configuredHosts.some((entry) => {
       const rule = String(entry || '').trim().toLowerCase()
       if (!rule) return false

@@ -15,7 +15,7 @@ const tabs = [
 export function MobileTabBar() {
   const pathname = usePathname()
   return (
-    <nav aria-label="Điều hướng nhanh" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+    <nav aria-label="Điều hướng nhanh" className="site-bar fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
       <ul className="grid grid-cols-5">
         {tabs.map(([href, label, Icon]) => {
           const active = pathname === href

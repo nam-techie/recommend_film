@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { CinemaToolButton } from './CinemaPartyTools'
 import { ArrowLeft, Armchair, Check, Expand, RotateCcw, Move3d, MonitorPlay, Play, Pause, Volume2, VolumeX, RotateCw, RefreshCw, Maximize, Minimize, Crown, LockKeyhole, PanelRightClose, PanelRightOpen, Keyboard, X } from 'lucide-react'
 import { cinemaLayout, CINEMA_CAPACITY, isVipSeat, CinemaPerson, CinemaSeatSnapshot } from '@/lib/cinema-layout'
+import { enterFullscreen } from '@/lib/fullscreen'
 import styles from './CinemaRoom.module.css'
 import { useCinemaVideo, CinemaPlayback } from './useCinemaVideo'
 import type { CinemaView } from './cinema-camera'
@@ -62,9 +63,9 @@ export default function CinemaRoom(props: Props) {
     if (hideControls.current) clearTimeout(hideControls.current)
     hideControls.current = setTimeout(() => setControlsVisible(false), 3000)
   }, [])
-  const enterFullscreen = async () => {
+  const openFullscreen = async () => {
     setExpanded(true); setShowSeats(false); revealControls()
-    try { if (!document.fullscreenElement) await root.current?.requestFullscreen?.() } catch { /* CSS fullscreen fallback. */ }
+    try { if (!document.fullscreenElement && root.current) await enterFullscreen(root.current) } catch { /* CSS fullscreen fallback. */ }
   }
   const exitFullscreen = async () => {
     setExpanded(false); revealControls()
@@ -119,7 +120,7 @@ export default function CinemaRoom(props: Props) {
       event.preventDefault()
       if (event.repeat && !key.startsWith('arrow')) return
       revealControls()
-      if (key === 'f') { void (expanded ? exitFullscreen() : enterFullscreen()); return }
+      if (key === 'f') { void (expanded ? exitFullscreen() : openFullscreen()); return }
       if (key === '?') { setShowShortcuts(value => !value); return }
       if (showShortcuts) return
       if (!projection.available || failed) { feedback('Nguồn phim chưa sẵn sàng'); return }
@@ -171,7 +172,7 @@ export default function CinemaRoom(props: Props) {
         {props.headerTools}
         <CinemaToolButton label="Phím tắt (?)" aria-expanded={showShortcuts} onClick={() => { setShowShortcuts(value => !value); revealControls() }}><Keyboard size={17} /></CinemaToolButton>
         <CinemaToolButton label={seatPanelVisible ? 'Ẩn chỗ ngồi' : 'Hiện chỗ ngồi'} aria-expanded={Boolean(seatPanelVisible)} aria-controls={seatPanelVisible ? seatPanelId : undefined} onClick={() => { setShowSeats(!seatPanelVisible); if (!seatPanelVisible) props.onShowSeats?.(); revealControls() }}>{seatPanelVisible ? <PanelRightClose size={17} /> : <PanelRightOpen size={17} />}</CinemaToolButton>
-        <CinemaToolButton label={expanded ? 'Thoát toàn màn hình (F)' : 'Toàn màn hình (F)'} aria-pressed={expanded} onClick={() => void (expanded ? exitFullscreen() : enterFullscreen())}>{expanded ? <Minimize size={17} /> : <Maximize size={17} />}</CinemaToolButton>
+        <CinemaToolButton label={expanded ? 'Thoát toàn màn hình (F)' : 'Toàn màn hình (F)'} aria-pressed={expanded} onClick={() => void (expanded ? exitFullscreen() : openFullscreen())}>{expanded ? <Minimize size={17} /> : <Maximize size={17} />}</CinemaToolButton>
       </div>
       <span className={styles.connection}><i data-connected={props.connected && Boolean(props.snapshot)} />{props.demo || props.preview ? 'Phòng thử' : !props.connected ? 'Đang kết nối' : props.seatSyncError ? 'Chưa tải được ghế' : props.snapshot ? 'Đã kết nối' : 'Đang tải ghế'}</span>
     </header>
@@ -200,7 +201,7 @@ export default function CinemaRoom(props: Props) {
         </section>}
         <div className={styles.cameraBar} aria-label="Góc nhìn rạp">
           <button aria-pressed={view === 'overview'} onClick={() => setView('overview')}><Move3d size={17} /><span>Toàn cảnh</span></button>
-          <button aria-pressed={view === 'screen'} onClick={() => { setView('screen'); void enterFullscreen() }}><MonitorPlay size={17} /><span>Màn chiếu</span></button>
+          <button aria-pressed={view === 'screen'} onClick={() => { setView('screen'); void openFullscreen() }}><MonitorPlay size={17} /><span>Màn chiếu</span></button>
           <button disabled={!picked} aria-pressed={view === 'seat'} onClick={() => { setView('seat'); setResetKey(k => k + 1) }}><Armchair size={17} /><span>Từ ghế</span></button>
           {characterPreview && <button disabled={!picked} aria-pressed={view === 'character'} onClick={() => setView('character')}><span>Nhân vật</span></button>}
           <button aria-label="Đặt lại góc nhìn hiện tại" onClick={() => setResetKey(k => k + 1)}><RotateCcw size={17} /></button>

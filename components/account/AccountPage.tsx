@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { AlertTriangle, BarChart3, Bell, Bookmark, Check, ChevronRight, Eye, Film, Heart, History, KeyRound, LayoutDashboard, Loader2, Lock, LogOut, RefreshCcw, Save, Settings, Ticket, Trash2, UserPlus, UserRound, Users, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, Bell, Bookmark, Check, ChevronRight, Eye, Film, Heart, History, KeyRound, MessageCircle, LayoutDashboard, Loader2, Lock, LogOut, RefreshCcw, Save, Settings, Ticket, Trash2, UserPlus, UserRound, Users, X } from 'lucide-react'
 import { useAccount } from '@/hooks/useAccount'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { AccountPlanCard } from '@/components/account/AccountPlanCard'
@@ -27,6 +27,7 @@ import { MovieImage } from '@/components/ui/MovieImage'
 import { PageHeader } from '@/components/ui/PageHeader'
 import type { AccountNotification, AccountSettings, PublicProfile, WatchlistMovie } from '@/lib/account-types'
 import { usernameAvailable } from '@/lib/account-service'
+import { openFriendChat } from '@/lib/friend-chat'
 import { auth } from '@/lib/firebase'
 import { PLAN_DEFINITIONS } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
@@ -154,6 +155,7 @@ export function AccountPage() {
     }
     const expired = Boolean(item.expiresAt && item.expiresAt <= Date.now())
     if (item.type === 'watch_party_invite' && item.roomId && !expired) router.push(`/watch-party/${item.roomId}`)
+    if (item.type === 'movie_invite' && item.movieSlug) router.push(`/movie/${item.movieSlug}`)
   }
 
   const runSecurityAction = async (kind: 'verification' | 'reset', action: () => Promise<void>, success: string) => {
@@ -313,7 +315,7 @@ export function AccountPage() {
 
         {tab === 'friends' && (
           <>
-            <PageHeader title="Bạn bè" description="Kết bạn để mời nhau xem chung và hát karaoke." />
+            <PageHeader title="Bạn bè" description="Kết bạn để nhắn tin, rủ nhau xem phim và hát karaoke." />
             <div className="space-y-8">
               <FriendSearchPanel />
               {Object.keys(account.friendRequests).length > 0 && (
@@ -322,7 +324,7 @@ export function AccountPage() {
               <section>
                 <h2 className="text-title-2 mb-4 text-fg">Danh sách bạn bè</h2>
                 {Object.keys(account.friends).length
-                  ? <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{Object.values(account.friends).map((friend) => <li key={friend.uid}><Person name={friend.displayName} username={friend.username} avatar={friend.avatar} status={<PresenceBadge presence={account.friendPresence[friend.uid]} className="mt-1" />}><ConfirmButton size="sm" variant="ghost" className="text-fg-muted" confirm="Chắc chắn hủy?" onConfirm={() => void account.unfriend(friend.uid)}>Hủy kết bạn</ConfirmButton></Person></li>)}</ul>
+                  ? <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{Object.values(account.friends).map((friend) => <li key={friend.uid}><Person name={friend.displayName} username={friend.username} avatar={friend.avatar} status={<PresenceBadge presence={account.friendPresence[friend.uid]} className="mt-1" />}><Button size="icon" variant="ghost" aria-label={`Nhắn tin cho ${friend.displayName}`} onClick={() => openFriendChat(friend.uid)}><MessageCircle className="h-4 w-4" aria-hidden /></Button><ConfirmButton size="sm" variant="ghost" className="text-fg-muted" confirm="Chắc chắn hủy?" onConfirm={() => void account.unfriend(friend.uid)}>Hủy kết bạn</ConfirmButton></Person></li>)}</ul>
                   : <Empty icon={UserPlus} title="Chưa có bạn bè" text="Tìm bằng tên người dùng hoặc email ở ô phía trên." />}
               </section>
             </div>
@@ -398,7 +400,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) { re
 function NotificationRow({ item, onOpen }: { item: AccountNotification; onOpen: () => void }) {
   const system = 'eventId' in item
   const expired = Boolean(item.expiresAt && item.expiresAt <= Date.now())
-  const socialText = item.type === 'follow' ? 'đã theo dõi bạn' : item.type === 'friend_request' ? 'đã gửi lời mời kết bạn' : item.type === 'friend_accepted' ? 'đã chấp nhận lời mời kết bạn' : item.type === 'review_like' ? 'đã thích đánh giá của bạn' : item.type === 'review_reply' ? 'đã phản hồi đánh giá của bạn' : 'đã mời bạn xem chung'
+  const socialText = item.type === 'follow' ? 'đã theo dõi bạn' : item.type === 'friend_request' ? 'đã gửi lời mời kết bạn' : item.type === 'friend_accepted' ? 'đã chấp nhận lời mời kết bạn' : item.type === 'review_like' ? 'đã thích đánh giá của bạn' : item.type === 'review_reply' ? 'đã phản hồi đánh giá của bạn' : item.type === 'movie_invite' ? `đã mời bạn xem ${item.movieTitle || 'một phim'}` : 'đã mời bạn xem chung'
   return <button onClick={onOpen} className={cn('flex w-full items-center gap-3 border-b border-white/10 p-4 text-left last:border-b-0', !item.read && 'bg-accent/[0.07]')}>
     {system ? <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', item.severity === 'error' ? 'bg-bad/10 text-bad' : item.severity === 'warning' ? 'bg-warn/10 text-warn' : 'bg-accent/10 text-accent-soft')}><Bell className="h-5 w-5" /></span> : <AccountAvatar name={item.actorName} src={item.actorAvatar} className="h-10 w-10 text-xs" />}
     <div className="min-w-0 flex-1">{system ? <><p className="text-sm font-semibold">{item.title}</p><p className="mt-1 text-xs leading-5 text-fg-secondary">{item.body}</p></> : <p className="text-sm"><strong>{item.actorName}</strong> {socialText}</p>}{item.type === 'watch_party_invite' && <p className={cn('mt-1 text-xs', expired ? 'text-fg-muted' : 'text-accent-soft')}>{item.movieTitle || `Phòng ${item.roomId}`}{expired ? ' · Đã hết hạn' : ' · Nhấn để tham gia'}</p>}<p className="mt-1 text-xs text-fg-muted">{formatDate(item.createdAt)}</p></div>

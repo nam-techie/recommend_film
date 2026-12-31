@@ -52,3 +52,25 @@ export async function lookupProfileByEmail(email: string, token: string) {
 export async function inviteFriendToRoom(roomId: string, friendUid: string, token: string) {
   return request<WatchPartyInviteResult>(`/api/rooms/${encodeURIComponent(roomId)}/invites`, token, { friendUid })
 }
+
+export async function inviteFriendToMovie(friendUid: string, movie: { slug: string; title: string; poster?: string }, token: string) {
+  return request<WatchPartyInviteResult>('/api/friends/invite-movie', token, { friendUid, movie })
+}
+
+export function inviteNotice(friendName: string, result: WatchPartyInviteResult) {
+  if (result.emailStatus === 'sent') return { tone: 'success' as const, text: `Đã gửi thông báo trên web và email cho ${friendName}.` }
+  if (result.emailStatus === 'failed') {
+    const detail = 'dịch vụ email chưa gửi được'
+    return { tone: 'warning' as const, text: `Thông báo trên web đã gửi; email chưa gửi (${detail}).` }
+  }
+  const details: Record<NonNullable<WatchPartyInviteResult['emailReason']>, string> = {
+    not_configured: 'trang chưa bật gửi email',
+    disabled: 'người nhận đã tắt thông báo email',
+    no_email: 'tài khoản người nhận không có email',
+    unverified: 'email người nhận chưa được xác minh',
+    firebase_admin: 'dịch vụ email chưa gửi được',
+    email_api_error: 'dịch vụ email chưa gửi được',
+    smtp_error: 'dịch vụ email chưa gửi được',
+  }
+  return { tone: 'warning' as const, text: `Thông báo trên web đã gửi; không gửi email vì ${result.emailReason ? details[result.emailReason] : 'email không khả dụng'}.` }
+}

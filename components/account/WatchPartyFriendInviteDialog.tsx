@@ -8,26 +8,8 @@ import { FriendSearchPanel } from '@/components/account/FriendSearchPanel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAccount } from '@/hooks/useAccount'
-import { WatchPartyInviteResult } from '@/lib/account-types'
+import { inviteNotice } from '@/lib/social-api'
 import { cn } from '@/lib/utils'
-
-function resultNotice(friendName: string, result: WatchPartyInviteResult) {
-  if (result.emailStatus === 'sent') return { tone: 'success' as const, text: `Đã gửi thông báo trên web và email cho ${friendName}.` }
-  if (result.emailStatus === 'failed') {
-    const detail = 'dịch vụ email chưa gửi được'
-    return { tone: 'warning' as const, text: `Thông báo trên web đã gửi; email chưa gửi (${detail}).` }
-  }
-  const details: Record<NonNullable<WatchPartyInviteResult['emailReason']>, string> = {
-    not_configured: 'trang chưa bật gửi email',
-    disabled: 'người nhận đã tắt thông báo email',
-    no_email: 'tài khoản người nhận không có email',
-    unverified: 'email người nhận chưa được xác minh',
-    firebase_admin: 'dịch vụ email chưa gửi được',
-    email_api_error: 'dịch vụ email chưa gửi được',
-    smtp_error: 'dịch vụ email chưa gửi được',
-  }
-  return { tone: 'warning' as const, text: `Thông báo trên web đã gửi; không gửi email vì ${result.emailReason ? details[result.emailReason] : 'email không khả dụng'}.` }
-}
 
 export function WatchPartyFriendInviteDialog({
   open,
@@ -59,7 +41,7 @@ export function WatchPartyFriendInviteDialog({
     setNotice(null)
     try {
       const result = await account.inviteFriend(friend, roomId, movieSlug)
-      setNotice(resultNotice(friend.displayName, result))
+      setNotice(inviteNotice(friend.displayName, result))
     } catch (error) {
       setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Không gửi được lời mời.' })
     } finally {

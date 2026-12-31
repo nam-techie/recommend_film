@@ -93,7 +93,11 @@ export interface SocialActivity {
   createdAt: number
 }
 
-export type SocialNotificationType = 'follow' | 'friend_request' | 'friend_accepted' | 'review_like' | 'review_reply' | 'watch_party_invite'
+/** Saving or finishing a film says what is on the list, so it needs the list to be public too. */
+export const activityAllowed = (profile: Pick<PublicProfile, 'showActivity' | 'showWatchlist'>, activity: Pick<SocialActivity, 'type'>) =>
+  profile.showActivity && (profile.showWatchlist || (activity.type !== 'watchlist' && activity.type !== 'completed'))
+
+export type SocialNotificationType = 'movie_invite' | 'follow' | 'friend_request' | 'friend_accepted' | 'review_like' | 'review_reply' | 'watch_party_invite'
 export type SystemNotificationType = 'plan_activated' | 'discount_redeemed' | 'entitlement_changed' | 'account_disabled' | 'account_enabled' | 'sessions_revoked' | 'payment_requires_review' | 'payment_refund_pending' | 'payment_refunded' | 'movie_night_invite' | 'movie_night_selected' | 'movie_night_schedule'
 
 interface AccountNotificationBase {

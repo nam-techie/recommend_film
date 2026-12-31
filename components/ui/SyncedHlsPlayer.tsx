@@ -200,6 +200,8 @@ export function SyncedHlsPlayer({
   const [qualityLevel, setQualityLevel] = useState(-1)
   const [qualityOptions, setQualityOptions] = useState<Array<{ index: number; label: string }>>([])
   const endedEpisodeRef = useRef<string | null>(null)
+  /** Where the viewer is, so a reloaded source goes on from there instead of the start. */
+  const positionRef = useRef({ episodeId: '', time: 0 })
 
   const [bufferedEnd, setBufferedEnd] = useState(0)
   const [showShortcuts, setShowShortcuts] = useState(false)
@@ -214,6 +216,8 @@ export function SyncedHlsPlayer({
   /** Đang giữ để xem nhanh 2× trên mobile; nhả tay là trả về tốc độ cũ. */
   const [holdBoost, setHoldBoost] = useState(false)
   const holdTimerRef = useRef<number | null>(null)
+  /** What the click after this touch means: with the buttons hidden it only brings them back. */
+  const tapRef = useRef<'toggle' | 'reveal' | 'ignore'>('toggle')
   const gestureRef = useRef<{ mode: 'none' | 'seek' | 'volume'; startX: number; startY: number; startTime: number; startVolume: number } | null>(null)
 
   useEffect(() => {
@@ -327,7 +331,8 @@ export function SyncedHlsPlayer({
     const metadata = () => {
       if (!disposed) {
         setDuration(Number.isFinite(video.duration) ? video.duration : 0)
-        if (initialTime > 0) video.currentTime = Math.min(initialTime, Math.max(0, video.duration - 1))
+        const start = positionRef.current.episodeId === episode.id ? positionRef.current.time : initialTime
+        if (start > 0) video.currentTime = Math.min(start, Math.max(0, video.duration - 1))
         ready()
         // The viewer has just pressed "Xem". A browser that still refuses leaves the film paused on its first frame.
         if (standalone) void video.play().catch(() => undefined)
@@ -364,7 +369,8 @@ export function SyncedHlsPlayer({
         if (disposed) return
         console.warn('HLS playback error', { type: data.type, details: data.details, fatal: data.fatal, responseCode: data.response?.code, url: data.url })
         if (!data.fatal) return
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
+        // hls.js has already retried a segment for half a minute: go straight to the next route.
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && data.details !== Hls.ErrorDetails.FRAG_LOAD_ERROR && networkRetries < 2) {
           const delay = networkRetries++ === 0 ? 1000 : 2000
           setSourceError(`Nguồn đang mất kết nối, thử lại lần ${networkRetries}/2…`)
           const timer = window.setTimeout(() => { if (!disposed) { setSourceError(null); hls.startLoad() } }, delay)
@@ -492,6 +498,7 @@ export function SyncedHlsPlayer({
     const value = Math.max(0, Math.min(duration || requestedTime, requestedTime))
     suppressSeekEventRef.current = true
     video.currentTime = value
+    positionRef.current = { episodeId: episode.id, time: value }
     setCurrentTime(value)
     setScrubTime(value)
     onPlaybackUpdate({ episodeId: episode.id, currentTime: value, isPlaying: !video.paused, action: 'seek' })
@@ -678,11 +685,19 @@ export function SyncedHlsPlayer({
     }
   }, [])
 
+  const controlsAreVisible = controlsVisible || !isPlaying
+  // Buttons that appear under a finger still on the screen would be pressed by it, so a touch shows them on release.
+  const keepControls = (event: React.PointerEvent) => { if (event.pointerType !== 'touch' || controlsAreVisible) scheduleControls() }
+
   const handleSurfaceClick = () => {
+    const tap = tapRef.current
+    tapRef.current = 'toggle'
+    if (tap === 'ignore') return
     // Đưa focus về player để phím tắt luôn thuộc về nó, kể cả khi trước đó
     // người dùng vừa bấm một nút khác trên trang.
     rootRef.current?.focus({ preventScroll: true })
     scheduleControls()
+    if (tap === 'reveal') return
     if (gestureTimerRef.current) window.clearTimeout(gestureTimerRef.current)
     gestureTimerRef.current = window.setTimeout(() => {
       if (isHost) {
@@ -697,6 +712,7 @@ export function SyncedHlsPlayer({
   const SWIPE_THRESHOLD = 18
 
   const handleSurfacePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    tapRef.current = event.pointerType === 'touch' && !controlsAreVisible ? 'reveal' : 'toggle'
     if (event.pointerType !== 'touch') return
     gestureRef.current = {
       mode: 'none',
@@ -752,6 +768,7 @@ export function SyncedHlsPlayer({
     if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current)
     if (holdBoost) setHoldBoost(false)
     const gesture = gestureRef.current
+    if (holdBoost || (gesture && gesture.mode !== 'none')) tapRef.current = 'ignore'
     if (gesture?.mode === 'seek') {
       commitSeek(scrubTime)
       setIsScrubbing(false)
@@ -781,21 +798,24 @@ export function SyncedHlsPlayer({
   </div>
 
   const connectionText = !isConnected ? 'Mất kết nối' : roomStatus === 'host_reconnecting' ? 'Chủ phòng đang kết nối lại' : playerState === 'buffering' ? 'Đang tải dữ liệu' : playerState === 'playing' || playerState === 'ready' ? 'Đã đồng bộ' : 'Đang bắt kịp'
-  const controlsAreVisible = controlsVisible || !isPlaying
   // Nút trong suốt trên nền phim, nhún nhẹ khi bấm. Vùng bấm giữ 44px.
   const iconButtonClass = 'rounded-full border-0 bg-transparent text-fg shadow-none hover:bg-fg/15 hover:text-fg focus-visible:ring-offset-0 disabled:opacity-35'
-  const primaryButtonClass = 'rounded-full bg-fg text-black shadow-none hover:bg-fg/85 focus-visible:ring-offset-0 disabled:opacity-35'
-  const panelClass = 'absolute bottom-[4.75rem] right-3 z-40 w-[min(18rem,calc(100%-1.5rem))] rounded-lg border border-white/12 bg-surface-1/95 p-2 shadow-raised backdrop-blur-md sm:right-4'
+  const primaryButtonClass = 'shrink-0 rounded-full bg-fg text-black shadow-none hover:bg-fg/85 focus-visible:ring-offset-0 disabled:opacity-35'
+  const panelClass = 'absolute bottom-[4.75rem] right-3 z-40 max-h-[calc(100%-5.25rem)] overflow-y-auto overscroll-contain w-[min(18rem,calc(100%-1.5rem))] rounded-lg border border-white/12 bg-surface-1/95 p-2 shadow-raised backdrop-blur-md sm:right-4'
   const chipClass = 'min-h-9 rounded-md border border-border px-3 text-xs font-medium text-fg-secondary transition-colors hover:border-fg/25 hover:text-fg'
   const chipActiveClass = 'border-accent bg-accent/20 text-fg'
+  const rateChips = <div className="flex flex-wrap gap-2 px-1">
+    {PLAYBACK_RATES.map((rate) => <button key={rate} type="button" aria-pressed={userRate === rate} disabled={!standalone && !isHost} onClick={() => { changeRate(rate); setShowSpeed(false); setShowSettings(false) }} className={cn(chipClass, userRate === rate && chipActiveClass, !standalone && !isHost && 'cursor-not-allowed opacity-50')}>{rate === 1 ? 'Chuẩn' : `${rate}×`}</button>)}
+  </div>
+  const rateNote = !standalone && !isHost && <p className="mt-2 px-2 text-xs text-fg-muted">Chỉ chủ phòng đổi được tốc độ, để cả phòng xem khớp nhau.</p>
   const pipSupported = typeof document !== 'undefined' && document.pictureInPictureEnabled
 
   return <div
     ref={rootRef}
     tabIndex={-1}
     className={cn('group relative w-full overflow-hidden bg-black text-fg outline-none', fillContainer ? 'h-full min-h-0' : 'aspect-video h-full', !controlsAreVisible && 'cursor-none')}
-    onPointerMove={scheduleControls}
-    onPointerDown={scheduleControls}
+    onPointerMove={keepControls}
+    onPointerDown={keepControls}
     onFocusCapture={scheduleControls}
     onMouseLeave={() => { if (isPlaying) scheduleControls() }}
   >
@@ -806,7 +826,7 @@ export function SyncedHlsPlayer({
         const nextState = event.currentTarget.paused ? 'ready' : 'playing'
         setPlayerState((state) => state === 'autoplay_blocked' ? state : nextState)
       }}
-      onTimeUpdate={(event) => { const video = event.currentTarget; if (!isScrubbing) setCurrentTime(video.currentTime); onProgress?.(video.currentTime, video.duration, 'timeupdate'); if (!isHost && Math.abs(targetTime - video.currentTime) < 0.2) video.playbackRate = 1 }}
+      onTimeUpdate={(event) => { const video = event.currentTarget; if (video.currentTime > 0) positionRef.current = { episodeId: episode.id, time: video.currentTime }; if (!isScrubbing) setCurrentTime(video.currentTime); onProgress?.(video.currentTime, video.duration, 'timeupdate'); if (!isHost && Math.abs(targetTime - video.currentTime) < 0.2) video.playbackRate = 1 }}
       onPlay={() => { setIsPlaying(true); setPlayerState('playing'); emitNative('play') }}
       onPlaying={(event) => onActualPlaying?.(event.currentTarget.currentTime, event.currentTarget.duration)}
       onPause={() => { setIsPlaying(false); onProgress?.(currentTime, duration, 'pause'); emitNative('pause') }}
@@ -896,6 +916,8 @@ export function SyncedHlsPlayer({
       <div className="mb-2 flex items-center justify-between px-1"><span className="text-sm font-semibold">Cài đặt phát</span><button type="button" onClick={() => setShowSettings(false)} aria-label="Đóng cài đặt" className="flex h-9 w-9 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-3 hover:text-fg">✕</button></div>
       {onToggleAutoNext && <button type="button" disabled={!isHost} aria-pressed={autoNextEnabled} onClick={onToggleAutoNext} className="flex min-h-11 w-full items-center justify-between rounded-md px-2 text-sm hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-60"><span>Tự động chuyển tập</span><span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', autoNextEnabled ? 'bg-ok/20 text-ok' : 'bg-fg/10 text-fg-muted')}>{autoNextEnabled ? 'BẬT' : 'TẮT'}</span></button>}
       {onRequestServerChange && <button type="button" onClick={() => { setShowSettings(false); onRequestServerChange() }} className="flex min-h-11 w-full items-center justify-between rounded-md px-2 text-sm hover:bg-surface-3"><span>Đổi máy chủ phát</span><ServerCog className="h-4 w-4 text-fg-muted" aria-hidden /></button>}
+      {/* The speed button itself does not fit on an upright phone. */}
+      <div className="mt-2 border-t border-border pt-2 sm:hidden"><p className="px-2 pb-2 text-xs text-fg-muted">Tốc độ phát</p>{rateChips}{rateNote}</div>
       <div className="mt-2 border-t border-border pt-2">
         <p className="px-2 pb-2 text-xs text-fg-muted">Chất lượng</p>
         <div className="flex flex-wrap gap-2 px-1">
@@ -908,14 +930,12 @@ export function SyncedHlsPlayer({
 
     {showSpeed && <div className={panelClass}>
       <p className="px-2 pb-2 text-xs text-fg-muted">Tốc độ phát</p>
-      <div className="flex flex-wrap gap-2 px-1">
-        {PLAYBACK_RATES.map((rate) => <button key={rate} type="button" aria-pressed={userRate === rate} disabled={!standalone && !isHost} onClick={() => { changeRate(rate); setShowSpeed(false) }} className={cn(chipClass, userRate === rate && chipActiveClass, !standalone && !isHost && 'cursor-not-allowed opacity-50')}>{rate === 1 ? 'Chuẩn' : `${rate}×`}</button>)}
-      </div>
-      {!standalone && !isHost && <p className="mt-2 px-2 text-xs text-fg-muted">Chỉ chủ phòng đổi được tốc độ, để cả phòng xem khớp nhau.</p>}
+      {rateChips}
+      {rateNote}
     </div>}
 
-    <div className={cn('absolute inset-x-0 bottom-0 z-30 safe-x bg-gradient-to-t from-black via-black/80 to-transparent px-3 pb-2 pt-14 transition-opacity duration-200 motion-reduce:transition-none sm:px-4 sm:pb-3', controlsAreVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0')}>
-      <div className="mb-0.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
+    <div className={cn('absolute inset-x-0 bottom-0 z-30 safe-x bg-gradient-to-t from-black via-black/80 to-transparent pb-2 pt-14 transition-opacity duration-200 motion-reduce:transition-none sm:pb-3 short:pb-[max(0.5rem,env(safe-area-inset-bottom))]', fillContainer && 'pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]', 'pointer-events-none', controlsAreVisible ? 'opacity-100 [&>*]:pointer-events-auto' : 'opacity-0')}>
+      <div className="!pointer-events-none mb-0.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
         <span className="truncate font-medium">{episode.name}</span>
         <span className="hidden shrink-0 text-xs text-fg-muted sm:inline">{episode.serverName}</span>
       </div>

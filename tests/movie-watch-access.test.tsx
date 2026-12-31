@@ -37,6 +37,19 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('movie watch-access feedback', () => {
+  it('does not jump to another episode when a version lacks the one being watched', async () => {
+    vi.mocked(fetch).mockImplementation(async () => allowed())
+    render(<MovieDetailPage initialDetail={detail(3)} />)
+    expect(screen.getByRole('button', { name: 'Thuyết Minh' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: /^Tập 3/ }))
+    await screen.findByTestId('movie-player')
+    expect(screen.getByRole('button', { name: 'Thuyết Minh' })).toBeDisabled()
+    expect(lastPlayer().onRequestServerChange).toBeUndefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Tập 2/ }))
+    await waitFor(() => expect(lastPlayer().episode.name).toBe('Tập 2'))
+    expect(screen.getByRole('button', { name: 'Thuyết Minh' })).toBeEnabled()
+  })
+
   it('shows retry instead of upgrade on a server failure and opens the movie after retry succeeds', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Không thể kiểm tra quyền xem phim.' }), { status: 500 })).mockResolvedValueOnce(allowed())
     render(<MovieDetailPage initialDetail={detail()} />)

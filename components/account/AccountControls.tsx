@@ -5,6 +5,7 @@ import Link from '@/components/AppLink'
 import type { User } from 'firebase/auth'
 import { Bell, Bookmark, History, LogOut, MessageSquarePlus, Settings, UserRound } from 'lucide-react'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
+import { FriendChat } from '@/components/account/FriendChat'
 import { GithubStarButton } from '@/components/GithubStarButton'
 import { MembershipBadge } from '@/components/monetization/MembershipBadge'
 import { Button } from '@/components/ui/button'
@@ -27,6 +28,8 @@ export default function AccountControls({ user, logout }: { user: User; logout: 
 
   const name = account.profile?.displayName || user.displayName || user.email || 'Tài khoản'
   return (
+    <div className="flex items-center gap-1.5">
+    <FriendChat uid={user.uid} account={account} />
     <div ref={menuRef} className="relative">
       <Button variant="outline" size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="h-10 gap-2 rounded-full border-white/10 bg-white/[0.035] px-2 text-fg hover:bg-white/[0.07] sm:px-3">
         <AccountAvatar name={name} src={account.profile?.avatar || user.photoURL} className="h-7 w-7 text-xs" />
@@ -53,6 +56,7 @@ export default function AccountControls({ user, logout }: { user: User; logout: 
           <button type="button" role="menuitem" onClick={() => void logout()} className="mt-1 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm text-bad hover:bg-bad/10"><LogOut className="h-4 w-4" />Đăng xuất</button>
         </div>
       )}
+    </div>
     </div>
   )
 }

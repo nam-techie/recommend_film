@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from '@/components/AppLink'
 import dynamic from 'next/dynamic'
 import { isVipSeat } from '@/lib/cinema-layout'
+import { enterFullscreen } from '@/lib/fullscreen'
 
 import { useRouter } from 'next/navigation'
 import { Armchair, AudioLines, ChevronDown, Copy, Dices, Film, Headphones, LockKeyhole, Lightbulb, LightbulbOff, LogOut, Mic, MicOff, MessageCircle, MoreHorizontal, Play, Radio, RefreshCw, UserRound, Users, VolumeX, WifiOff, X } from 'lucide-react'
@@ -27,6 +28,7 @@ import {
   loadWatchPartySession,
   useWatchParty,
 } from '@/hooks/useWatchParty'
+import { useSingleScreen } from '@/hooks/useSingleScreen'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
 import { usePlaybackAnalytics } from '@/hooks/usePlaybackAnalytics'
 import { useAccount } from '@/hooks/useAccount'
@@ -161,7 +163,8 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
   const canUseVip = capabilities.cinema.vipSeats || Boolean(party.governance?.ownGuestExpiresAt && party.governance.ownGuestExpiresAt > Date.now())
   const micAllowed = capabilities.canUseVoice && isVipSeat(ownCinemaSeat) && !party.governance?.ownMicRevoked
   const micUnavailableReason = !canUseVip ? 'Cần CinePass Ultra' : !micAllowed ? 'Vào rạp 3D và ngồi ghế VIP để mở mic' : !party.room?.voiceEnabled ? 'Chủ phòng chưa mở mic' : ''
-  const voice = useWatchPartyVoice({ memberId: session?.member.memberId, voiceEnabled: Boolean(party.room?.voiceEnabled), canPublish: micAllowed, authorizeMicrophone: party.authorizeMicrophone, getVoiceCredentials: party.getVoiceCredentials })
+  const { elsewhere, claim } = useSingleScreen(Boolean(session && party.room))
+  const voice = useWatchPartyVoice({ memberId: session?.member.memberId, voiceEnabled: Boolean(party.room?.voiceEnabled) && !elsewhere, canPublish: micAllowed, authorizeMicrophone: party.authorizeMicrophone, getVoiceCredentials: party.getVoiceCredentials })
   const chatVisible = showCinema ? cinemaChatOpen : showChat
   const activeEpisode = useMemo(() => party.room?.movie.episodes.find((item) => item.id === party.room?.playback.episodeId) || party.room?.movie.episodes[0], [party.room])
   const analyticsRoomId = party.room?.id || ''
@@ -244,6 +247,9 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     if (reactionErrorTimerRef.current) window.clearTimeout(reactionErrorTimerRef.current)
   }, [])
 
+  // The other device is ahead now; this one's old second must not overwrite it.
+  useEffect(() => { if (elsewhere) latestProgressRef.current = null }, [elsewhere])
+
   useEffect(() => {
     const persistLatest = () => { if (latestProgressRef.current) void saveProgress({ ...latestProgressRef.current, updatedAt: Date.now() }) }
     const onVisibility = () => { if (document.visibilityState === 'hidden') persistLatest() }
@@ -300,8 +306,7 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     setShowChat(false)
     setShowRoomControls(false)
     try {
-      if (!theater.requestFullscreen) throw new Error('FULLSCREEN_UNAVAILABLE')
-      await theater.requestFullscreen()
+      await enterFullscreen(theater)
     } catch {
       setIsPseudoFullscreen(true)
       setIsFullscreen(true)
@@ -441,7 +446,12 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     {(voice.error || voiceControlError || reactionError || party.commandError) && <p role="status">{voice.error || voiceControlError || reactionError || party.commandError}</p>}
     {voice.audioPlaybackBlocked && room.voiceEnabled && <p role="status">Trình duyệt đang chặn tiếng trò chuyện. <button type="button" onClick={() => void voice.startAudio()}>Nghe mọi người nói</button></p>}
   </>
-if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.registerRemotePlayer} themeId={party.theme?.themeId || 'default'} onCharacterChange={party.changeCharacter} onNextEpisode={party.canControlPlayback && adjacentEpisodes.next ? () => void party.changeEpisode(adjacentEpisodes.next!, { reason: 'next', shouldPlay: room.playback.isPlaying }) : undefined} onPreviousEpisode={party.canControlPlayback && adjacentEpisodes.previous ? () => void party.changeEpisode(adjacentEpisodes.previous!, { reason: 'previous', shouldPlay: room.playback.isPlaying }) : undefined} onShowSeats={() => setCinemaChatOpen(false)} overlays={<WatchPartyFriendInviteDialog open={showFriendInvite} roomId={room.id} movieSlug={room.movie.slug} onClose={() => setShowFriendInvite(false)} />} canUseVip={canUseVip} liveOverlay={<CinemaLiveOverlay messages={room.messages} speakers={speakingMembers} members={room.members} />} headerTools={cinemaTools} sidePanel={cinemaChatOpen ? <ChatPanel onSeekTo={party.canControlPlayback && activeEpisode ? (time) => party.sendPlaybackUpdate({ episodeId: activeEpisode.id, currentTime: time, isPlaying: room.playback.isPlaying, action: 'seek' }) : undefined} messages={room.messages} currentMemberId={session.member.memberId} userCount={party.userCount} isConnected={party.isConnected} canChat={capabilities.canChat} sending={sending} message={message} messageError={messageError} nearChatEnd={nearChatEnd} chatListRef={chatListRef} endRef={endRef} onClose={() => setCinemaChatOpen(false)} onMessageChange={setMessage} onSubmit={(event) => void submitMessage(event)} onNearEndChange={(value) => { setNearChatEnd(value); if (value) setUnreadCount(0) }} /> : undefined} notices={cinemaNotices} sceneOverlay={<div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">{party.reactions.map((reaction, index) => <div key={reaction.id} data-premium={reaction.premium === true} className="watch-party-reaction absolute bottom-24 text-3xl" style={{ left: `${18 + index * 13 % 64}%` }} title={reaction.displayName}>{reaction.emoji}</div>)}</div>} key={room.id} roomName={room.roomName} movieTitle={room.movie.title} poster={room.movie.poster} media={{ episode: activeEpisode, playback: room.playback, clockOffset: party.clockOffset, isHost: party.canControlPlayback, connected: party.isConnected, onPlaybackUpdate: party.sendPlaybackUpdate }} memberId={session.member.memberId} members={Object.values(room.members)} snapshot={cinemaSnapshot} connected={party.isConnected} seatSyncError={party.cinemaError} onRetrySeats={party.retryCinema} canReturn={hasCinemaSeat} onConfirm={party.claimSeat} onEnter={() => setShowCinema(false)} onLeave={async () => { await party.leaveRoom(); setSession(null); setShowCinema(true); router.replace('/watch-party') }} /></>
+  if (elsewhere) return <main className="viewport-height flex flex-col items-center justify-center gap-4 bg-bg px-6 text-center text-fg">
+    <h1 className="text-title-2">Đang xem trên thiết bị khác</h1>
+    <p className="max-w-md text-sm leading-6 text-fg-secondary">Mỗi tài khoản xem trên một thiết bị. Xem ở đây thì thiết bị kia sẽ dừng.</p>
+    <Button onClick={claim} className="h-11 rounded-full px-6">Xem tiếp ở đây</Button>
+  </main>
+  if (showCinema || !hasCinemaSeat) return <><CinemaRoom remoteBinding={party.registerRemotePlayer} themeId={party.theme?.themeId || 'default'} onCharacterChange={party.changeCharacter} onNextEpisode={party.canControlPlayback && adjacentEpisodes.next ? () => void party.changeEpisode(adjacentEpisodes.next!, { reason: 'next', shouldPlay: room.playback.isPlaying }) : undefined} onPreviousEpisode={party.canControlPlayback && adjacentEpisodes.previous ? () => void party.changeEpisode(adjacentEpisodes.previous!, { reason: 'previous', shouldPlay: room.playback.isPlaying }) : undefined} onShowSeats={() => setCinemaChatOpen(false)} overlays={<WatchPartyFriendInviteDialog open={showFriendInvite} roomId={room.id} movieSlug={room.movie.slug} onClose={() => setShowFriendInvite(false)} />} canUseVip={canUseVip} liveOverlay={<CinemaLiveOverlay messages={room.messages} speakers={speakingMembers} members={room.members} />} headerTools={cinemaTools} sidePanel={cinemaChatOpen ? <ChatPanel onSeekTo={party.canControlPlayback && activeEpisode ? (time) => party.sendPlaybackUpdate({ episodeId: activeEpisode.id, currentTime: time, isPlaying: room.playback.isPlaying, action: 'seek' }) : undefined} messages={room.messages} currentMemberId={session.member.memberId} userCount={party.userCount} isConnected={party.isConnected} canChat={capabilities.canChat} sending={sending} message={message} messageError={messageError} nearChatEnd={nearChatEnd} chatListRef={chatListRef} endRef={endRef} onClose={() => setCinemaChatOpen(false)} onMessageChange={setMessage} onSubmit={(event) => void submitMessage(event)} onNearEndChange={(value) => { setNearChatEnd(value); if (value) setUnreadCount(0) }} /> : undefined} notices={cinemaNotices} sceneOverlay={<div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">{party.reactions.map((reaction, index) => <div key={reaction.id} data-premium={reaction.premium === true} className="watch-party-reaction absolute bottom-24 text-3xl" style={{ left: `${18 + index * 13 % 64}%` }} title={reaction.displayName}>{reaction.emoji}</div>)}</div>} key={room.id} roomName={room.roomName} movieTitle={room.movie.title} poster={room.movie.poster} media={{ episode: activeEpisode, playback: room.playback, clockOffset: party.clockOffset, isHost: party.canControlPlayback, connected: party.isConnected, onPlaybackUpdate: party.sendPlaybackUpdate }} memberId={session.member.memberId} members={Object.values(room.members)} snapshot={cinemaSnapshot} connected={party.isConnected} seatSyncError={party.cinemaError} onRetrySeats={party.retryCinema} canReturn={hasCinemaSeat} onConfirm={party.claimSeat} onEnter={() => setShowCinema(false)} onLeave={async () => { await party.leaveRoom(); setSession(null); setShowCinema(true); router.replace('/watch-party') }} /></>
   const privacyLabel = room.accessMode === 'public' ? 'Công khai' : room.accessMode === 'password' ? 'Có mật khẩu' : 'Chỉ người có link'
   const focusedMode = isFullscreen || isPseudoFullscreen || isTheater
   const chatPanelClass = focusedMode

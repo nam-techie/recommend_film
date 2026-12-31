@@ -100,3 +100,34 @@ test('clients cannot forge system notifications and recipients can only mark exi
   assert.equal((await patch(`notifications/${users.bob.uid}/social`, { read: true }, 'bob')).status, 200)
   assert.equal((await patch(`notifications/${users.bob.uid}/social`, { actorName: 'Tampered' }, 'bob')).status, 401)
 })
+
+test('friends chat privately, and only with current friends who have not blocked each other', async () => {
+  const [a, b] = [users.alice.uid, users.bob.uid].sort()
+  const now = { '.sv': 'timestamp' }
+  const message = (from, more = {}) => ({ from: users[from].uid, text: 'Xem phim không?', at: now, ...more })
+  const path = `directMessages/${a}/${b}`
+  assert.equal((await write(`${path}/early`, message('alice'), 'alice')).status, 401)
+  const friend = (name) => ({ uid: users[name].uid, username: name, displayName: name[0].toUpperCase() + name.slice(1), createdAt: Date.now() })
+  assert.equal((await write(`friendRequests/${users.bob.uid}/${users.alice.uid}`, friend('alice'), 'alice')).status, 200)
+  assert.equal((await patch('', { [`friendships/${users.alice.uid}/${users.bob.uid}`]: friend('bob'), [`friendships/${users.bob.uid}/${users.alice.uid}`]: friend('alice') }, 'bob')).status, 200)
+
+  const inbox = { from: users.alice.uid, text: 'Xem phim không?', at: now }
+  assert.equal((await patch('', { [`${path}/m1`]: message('alice'), [`directInbox/${users.alice.uid}/${users.bob.uid}`]: inbox, [`directInbox/${users.bob.uid}/${users.alice.uid}`]: inbox }, 'alice')).status, 200)
+  assert.equal((await read(path, 'bob')).status, 200)
+  assert.equal((await read(path, 'mallory')).status, 401)
+  assert.equal((await read(`directInbox/${users.bob.uid}`, 'alice')).status, 401)
+  assert.equal((await write(`${path}/forged`, message('bob'), 'alice')).status, 401)
+  assert.equal((await write(`${path}/m1`, message('alice', { text: 'sửa' }), 'alice')).status, 401)
+  assert.equal((await write(`${path}/old`, message('alice', { at: 1 }), 'alice')).status, 401)
+  assert.equal((await write(`${path}/long`, message('alice', { text: 'x'.repeat(501) }), 'alice')).status, 401)
+  assert.equal((await write(`${path}/card`, message('alice', { roomId: 'ABC123' }), 'alice')).status, 401)
+  assert.equal((await write(`directMessages/${b}/${a}/swapped`, message('alice'), 'alice')).status, 401)
+  assert.equal((await write(`blocks/${users.bob.uid}/${users.alice.uid}`, true, 'bob')).status, 200)
+  assert.equal((await write(`${path}/blocked`, message('alice'), 'alice')).status, 401)
+})
+
+test('follow lists, activity and the username directory cannot be dumped', async () => {
+  for (const path of ['following', 'followers', 'usernames', `following/${users.alice.uid}`, `activities/${users.alice.uid}`]) assert.equal((await read(path, 'bob')).status, 401, path)
+  assert.equal((await read(`following/${users.alice.uid}`, 'alice')).status, 200)
+  assert.equal((await read('usernames/alice', 'bob')).status, 200)
+})
