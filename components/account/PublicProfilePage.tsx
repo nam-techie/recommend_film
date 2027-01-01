@@ -4,11 +4,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useRouter } from 'next/navigation'
-import { Activity, Ban, Bookmark, CalendarDays, Check, Film, Flag, Heart, Loader2, LockKeyhole, MoreHorizontal, Share2, Star, UserPlus, Users } from 'lucide-react'
+import { Activity, Ban, Bookmark, CalendarDays, Check, Film, Flag, Heart, Loader2, LockKeyhole, MessageCircle, MoreHorizontal, Share2, Star, UserPlus, Users } from 'lucide-react'
 import { get, ref } from 'firebase/database'
 import { useProfileCover } from '@/hooks/useProfileCover'
 import { useAccount } from '@/hooks/useAccount'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
+import { openFriendChat } from '@/lib/friend-chat'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
 import { SocialReviewCard } from '@/components/account/SocialReviewCard'
 import { ActivityHeatmap, dayKey } from '@/components/account/ActivityHeatmap'
@@ -122,6 +123,7 @@ export function PublicProfilePage({ username }: { username: string }) {
                   {friendActionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
                   {isFriend ? 'Bạn bè' : incomingFriendRequest ? 'Chấp nhận kết bạn' : friendRequestSent ? 'Hủy lời mời' : 'Kết bạn'}
                 </Button>
+                <Button className="w-full min-[360px]:col-span-2 sm:w-auto" disabled={!account.profile} variant="outline" onClick={() => openFriendChat({ uid: profile.uid, username: profile.username, displayName: profile.displayName, avatar: profile.avatar })}><MessageCircle className="h-4 w-4" aria-hidden />Nhắn tin</Button>
               </div>
             )}
             <div className="ml-auto flex items-center gap-2 sm:ml-0">

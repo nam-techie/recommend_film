@@ -7,6 +7,7 @@ import { useAuth } from '@/components/auth/AuthProvider'
 import { AccountNotification, AccountSession, AccountSettings, DEFAULT_PRIVACY, DirectoryProfile, FriendPresence, FriendRequest, FriendshipRecord, LibraryWatchStatus, PublicProfile, WatchlistMovie, WatchlistStatus } from '@/lib/account-types'
 import { auth, database } from '@/lib/firebase'
 import { cancelFriendRequest, normalizeLibraryItem, normalizePublicProfile, profileFromAuthUser, removeFriend, removeWatchlistMovie, respondFriendRequest, saveSettings, sendFriendRequest, setUserBlocked, setWatchlistMovie, updateMovieLibrary as saveMovieLibrary, writeActivity } from '@/lib/account-service'
+import { answerMessageRequest } from '@/lib/friend-chat'
 import { inviteFriendToRoom } from '@/lib/social-api'
 
 function accountLoadError(error: unknown) {
@@ -207,7 +208,7 @@ export function useAccount() {
   const cancelFriend = useCallback(async (targetUid: string) => { if (!user) return; await cancelFriendRequest(user.uid, targetUid) }, [user])
   const answerFriend = useCallback(async (request: FriendRequest, accept: boolean) => { if (!profile) return; await respondFriendRequest(profile, request, accept) }, [profile])
   const unfriend = useCallback(async (friendUid: string) => { if (!user) return; await removeFriend(user.uid, friendUid) }, [user])
-  const blockUser = useCallback(async (targetUid: string, blocked = true) => { if (!user) return; await setUserBlocked(user.uid, targetUid, blocked) }, [user])
+  const blockUser = useCallback(async (targetUid: string, blocked = true) => { if (!user) return; await setUserBlocked(user.uid, targetUid, blocked); if (blocked) await answerMessageRequest(targetUid, 'block').catch(() => undefined) }, [user])
   const inviteFriend = useCallback(async (friend: FriendshipRecord, roomId: string, _movieSlug?: string) => { const token = await getIdToken(); if (!token) throw new Error('Bạn cần đăng nhập để mời bạn bè.'); return inviteFriendToRoom(roomId, friend.uid, token) }, [getIdToken])
   const unreadCount = useMemo(() => notifications.filter((item) => !item.read).length, [notifications])
   const retry = useCallback(() => setRetryVersion((value) => value + 1), [])

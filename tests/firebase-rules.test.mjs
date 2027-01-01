@@ -131,3 +131,14 @@ test('follow lists, activity and the username directory cannot be dumped', async
   assert.equal((await read(`following/${users.alice.uid}`, 'alice')).status, 200)
   assert.equal((await read('usernames/alice', 'bob')).status, 200)
 })
+
+test('strangers cannot write directly, open their own conversation or fake a request', async () => {
+  const [a, b] = [users.alice.uid, users.mallory.uid].sort()
+  const message = { from: users.mallory.uid, text: 'chào', at: { '.sv': 'timestamp' } }
+  assert.equal((await write(`directMessages/${a}/${b}/x`, message, 'mallory')).status, 401)
+  assert.equal((await write(`directInbox/${users.alice.uid}/${users.mallory.uid}`, message, 'mallory')).status, 401)
+  assert.equal((await write(`directPeers/${users.mallory.uid}/${users.alice.uid}`, { open: true }, 'mallory')).status, 401)
+  assert.equal((await write(`directRequests/${users.alice.uid}/${users.mallory.uid}`, { count: 0 }, 'mallory')).status, 401)
+  assert.equal((await read(`directRequests/${users.alice.uid}`, 'mallory')).status, 401)
+  assert.equal((await read(`directRequests/${users.alice.uid}`, 'alice')).status, 200)
+})

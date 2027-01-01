@@ -98,7 +98,7 @@
         "$b": {
           ".read": "auth != null && (auth.uid === $a || auth.uid === $b)",
           "$messageId": {
-            ".write": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b) && !data.exists() && newData.exists() && root.child('friendships').child($a).child($b).exists() && root.child('friendships').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists()",
+            ".write": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b) && !data.exists() && newData.exists() && ((root.child('friendships').child($a).child($b).exists() && root.child('friendships').child($b).child($a).exists()) || (root.child('directPeers').child($a).child($b).child('open').val() === true && root.child('directPeers').child($b).child($a).child('open').val() === true)) && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists()",
             ".validate": "newData.hasChildren(['from','text','at'])",
             "from": { ".validate": "newData.val() === auth.uid" },
             "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
@@ -108,11 +108,13 @@
         }
       }
     },
+    "directPeers": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false } },
+    "directRequests": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false } },
     "directInbox": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$friendUid": {
-          ".write": "auth != null && (auth.uid === $uid || auth.uid === $friendUid) && newData.exists() && root.child('friendships').child($uid).child($friendUid).exists() && root.child('friendships').child($friendUid).child($uid).exists() && !root.child('blocks').child($uid).child($friendUid).exists() && !root.child('blocks').child($friendUid).child($uid).exists()",
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $friendUid) && newData.exists() && ((root.child('friendships').child($uid).child($friendUid).exists() && root.child('friendships').child($friendUid).child($uid).exists()) || (root.child('directPeers').child($uid).child($friendUid).child('open').val() === true && root.child('directPeers').child($friendUid).child($uid).child('open').val() === true)) && !root.child('blocks').child($uid).child($friendUid).exists() && !root.child('blocks').child($friendUid).child($uid).exists()",
           ".validate": "newData.hasChildren(['from','text','at'])",
           "from": { ".validate": "newData.val() === auth.uid" },
           "text": { ".validate": "newData.isString() && newData.val().length <= 100" },

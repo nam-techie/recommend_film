@@ -44,6 +44,7 @@ export function normalizePublicProfile(profile: PublicProfile): PublicProfile {
     showActivity: profile.showActivity !== false,
     allowWatchPartyInvites: profile.allowWatchPartyInvites !== false,
     allowTasteDiscovery: profile.allowTasteDiscovery === true,
+    allowMessageRequests: profile.allowMessageRequests !== false,
   }
 }
 
@@ -85,6 +86,7 @@ export function profileFromAuthUser(user: User): PublicProfile {
     showActivity: true,
     allowWatchPartyInvites: true,
     allowTasteDiscovery: false,
+    allowMessageRequests: true,
   }
 }
 
@@ -173,6 +175,7 @@ export async function saveSettings(uid: string, settings: AccountSettings) {
     [`publicProfiles/${uid}/showActivity`]: settings.privacy.showActivity,
     [`publicProfiles/${uid}/allowWatchPartyInvites`]: settings.privacy.allowWatchPartyInvites,
     [`publicProfiles/${uid}/allowTasteDiscovery`]: settings.privacy.allowTasteDiscovery,
+    [`publicProfiles/${uid}/allowMessageRequests`]: settings.privacy.allowMessageRequests,
   })
 }
 

@@ -3,7 +3,7 @@
 
 import { FormEvent, useState } from 'react'
 import Link from '@/components/AppLink'
-import { AtSign, Check, Loader2, Mail, Search, UserPlus, X } from 'lucide-react'
+import { AtSign, Check, Loader2, Mail, MessageCircle, Search, UserPlus, X } from 'lucide-react'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,6 +12,7 @@ import { useAuth } from '@/components/auth/AuthProvider'
 import { DirectoryProfile } from '@/lib/account-types'
 import { getProfileByUsername, normalizeUsername } from '@/lib/account-service'
 import { lookupProfileByEmail } from '@/lib/social-api'
+import { openFriendChat } from '@/lib/friend-chat'
 import { cn } from '@/lib/utils'
 
 type SearchMode = 'username' | 'email'
@@ -87,6 +88,7 @@ export function FriendSearchPanel() {
     {state === 'found' && result && <div className="mt-4 flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3">
       <AccountAvatar name={result.displayName} src={result.avatar} className="h-12 w-12 text-xs" />
       <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-fg">{result.displayName}</p><Link href={`/u/${result.username}`} className="text-xs text-accent-soft hover:underline">@{result.username} · Xem hồ sơ</Link></div>
+      {relation !== 'self' && <Button size="icon" variant="ghost" aria-label={`Nhắn tin cho ${result.displayName}`} onClick={() => openFriendChat(result)}><MessageCircle className="h-4 w-4" aria-hidden /></Button>}
       {relation !== 'self' && <Button size="sm" disabled={relation === 'friend' || actionLoading} variant={relation === 'outgoing' ? 'outline' : 'default'} onClick={() => void relationAction()}>{actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : relation === 'friend' || relation === 'incoming' ? <Check className="h-4 w-4" /> : relation === 'outgoing' ? <X className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}{relation === 'friend' ? 'Đã là bạn' : relation === 'incoming' ? 'Chấp nhận' : relation === 'outgoing' ? 'Hủy lời mời' : 'Kết bạn'}</Button>}
       {relation === 'self' && <span className="text-xs text-fg-muted">Đây là bạn</span>}
     </div>}

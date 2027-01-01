@@ -67,6 +67,7 @@ const privacyOptions = [
   { key: 'showWatchlist', label: 'Hiện danh sách phim', text: 'Mọi người xem được các phim bạn đã lưu.', icon: Bookmark },
   { key: 'showActivity', label: 'Hiện hoạt động', text: 'Hiện đánh giá và những phim bạn vừa lưu.', icon: Users },
   { key: 'allowWatchPartyInvites', label: 'Nhận lời mời xem chung', text: 'Người khác mời được bạn vào phòng.', icon: Film },
+  { key: 'allowMessageRequests', label: 'Nhận tin nhắn từ người lạ', text: 'Người chưa là bạn bè gửi được tối đa 3 tin, nằm ở mục Tin nhắn chờ.', icon: MessageCircle },
   { key: 'allowTasteDiscovery', label: 'Gợi ý người cùng gu', text: 'Dựa vào thể loại bạn thích. Lịch sử xem không bị công khai.', icon: Users },
 ] as const
 const formatDate = (time: number) => new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(time)
@@ -324,7 +325,7 @@ export function AccountPage() {
               <section>
                 <h2 className="text-title-2 mb-4 text-fg">Danh sách bạn bè</h2>
                 {Object.keys(account.friends).length
-                  ? <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{Object.values(account.friends).map((friend) => <li key={friend.uid}><Person name={friend.displayName} username={friend.username} avatar={friend.avatar} status={<PresenceBadge presence={account.friendPresence[friend.uid]} className="mt-1" />}><Button size="icon" variant="ghost" aria-label={`Nhắn tin cho ${friend.displayName}`} onClick={() => openFriendChat(friend.uid)}><MessageCircle className="h-4 w-4" aria-hidden /></Button><ConfirmButton size="sm" variant="ghost" className="text-fg-muted" confirm="Chắc chắn hủy?" onConfirm={() => void account.unfriend(friend.uid)}>Hủy kết bạn</ConfirmButton></Person></li>)}</ul>
+                  ? <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{Object.values(account.friends).map((friend) => <li key={friend.uid}><Person name={friend.displayName} username={friend.username} avatar={friend.avatar} status={<PresenceBadge presence={account.friendPresence[friend.uid]} className="mt-1" />}><Button size="icon" variant="ghost" aria-label={`Nhắn tin cho ${friend.displayName}`} onClick={() => openFriendChat(friend)}><MessageCircle className="h-4 w-4" aria-hidden /></Button><ConfirmButton size="sm" variant="ghost" className="text-fg-muted" confirm="Chắc chắn hủy?" onConfirm={() => void account.unfriend(friend.uid)}>Hủy kết bạn</ConfirmButton></Person></li>)}</ul>
                   : <Empty icon={UserPlus} title="Chưa có bạn bè" text="Tìm bằng tên người dùng hoặc email ở ô phía trên." />}
               </section>
             </div>

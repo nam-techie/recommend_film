@@ -17,6 +17,7 @@ export interface PublicProfile {
   showActivity: boolean
   allowWatchPartyInvites: boolean
   allowTasteDiscovery: boolean
+  allowMessageRequests: boolean
 }
 
 export type DirectoryProfile = Pick<PublicProfile, 'uid' | 'username' | 'displayName' | 'avatar'>
@@ -28,6 +29,7 @@ export interface AccountPrivacy {
   showActivity: boolean
   allowWatchPartyInvites: boolean
   allowTasteDiscovery: boolean
+  allowMessageRequests: boolean
 }
 
 export interface AccountSettings {
@@ -176,4 +178,5 @@ export const DEFAULT_PRIVACY: AccountPrivacy = {
   showActivity: true,
   allowWatchPartyInvites: true,
   allowTasteDiscovery: false,
+  allowMessageRequests: true,
 }
