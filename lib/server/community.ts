@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { activityAllowed } from '@/lib/account-types'
 import { getDatabase } from 'firebase-admin/database'
 import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
 import type { PublicProfile, SocialActivity, SocialReview } from '@/lib/account-types'
@@ -28,7 +29,7 @@ export async function getCommunityFeed(uid: string, tab: CommunityFeedTab): Prom
     items.push({ id: `review:${review.id}`, kind: 'review', createdAt: review.updatedAt, review })
   }))
   Object.entries((activitiesSnapshot.val() || {}) as Record<string, Record<string, SocialActivity>>).forEach(([authorUid, rows]) => Object.values(rows).forEach((activity) => {
-    if (!visibleAuthor(authorUid) || states[`activity:${activity.id}`] === 'hidden' || states[`activity:${activity.id}`] === 'removed') return
+    if (!visibleAuthor(authorUid) || !activityAllowed(profiles[authorUid], activity) || states[`activity:${activity.id}`] === 'hidden' || states[`activity:${activity.id}`] === 'removed') return
     if (tab === 'following' && !following.has(authorUid)) return
     items.push({ id: `activity:${activity.id}`, kind: 'activity', createdAt: activity.createdAt, activity })
   }))

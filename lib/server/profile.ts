@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { activityAllowed } from '@/lib/account-types'
 import { getAuth } from 'firebase-admin/auth'
 import { getDatabase } from 'firebase-admin/database'
 import type { DecodedIdToken } from 'firebase-admin/auth'
@@ -74,8 +75,8 @@ export async function readPublicProfileProjection(username: string, viewerUid?: 
     counts: { followers: Object.keys(followers.val() || {}).length, following: Object.keys(following.val() || {}).length },
     watchlist: Object.values((watchlist?.val() || {}) as Record<string, WatchlistMovie>).sort((a, b) => b.updatedAt - a.updatedAt),
     recent: Object.values((recent?.val() || {}) as Record<string, { updatedAt: number }>).sort((a, b) => b.updatedAt - a.updatedAt),
-    activities: Object.values((activities?.val() || {}) as Record<string, SocialActivity>).sort((a, b) => b.createdAt - a.createdAt),
-    reviews: ownReviews,
+    activities: Object.values((activities?.val() || {}) as Record<string, SocialActivity>).filter((activity) => owner || activityAllowed(profile, activity)).sort((a, b) => b.createdAt - a.createdAt),
+    reviews: profile.showActivity || owner ? ownReviews : [],
   }
 }
 

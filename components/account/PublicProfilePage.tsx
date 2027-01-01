@@ -95,7 +95,7 @@ export function PublicProfilePage({ username }: { username: string }) {
   if (notFound || !profile) return <State icon={Users} title="Không tìm thấy người dùng" text="Không có ai dùng tên này, hoặc người đó đã đổi tên." />
   if (!visible) return <State icon={LockKeyhole} title="Hồ sơ riêng tư" text="Người dùng này chưa công khai trang cá nhân." />
 
-  const profileTabs: Array<{ id: ProfileTab; label: string; show: boolean }> = [{ id: 'overview', label: 'Tổng quan', show: true }, { id: 'recent', label: 'Phim gần đây', show: profile.showRecentMovies || ownProfile }, { id: 'watchlist', label: 'Danh sách phim', show: profile.showWatchlist || ownProfile }, { id: 'reviews', label: 'Đánh giá', show: true }, { id: 'activity', label: 'Hoạt động', show: profile.showActivity || ownProfile }]
+  const profileTabs: Array<{ id: ProfileTab; label: string; show: boolean }> = [{ id: 'overview', label: 'Tổng quan', show: true }, { id: 'recent', label: 'Phim gần đây', show: profile.showRecentMovies || ownProfile }, { id: 'watchlist', label: 'Danh sách phim', show: profile.showWatchlist || ownProfile }, { id: 'reviews', label: 'Đánh giá', show: profile.showActivity || ownProfile }, { id: 'activity', label: 'Hoạt động', show: profile.showActivity || ownProfile }]
   return <main className="min-h-screen bg-bg text-fg"><div className="page-shell py-6 sm:py-10">
     <section className="relative isolate rounded-3xl border border-white/10 bg-surface-1">
       <div

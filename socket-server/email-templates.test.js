@@ -41,3 +41,10 @@ test('watch-party invite email omits unsafe or missing poster URLs', () => {
   assert.doesNotMatch(email.html, /javascript:/)
   assert.match(email.html, /padding:0 28px 28px/)
 })
+
+test('an invite to a film alone has no room code or expiry', () => {
+  const email = buildWatchPartyInviteEmail({ actorName: 'Nam', movieTitle: 'CineMind', joinUrl: 'https://cine.example/movie/cinemind' })
+  assert.match(email.text, /https:\/\/cine\.example\/movie\/cinemind/)
+  assert.match(email.html, />Xem phim<\/a>/)
+  assert.doesNotMatch(email.html + email.text, /Mã phòng|hết hạn|undefined|Invalid/)
+})

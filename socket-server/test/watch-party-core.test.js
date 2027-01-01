@@ -21,6 +21,8 @@ test('source capability prioritizes HLS, then iframe', () => {
 test('media policy allows known HLS hosts and configured CDN hosts only', () => {
   assert.equal(isAllowedMediaUrl('https://s3.phim1280.tv/movie/master.m3u8'), true)
   assert.equal(isAllowedMediaUrl('https://a.kvp1202.com/movie/index.m3u8'), true)
+  assert.equal(isAllowedMediaUrl('https://a.kvp1226.com/20261231/x/index.m3u8'), true)
+  assert.equal(isAllowedMediaUrl('https://a.kvp12x6.com/index.m3u8'), false)
   assert.equal(isAllowedMediaUrl('https://a.kvp1202.com.evil.test/index.m3u8'), false)
   assert.equal(isAllowedMediaUrl('https://v7.kkphimplayer7.com/movie/master.m3u8'), true)
   assert.equal(isAllowedMediaUrl('https://segments.example.com/a.ts', ['*.example.com']), true)

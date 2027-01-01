@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
-import { Film, Info, Lightbulb, LightbulbOff, Loader2, LockKeyhole, Play, SkipForward, Star, Users } from 'lucide-react'
+import { Film, Info, Lightbulb, LightbulbOff, Loader2, LockKeyhole, MessageCircle, MonitorSmartphone, Play, SkipForward, Star, Users } from 'lucide-react'
 import Link from '@/components/AppLink'
 import { MovieLibraryActions } from '@/components/account/MovieLibraryActions'
 import { AuthDialog } from '@/components/auth/AuthDialog'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { TitleText } from '@/components/effects/TitleText'
+import { enterFullscreen, enterNativeVideoFullscreen } from '@/lib/fullscreen'
+import { openFriendChat, setChatMovie } from '@/lib/friend-chat'
+import type { DirectoryProfile } from '@/lib/account-types'
 import { EpisodeList, VersionPicker } from '@/components/movie/EpisodeList'
 import { CastRow, StillsRow } from '@/components/movie/MovieExtras'
 import { MovieSection } from '@/components/sections/MovieSection'
@@ -17,6 +20,7 @@ import { MovieImage } from '@/components/ui/MovieImage'
 import { usePlaybackAnalytics } from '@/hooks/usePlaybackAnalytics'
 import { useNearViewport } from '@/hooks/useShowcase'
 import { buildWatchPartyEpisodes } from '@/hooks/useWatchParty'
+import { useSingleScreen } from '@/hooks/useSingleScreen'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
 import type { AffiliateCreative } from '@/lib/affiliate'
 import type { PlaybackGrantDescriptor } from '@/lib/analytics'
@@ -68,6 +72,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false)
   const [lightsOff, setLightsOff] = useState(false)
   const [partyOpen, setPartyOpen] = useState(false)
+  const [partyFriend, setPartyFriend] = useState<DirectoryProfile | undefined>()
   const playerContainerRef = useRef<HTMLDivElement>(null)
   const lastSavedAtRef = useRef(0)
   const positionRef = useRef(0)
@@ -84,7 +89,8 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
   const openedLinkRef = useRef('')
   const latestOpenRequestRef = useRef<string | null>(null)
   const activeViewSessionRef = useRef<{ episodeKey: string; requestId: string; gateCompleted: boolean } | null>(null)
-  const { ready: progressReady, episodeRecords, saveProgress } = useWatchProgress()
+  const { ready: progressReady, episodeRecords, saveProgress, latestProgress } = useWatchProgress()
+  const { elsewhere, claim } = useSingleScreen(showPlayer)
   const [reviewsRef, reviewsNear] = useNearViewport()
   const [reviewsOpen, setReviewsOpen] = useState(false)
   useEffect(() => { if (reviewsNear) setReviewsOpen(true) }, [reviewsNear])
@@ -117,7 +123,15 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
     return following ? { episode: following, started: false } : null
   }, [at, seen, watchPartyEpisodes])
 
+  // The friends' chat offers whatever film is open.
+  const canParty = servers.length > 0
+  useEffect(() => {
+    setChatMovie({ slug: movie.slug, title: movie.name, poster: movie.poster_url ? getImageUrl(movie.poster_url) : undefined, watchTogether: canParty ? (friend) => { setPartyFriend(friend); setPartyOpen(true) } : undefined })
+    return () => setChatMovie(null)
+  }, [canParty, movie.name, movie.poster_url, movie.slug])
+
   const immersive = playerFullscreen || pseudoFullscreen
+  const isSeries = servers.some((server) => server.server_data.length > 1)
   const stageOpen = watchAccessState !== 'idle' || showPlayer || Boolean(affiliateGate)
 
   // Before anything plays, stand on the episode the viewer stopped at.
@@ -189,10 +203,10 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
   const play = useCallback((server: number, episode: number, from?: number) => setWanted({ server, episode, at: from }), [])
   // A request waits here until the account is known. For a guest the dialog below asks to sign in, and playing starts right after.
   useEffect(() => {
-    if (!wanted || authLoading || !user) return
+    if (!wanted || authLoading || !user || !progressReady) return
     setWanted(null)
     void openEpisode(wanted)
-  }, [wanted, authLoading, user])
+  }, [wanted, authLoading, user, progressReady])
 
   // ?watch=1 opens the film at once; "Xem tiếp" links also name the episode and the second.
   useEffect(() => {
@@ -244,6 +258,15 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
     wasOpenRef.current = stageOpen
   }, [selectedEpisode, selectedServer, stageOpen])
 
+  // On its side a phone shows the player as wide as the screen, not pinned: bring it back into view.
+  useEffect(() => {
+    if (!stageOpen || immersive) return
+    const orientation = window.screen.orientation
+    const onTurn = () => { if (orientation.type.startsWith('landscape')) window.scrollTo({ top: 0 }) }
+    orientation?.addEventListener('change', onTurn)
+    return () => orientation?.removeEventListener('change', onTurn)
+  }, [immersive, stageOpen])
+
   useEffect(() => {
     if (!lightsOff) return
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.fullscreenElement) setLightsOff(false) }
@@ -265,7 +288,9 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
     if (!container) return
     if (pseudoFullscreen) { setPseudoFullscreen(false); setPlayerFullscreen(false); return }
     if (document.fullscreenElement === container) { await document.exitFullscreen(); return }
-    try { await container.requestFullscreen() } catch { setPseudoFullscreen(true); setPlayerFullscreen(true) }
+    try { await enterFullscreen(container) } catch {
+      if (!enterNativeVideoFullscreen(container)) { setPseudoFullscreen(true); setPlayerFullscreen(true) }
+    }
   }
 
   /** Another version of the same episode, from the same second when it is already playing. */
@@ -275,6 +300,10 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
     if (stageOpen) play(server, episode, same ? positionRef.current : 0)
     else { setSelectedServer(server); setSelectedEpisode(episode) }
   }
+
+  // Switching while watching must not land on another episode.
+  const missingHere = (server: number) => stageOpen && isSeries && !watchPartyEpisodes.some((item) => item.serverIndex === server && item.slug === currentEpisode?.slug)
+  const otherServer = servers.map((_, step) => (selectedServer + step) % servers.length).slice(1).find((server) => !missingHere(server))
 
   const remember = (time: number, duration: number, reason: string) => {
     if (!currentEpisode || !Number.isFinite(duration) || duration <= 0) return
@@ -286,12 +315,28 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
     void saveProgress({ movieSlug: movie.slug, movieTitle: movie.name, poster: getImageUrl(movie.poster_url), episodeId: currentEpisode.id, episodeName: currentEpisode.name, serverName: currentEpisode.serverName, currentTime: time, duration, percentage: Math.min(100, time / duration * 100), completed: time / duration >= 0.9 || duration - time < 120, source: 'solo', updatedAt: now, episodeKey: currentEpisode.episodeKey, sourceId: currentEpisode.sourceId })
   }
 
+  // Phones close a hidden page without warning, so the exact second is kept the moment it is hidden.
+  const keepPosition = useRef(() => {})
+  keepPosition.current = () => { if (showPlayer && !elsewhere && positionRef.current > 0) remember(positionRef.current, analyticsDurationRef.current, 'hidden') }
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') keepPosition.current() }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [])
+
+  /** Takes the film back from the other device, from where that one got to. */
+  const continueHere = async () => {
+    const last = await latestProgress(movie.slug)
+    const episode = last && findEpisode(watchPartyEpisodes, last.episodeId)
+    claim()
+    if (episode) play(episode.serverIndex, episode.episodeIndex, resumeAt(last))
+  }
+
   const title = tidyTitle(movie.name)
   const originalTitle = movie.origin_name && movie.origin_name !== movie.name ? movie.origin_name : ''
   const score = movieScore(movie)
   const content = decodeMovieContent(movie.content || '').trim()
   const backdrop = stills[0] || getImageUrl(movie.thumb_url || movie.poster_url)
-  const isSeries = servers.some((server) => server.server_data.length > 1)
   const libraryMovie = { slug: movie.slug, title: movie.name, poster: getImageUrl(movie.poster_url), year: movie.year }
   const playLabel = resume?.started ? `Xem tiếp${isSeries ? ` ${resume.episode.name}` : ''}` : resume && isSeries ? `Xem ${resume.episode.name}` : 'Xem ngay'
   // Without a number it is only the unit: "phút/tập".
@@ -306,7 +351,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
     ['Tiếng', known(movie.lang)],
     ['Hình ảnh', movie.quality === 'CAM' ? 'Bản quay lén, hình và tiếng kém' : movie.quality],
   ] as Array<[string, string | undefined]>).filter(([, value]) => value)
-  const partyButton = servers.length > 0 && <Button size="lg" variant="glass" className="h-12 rounded-full px-6" onClick={() => setPartyOpen(true)}><Users className="h-5 w-5" aria-hidden />Xem chung</Button>
+  const partyButton = <>{servers.length > 0 && <Button size="lg" variant="glass" className="h-12 rounded-full px-6" onClick={() => setPartyOpen(true)}><Users className="h-5 w-5" aria-hidden />Xem chung</Button>}{user && <Button size="lg" variant="glass" className="h-12 rounded-full px-6" onClick={() => openFriendChat()}><MessageCircle className="h-5 w-5" aria-hidden />Mời bạn bè</Button>}</>
   const factLine = <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-fg-secondary">{score && <span className="inline-flex items-center gap-1.5 font-bold text-fg"><Star className="h-4 w-4 fill-rating text-rating" aria-hidden />{score.value.toFixed(1)} <span className="font-medium text-fg-secondary">{score.source}</span></span>}{facts.map((fact) => <span key={fact}>{fact}</span>)}</p>
 
   return (
@@ -319,7 +364,12 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
           <div className={cn('bg-black', !immersive && (lightsOff ? 'relative z-[70]' : 'sticky top-16 z-30 lg:static short:static'))}>
             {/* This box stays while episodes change, so full screen survives "next episode". */}
             <div ref={playerContainerRef} className={cn('player-stage bg-black', immersive && 'watch-party-pseudo-fullscreen h-[100dvh]')}>
-              {showPlayer && shownEpisode ? (
+              {showPlayer && elsewhere ? (
+                <StageMessage icon={<MonitorSmartphone className="h-8 w-8" aria-hidden />} title="Đang xem trên thiết bị khác" actions={<Button variant="play" className="h-11 rounded-full px-6" onClick={() => void continueHere()}>Xem tiếp ở đây</Button>}>
+                  <p>Mỗi tài khoản xem trên một thiết bị. Xem ở đây thì thiết bị kia sẽ dừng.</p>
+                  <p className="mt-1">Không phải bạn? <Link href="/account?tab=security" className="font-semibold text-accent-soft hover:underline">Đổi mật khẩu</Link></p>
+                </StageMessage>
+              ) : showPlayer && shownEpisode ? (
                 <SyncedHlsPlayer
                   poster={imageLoader({ src: backdrop, width: 1280 })}
                   episode={shownEpisode}
@@ -337,7 +387,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
                   autoNextEnabled={autoNext}
                   isFullscreen={playerFullscreen}
                   fillContainer={immersive}
-                  onRequestServerChange={servers.length > 1 ? () => switchServer((selectedServer + 1) % servers.length) : undefined}
+                  onRequestServerChange={otherServer !== undefined ? () => switchServer(otherServer) : undefined}
                   onToggleFullscreen={() => void toggleFullscreen()}
                   onToggleAutoNext={() => setAutoNext((value) => !value)}
                   onPreviousEpisode={previousEpisode?.linkM3u8 ? () => play(selectedServer, previousEpisode.episodeIndex) : undefined}
@@ -399,7 +449,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
               {content && <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-6 text-fg-secondary sm:text-base sm:leading-7">{content}</p>}
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                {servers.length > 0 ? <Button size="lg" variant="play" className="h-12 rounded-full px-8" onClick={() => play(selectedServer, selectedEpisode)}>{wanted && authLoading ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Play className="h-5 w-5 fill-current" aria-hidden />}{playLabel}</Button> : <p className="text-sm font-semibold text-fg-secondary">Phim chưa có bản xem.</p>}
+                {servers.length > 0 ? <Button size="lg" variant="play" className="h-12 rounded-full px-8" onClick={() => play(selectedServer, selectedEpisode)}>{wanted && (authLoading || user && !progressReady) ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Play className="h-5 w-5 fill-current" aria-hidden />}{playLabel}</Button> : <p className="text-sm font-semibold text-fg-secondary">Phim chưa có bản xem.</p>}
                 {partyButton}
                 {movie.trailer_url && <Button asChild size="lg" variant="glass" className="h-12 rounded-full px-6"><a href={movie.trailer_url} target="_blank" rel="noopener noreferrer"><Film className="h-5 w-5" aria-hidden />Trailer</a></Button>}
                 <MovieLibraryActions movie={libraryMovie} />
@@ -411,7 +461,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
 
       <div className="page-shell mt-10 space-y-12">
         {isSeries
-          ? <EpisodeList servers={servers} server={selectedServer} episode={selectedEpisode} seen={seen} onServer={switchServer} onPick={(episode) => play(selectedServer, episode)} />
+          ? <EpisodeList servers={servers} server={selectedServer} episode={selectedEpisode} seen={seen} onServer={switchServer} missing={missingHere} onPick={(episode) => play(selectedServer, episode)} />
           : servers.length > 1 && <section className="flex flex-wrap items-center gap-4"><h2 className="text-title-2 text-fg">Phiên bản</h2><VersionPicker servers={servers} selected={selectedServer} onSelect={switchServer} /></section>}
 
         <section className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16">
@@ -432,7 +482,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
       </div>
 
       {wanted && !authLoading && !user && <AuthDialog defaultOpen reason={`Đăng nhập miễn phí để xem ${title}.`} onDismiss={() => setWanted(null)} />}
-      {partyOpen && <CreateWatchPartyDialog onClose={() => setPartyOpen(false)} movieSlug={movie.slug} movieTitle={movie.name} movieOriginalTitle={movie.origin_name} moviePoster={movie.poster_url ? getImageUrl(movie.poster_url) : undefined} movieYear={movie.year >= 1888 ? movie.year : undefined} movieDuration={movie.time} movieType={movie.type} movieGenres={movie.category?.slice(0, 5).map((item) => item.name)} movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={score?.value} movieVideoUrl={currentEpisode?.linkM3u8 || currentEpisode?.linkEmbed} episodes={watchPartyEpisodes} initialEpisodeId={currentEpisode?.id} />}
+      {partyOpen && <CreateWatchPartyDialog inviteFriend={partyFriend} onClose={() => { setPartyOpen(false); setPartyFriend(undefined) }} movieSlug={movie.slug} movieTitle={movie.name} movieOriginalTitle={movie.origin_name} moviePoster={movie.poster_url ? getImageUrl(movie.poster_url) : undefined} movieYear={movie.year >= 1888 ? movie.year : undefined} movieDuration={movie.time} movieType={movie.type} movieGenres={movie.category?.slice(0, 5).map((item) => item.name)} movieQuality={movie.quality} movieLanguage={movie.lang} movieRating={score?.value} movieVideoUrl={currentEpisode?.linkM3u8 || currentEpisode?.linkEmbed} episodes={watchPartyEpisodes} initialEpisodeId={currentEpisode?.id} />}
     </div>
   )
 }

@@ -20,7 +20,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { getDatabase } from 'firebase-admin/database'
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk'
 import { applyVoicePermission, attachDeviceSocket, buildVoiceGrant, chooseHostSuccessor, claimVacantHost, clearRoomHost, connectedMemberCount, createPairingRecord, detachDeviceSocket, findDeniedMediaEpisode, findEligibleInvitingMember, hashRoomPassword, isAllowedClientOrigin, isAllowedMediaUrl, isPairingUsable, isPublicRoomDiscoverable, markRoomEmpty, markRoomOccupied, remoteDeviceCount, REMOTE_PAIRING_TTL_MS, resolveStoredAccountPlan, shouldCloseEmptyRoom, sourceCapability, verifyRoomPassword, WATCH_PARTY_PLAN_CAPABILITIES } from './watch-party-core.js'
-import { directoryProfile, isAnonymousFirebaseActor, requestIp } from './social-core.js'
+import { directMessageUpdates, directoryProfile, isAnonymousFirebaseActor, requestIp } from './social-core.js'
 import { buildWatchPartyInviteEmail } from './email-templates.js'
 import { createEmailDelivery } from './email-delivery.js'
 import { firebaseAdminConfig } from './service-config.js'
@@ -199,6 +199,7 @@ const episodeChangeSchema = z.object({
 const policySchema = z.object({ autoNext: z.boolean(), clientEventId: z.string().min(8).max(100) })
 const remotePairSchema = z.object({ pairingCode: z.string().trim().length(6).transform((value) => value.toUpperCase()) })
 const emailLookupSchema = z.object({ email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()) })
+const movieInviteSchema = z.object({ friendUid: z.string().regex(/^[A-Za-z0-9:_-]{1,128}$/), movie: z.object({ slug: z.string().regex(/^[a-z0-9-]{1,140}$/), title: z.string().trim().min(1).max(180), poster: z.string().url().max(500).optional() }) })
 const roomInviteSchema = z.object({ friendUid: z.string().trim().min(1).max(128) })
 class MemoryStore {
   constructor() { this.rooms = new Map(); this.dedupe = new Map(); this.ownerRooms = new Map(); this.pairings = new Map() }
@@ -530,6 +531,33 @@ async function closeRoom(roomId, reason = 'host_closed') {
   return true
 }
 
+/** May this account invite that one? Friends both ways, nobody blocked, invites allowed. */
+const friendInvite = async (actorUid, friendUid) => {
+  const [actorFriendship, targetFriendship, actorBlock, targetBlock, actorProfile, targetProfile, targetSettings] = (await Promise.all([
+    `friendships/${actorUid}/${friendUid}`, `friendships/${friendUid}/${actorUid}`, `blocks/${actorUid}/${friendUid}`, `blocks/${friendUid}/${actorUid}`, `publicProfiles/${actorUid}`, `publicProfiles/${friendUid}`, `users/${friendUid}/settings`,
+  ].map((path) => adminDb.ref(path).get()))).map((snapshot) => snapshot.val())
+  const refusal = !actorFriendship || !targetFriendship || actorBlock || targetBlock ? { code: 'FRIENDSHIP_REQUIRED', error: 'Bạn chỉ có thể mời bạn bè chưa chặn nhau.' }
+    : targetProfile?.allowWatchPartyInvites === false ? { code: 'INVITES_DISABLED', error: 'Người bạn này đang tắt lời mời xem chung.' } : null
+  return { actorProfile: actorProfile || {}, targetSettings: targetSettings || {}, refusal }
+}
+
+const sendInviteEmail = async (friendUid, settings, context, build) => {
+  if (!mailConfigured) return { emailStatus: 'skipped', emailReason: 'not_configured' }
+  if (settings.emailNotifications === false) return { emailStatus: 'skipped', emailReason: 'disabled' }
+  try {
+    const account = await adminAuth.getUser(friendUid)
+    if (!account.email) return { emailStatus: 'skipped', emailReason: 'no_email' }
+    if (!account.emailVerified) return { emailStatus: 'skipped', emailReason: 'unverified' }
+    await emailDelivery.send({ to: account.email, ...build() })
+    return { emailStatus: 'sent' }
+  } catch (error) {
+    if (String(error?.code || '').includes('user-not-found')) return { emailStatus: 'skipped', emailReason: 'no_email' }
+    const emailReason = isFirebaseAdminFailure(error) ? 'firebase_admin' : mailProvider === 'resend' ? 'email_api_error' : 'smtp_error'
+    log('invite_email_failed', { ...context, recipientUid: friendUid, provider: mailProvider || undefined, reason: emailReason, error: error instanceof Error ? error.message : String(error) })
+    return { emailStatus: 'failed', emailReason }
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
@@ -646,6 +674,25 @@ const server = http.createServer(async (req, res) => {
         throw error
       }
     }
+    if (req.method === 'POST' && url.pathname === '/api/friends/invite-movie') {
+      const authToken = bearer(req); if (!authToken) return json(res, 401, { code: 'AUTH_REQUIRED', error: 'Bạn cần đăng nhập để mời bạn bè.' })
+      const actor = await verifyFirebaseToken(authToken)
+      if (isAnonymousFirebaseActor(actor)) return json(res, 403, { code: 'ANONYMOUS_NOT_ALLOWED', error: 'Tài khoản ẩn danh không gửi lời mời được.' })
+      if (!adminDb) return json(res, 503, { code: 'SOCIAL_DATABASE_NOT_CONFIGURED', error: 'Dịch vụ lời mời chưa được cấu hình.' })
+      const { friendUid, movie } = movieInviteSchema.parse(await readBody(req))
+      if (friendUid === actor.uid) return json(res, 400, { code: 'INVALID_TARGET', error: 'Bạn không thể tự mời chính mình.' })
+      const { actorProfile, targetSettings, refusal } = await friendInvite(actor.uid, friendUid)
+      if (refusal) return json(res, 403, refusal)
+      if (!(await store.allow(`movie-invite:${actor.uid}:${friendUid}:${movie.slug}`, 1, 60_000))) return json(res, 429, { code: 'DUPLICATE_INVITE', error: 'Bạn vừa mời người này xem phim này. Hãy đợi một phút.' })
+      if (!(await store.allow(`movie-invite:${actor.uid}`, 20, 3_600_000))) return json(res, 429, { code: 'RATE_LIMITED', error: 'Bạn gửi quá nhiều lời mời. Hãy thử lại sau một giờ.' })
+      const now = Date.now(); const inviteId = id('invite'); const actorName = actorProfile.displayName || 'Bạn của bạn'
+      await adminDb.ref().update({
+        [`notifications/${friendUid}/${inviteId}`]: { id: inviteId, type: 'movie_invite', actorUid: actor.uid, actorName, actorUsername: actorProfile.username || '', actorAvatar: actorProfile.avatar || null, movieSlug: movie.slug, movieTitle: movie.title, read: false, createdAt: now },
+        ...directMessageUpdates(adminDb.ref('directMessages').push().key, actor.uid, friendUid, { text: `Mời bạn xem ${movie.title}`, at: now, movie: { slug: movie.slug, title: movie.title, poster: movie.poster || null } }),
+      })
+      const { emailStatus, emailReason } = await sendInviteEmail(friendUid, targetSettings, { inviteId }, () => buildWatchPartyInviteEmail({ actorName, movieTitle: movie.title, moviePosterUrl: movie.poster, joinUrl: `${APP_BASE_URL}/movie/${encodeURIComponent(movie.slug)}` }))
+      return json(res, 200, { inviteId, inAppStatus: 'sent', emailStatus, ...(emailReason ? { emailReason } : {}) })
+    }
     const inviteMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/invites$/i)
     if (req.method === 'POST' && inviteMatch) {
       const authToken = bearer(req); if (!authToken) return json(res, 401, { code: 'AUTH_REQUIRED', error: 'Bạn cần đăng nhập để mời bạn bè.' })
@@ -658,59 +705,32 @@ const server = http.createServer(async (req, res) => {
       const { friendUid } = roomInviteSchema.parse(await readBody(req))
       if (friendUid === actor.uid) return json(res, 400, { code: 'INVALID_TARGET', error: 'Bạn không thể tự mời chính mình.' })
       if (!(await store.allow(`room-invite:${actor.uid}:${friendUid}:${roomId}`, 1, 60_000))) return json(res, 429, { code: 'DUPLICATE_INVITE', error: 'Bạn vừa mời người này. Hãy đợi một phút trước khi gửi lại.' })
-      const [actorFriendship, targetFriendship, actorBlock, targetBlock, actorProfileSnapshot, targetProfileSnapshot, targetSettingsSnapshot] = await Promise.all([
-        adminDb.ref(`friendships/${actor.uid}/${friendUid}`).get(), adminDb.ref(`friendships/${friendUid}/${actor.uid}`).get(), adminDb.ref(`blocks/${actor.uid}/${friendUid}`).get(), adminDb.ref(`blocks/${friendUid}/${actor.uid}`).get(), adminDb.ref(`publicProfiles/${actor.uid}`).get(), adminDb.ref(`publicProfiles/${friendUid}`).get(), adminDb.ref(`users/${friendUid}/settings`).get(),
-      ])
-      if (!actorFriendship.exists() || !targetFriendship.exists() || actorBlock.exists() || targetBlock.exists()) return json(res, 403, { code: 'FRIENDSHIP_REQUIRED', error: 'Bạn chỉ có thể mời bạn bè chưa chặn nhau.' })
-      const actorProfile = actorProfileSnapshot.val() || {}; const targetProfile = targetProfileSnapshot.val() || {}; const targetSettings = targetSettingsSnapshot.val() || {}
-      if (targetProfile.allowWatchPartyInvites === false) return json(res, 403, { code: 'INVITES_DISABLED', error: 'Người bạn này đang tắt lời mời xem chung.' })
+      const { actorProfile, targetSettings, refusal } = await friendInvite(actor.uid, friendUid)
+      if (refusal) return json(res, 403, refusal)
       const now = Date.now(); const inviteId = id('invite'); const notificationId = id('notification')
       const movieTitle = room.movie.title
       const updates = {
         [`watchPartyInvites/${inviteId}`]: { id: inviteId, roomId, inviterUid: actor.uid, recipientUid: friendUid, movieSlug: room.movie.slug, movieTitle, status: 'pending', createdAt: now, expiresAt: room.expiresAt },
         [`notifications/${friendUid}/${notificationId}`]: { id: notificationId, inviteId, type: 'watch_party_invite', actorUid: actor.uid, actorName: actorProfile.displayName || actorMember.displayName, actorUsername: actorProfile.username || '', actorAvatar: actorProfile.avatar || null, roomId, movieSlug: room.movie.slug, movieTitle, expiresAt: room.expiresAt, read: false, createdAt: now },
+        ...directMessageUpdates(adminDb.ref('directMessages').push().key, actor.uid, friendUid, { text: `Rủ bạn xem chung ${movieTitle}`, at: now, roomId, expiresAt: room.expiresAt, movie: { slug: room.movie.slug, title: movieTitle, poster: room.movie.poster || null } }),
       }
       await adminDb.ref().update(updates)
-      let emailStatus = 'skipped'
-      let emailReason = !mailConfigured ? 'not_configured' : targetSettings.emailNotifications === false ? 'disabled' : 'no_email'
-      if (mailConfigured && targetSettings.emailNotifications !== false) {
-        try {
-          const targetAccount = await adminAuth.getUser(friendUid)
-          if (!targetAccount.email) emailReason = 'no_email'
-          else if (!targetAccount.emailVerified) emailReason = 'unverified'
-          else {
-            const joinUrl = `${APP_BASE_URL}/watch-party/${roomId}`
-            const email = buildWatchPartyInviteEmail({
-              actorName: actorProfile.displayName || actorMember.displayName,
-              movieTitle,
-              movieOriginalTitle: room.movie.originalTitle,
-              moviePosterUrl: room.movie.poster,
-              movieYear: room.movie.year,
-              movieDuration: room.movie.duration,
-              movieType: room.movie.type,
-              movieGenres: room.movie.genres,
-              movieQuality: room.movie.quality,
-              movieLanguage: room.movie.language,
-              movieRating: room.movie.rating,
-              roomId,
-              joinUrl,
-              expiresAt: room.expiresAt,
-            })
-            await emailDelivery.send({ to: targetAccount.email, ...email })
-            emailStatus = 'sent'
-            emailReason = undefined
-          }
-        } catch (error) {
-          if (String(error?.code || '').includes('user-not-found')) {
-            emailStatus = 'skipped'
-            emailReason = 'no_email'
-          } else {
-            emailStatus = 'failed'
-            emailReason = isFirebaseAdminFailure(error) ? 'firebase_admin' : mailProvider === 'resend' ? 'email_api_error' : 'smtp_error'
-            log('invite_email_failed', { roomId, inviteId, recipientUid: friendUid, provider: mailProvider || undefined, reason: emailReason, error: error instanceof Error ? error.message : String(error) })
-          }
-        }
-      }
+      const { emailStatus, emailReason } = await sendInviteEmail(friendUid, targetSettings, { roomId, inviteId }, () => buildWatchPartyInviteEmail({
+        actorName: actorProfile.displayName || actorMember.displayName,
+        movieTitle,
+        movieOriginalTitle: room.movie.originalTitle,
+        moviePosterUrl: room.movie.poster,
+        movieYear: room.movie.year,
+        movieDuration: room.movie.duration,
+        movieType: room.movie.type,
+        movieGenres: room.movie.genres,
+        movieQuality: room.movie.quality,
+        movieLanguage: room.movie.language,
+        movieRating: room.movie.rating,
+        roomId,
+        joinUrl: `${APP_BASE_URL}/watch-party/${roomId}`,
+        expiresAt: room.expiresAt,
+      }))
       try {
         await adminDb.ref(`watchPartyInvites/${inviteId}`).update({ emailStatus, emailReason: emailReason || null, emailUpdatedAt: Date.now() })
       } catch (error) {

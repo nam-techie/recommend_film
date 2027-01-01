@@ -15,12 +15,16 @@ import { createWatchParty, getActiveWatchParty, probeWatchPartyMedia, WatchParty
 import { WatchPartyAccessMode, WatchPartyEpisode, WatchPartyRoomPreview } from '@/lib/watch-party-types'
 import { useEntitlement } from '@/hooks/useEntitlement'
 import { PLAN_CAPABILITIES } from '@/lib/monetization'
+import type { DirectoryProfile } from '@/lib/account-types'
+import { inviteFriendToRoom } from '@/lib/social-api'
 import { CINEMA_REGULAR_SEATS, CINEMA_VIP_SEATS } from '@/lib/cinema-layout'
 
 interface Props {
   /** The button that opens it. Leave out to show the dialog right away. */
   children?: ReactNode
   onClose?: () => void
+  /** Invited, with an email, as soon as the room exists. */
+  inviteFriend?: DirectoryProfile
   movieSlug: string
   movieTitle: string
   movieOriginalTitle?: string
@@ -37,7 +41,7 @@ interface Props {
   initialEpisodeId?: string
 }
 
-export function CreateWatchPartyDialog({ children, onClose, movieSlug, movieTitle, movieOriginalTitle, moviePoster, movieYear, movieDuration, movieType, movieGenres, movieQuality, movieLanguage, movieRating, movieVideoUrl, episodes = [], initialEpisodeId }: Props) {
+export function CreateWatchPartyDialog({ children, onClose, inviteFriend, movieSlug, movieTitle, movieOriginalTitle, moviePoster, movieYear, movieDuration, movieType, movieGenres, movieQuality, movieLanguage, movieRating, movieVideoUrl, episodes = [], initialEpisodeId }: Props) {
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   const { entitlement, loading: entitlementLoading } = useEntitlement()
@@ -84,6 +88,8 @@ export function CreateWatchPartyDialog({ children, onClose, movieSlug, movieTitl
     try {
       const firebaseIdToken = await user.getIdToken()
       const result = await createWatchParty({ roomName: roomName.trim() || undefined, accessMode, password: accessMode === 'password' ? password : undefined, movie: { slug: movieSlug, title: movieTitle, originalTitle: movieOriginalTitle, poster: moviePoster, year: movieYear, duration: movieDuration, type: movieType, genres: movieGenres, quality: movieQuality, language: movieLanguage, rating: movieRating, episodes: availableEpisodes }, initialEpisodeId: selected.id, replaceActiveRoom, expectedActiveRoomId: activeRoom?.id }, firebaseIdToken)
+      // The room is open either way; inside it the friend can be invited again.
+      if (inviteFriend) await inviteFriendToRoom(result.roomId, inviteFriend.uid, firebaseIdToken).catch(() => undefined)
       setOpen(false); router.push(`/watch-party/${result.roomId}`)
     } catch (nextError) {
       if (nextError instanceof WatchPartyApiError && nextError.code === 'ACTIVE_ROOM_EXISTS') setActiveRoom(nextError.details?.activeRoom as WatchPartyRoomPreview)
@@ -93,7 +99,7 @@ export function CreateWatchPartyDialog({ children, onClose, movieSlug, movieTitl
   }
 
   return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) onClose?.() }}>{children && <DialogTrigger asChild>{children}</DialogTrigger>}<DialogContent className="border-white/10 bg-surface-1 sm:max-w-lg">
-    <DialogHeader><DialogTitle className="flex items-center gap-2 text-fg"><Users className="h-5 w-5 text-accent-strong" />Tạo phòng xem chung</DialogTitle><DialogDescription>CinePass Plus tạo phòng bằng link tối đa {PLAN_CAPABILITIES.premium.roomMaxMembers} người. CinePass Ultra mở mọi chế độ, tối đa {PLAN_CAPABILITIES.ultra.roomMaxMembers} người: {CINEMA_REGULAR_SEATS} ghế thường + {CINEMA_VIP_SEATS} ghế VIP.</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle className="flex items-center gap-2 text-fg"><Users className="h-5 w-5 text-accent-strong" />{inviteFriend ? `Rủ ${inviteFriend.displayName} xem chung` : 'Tạo phòng xem chung'}</DialogTitle><DialogDescription>CinePass Plus tạo phòng bằng link tối đa {PLAN_CAPABILITIES.premium.roomMaxMembers} người. CinePass Ultra mở mọi chế độ, tối đa {PLAN_CAPABILITIES.ultra.roomMaxMembers} người: {CINEMA_REGULAR_SEATS} ghế thường + {CINEMA_VIP_SEATS} ghế VIP.</DialogDescription></DialogHeader>
     <div className="space-y-5">
       <div className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-3">{moviePoster && <img src={moviePoster} alt="" className="h-20 w-14 rounded object-cover" />}<div><p className="font-semibold text-fg">{movieTitle}</p><p className="text-sm text-fg-secondary">{selected?.name} · {selected?.serverName}</p><Badge className={`mt-2 ${limited ? 'bg-rating/70' : 'bg-ok/70'}`}>{limited ? 'Đồng bộ giới hạn' : 'Đồng bộ đầy đủ'}</Badge></div></div>
       {limited && <div className="flex gap-2 rounded-lg border border-rating/30 bg-rating/10 p-3 text-sm text-rating"><AlertTriangle className="h-5 w-5 shrink-0" /><span>Phim này chỉ đổi tập và nhắn tin cùng nhau được. Phát, dừng và tua có thể lệch giữa mọi người.</span></div>}

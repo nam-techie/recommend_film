@@ -1,5 +1,8 @@
 # Device lease foundation
 
+> 2026-12-31: the product rule is now one device per account for every plan. It is enforced by
+> `hooks/useSingleScreen.ts` (the newest device wins), not by the lease service described below, which stays unused.
+
 Source implemented; verification deferred by user.
 
 `lib/server/device-leases.ts` provides an internal RTDB transaction boundary under

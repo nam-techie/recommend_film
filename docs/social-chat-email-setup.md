@@ -48,3 +48,8 @@ Kiểm tra sau deploy:
 3. Tìm email đúng/sai; request thứ 11 trong một phút phải bị giới hạn.
 4. Gửi lời mời từ một thành viên phòng đã đăng nhập; người nhận thấy notification có link vào phòng. API báo email `sent`, hoặc báo lý do `not_configured`, `disabled`, `no_email`, `unverified`, `firebase_admin`, `email_api_error`, `smtp_error` mà không làm mất notification web.
 5. Tắt **Email mời xem chung** trong Quyền riêng tư; lần mời sau chỉ xuất hiện trong ứng dụng.
+
+## Chat bạn bè và lời mời xem phim
+
+- Tin nhắn nằm ở `directMessages`, danh sách hội thoại ở `directInbox`. Phải deploy `firebase-database.rules.json` trước, nếu không chat báo không mở được.
+- Lời mời xem phim (`POST /api/friends/invite-movie`) và lời mời vào phòng gửi thông báo, email và một thẻ trong chat. Cần deploy lại `socket-server`.
