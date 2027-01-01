@@ -3,7 +3,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { getDatabase } from 'firebase-admin/database'
 import type { DecodedIdToken } from 'firebase-admin/auth'
-import { feedbackDeviceClass, validFeedbackCategory, type FeedbackPriority, type FeedbackStatus, type UserFeedback } from '@/lib/feedback'
+import { FEEDBACK_STATUS_LABELS, feedbackDeviceClass, validFeedbackCategory, type FeedbackPriority, type FeedbackStatus, type UserFeedback } from '@/lib/feedback'
 import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
 import { MonetizationError } from '@/lib/server/monetization-error'
 import { deletePrivateFile, downloadPrivateFile, storePrivateScreenshot } from '@/lib/server/private-storage'
@@ -61,7 +61,7 @@ export async function createFeedback(identity: DecodedIdToken, form: FormData) {
   let screenshot: UserFeedback['screenshot']
   if (screenshotFile instanceof File && screenshotFile.size) {
     try { screenshot = await storePrivateScreenshot(`feedback/${identity.uid}/${id}.webp`, screenshotFile) }
-    catch { screenshot = undefined }
+    catch (error) { console.error('feedback_screenshot_failed', { id, message: error instanceof Error ? error.message : 'unknown' }) } // the words still count
   }
   const feedback: UserFeedback = {
     id, uid: identity.uid, email: identity.email, displayName: String(identity.name || identity.email), category, message, pagePath,
@@ -104,7 +104,7 @@ export async function updateFeedback(id: string, actor: Pick<DecodedIdToken, 'ui
   if (!result.snapshot.exists()) throw new MonetizationError('FEEDBACK_NOT_FOUND', 'Không tìm thấy góp ý.', 404)
   const updated = result.snapshot.val() as UserFeedback
   const notificationId = randomUUID()
-  await database.ref(`notifications/${updated.uid}/${notificationId}`).set({ id: notificationId, actorUid: 'system', actorName: 'CineMind', type: 'feedback_status_changed', eventId: updated.id, title: 'Góp ý của bạn đã được cập nhật', body: input.publicReply || `Trạng thái mới: ${input.status}`, href: '/account?tab=notifications', severity: input.status === 'resolved' ? 'success' : 'info', createdAt: Date.now(), read: false })
+  await database.ref(`notifications/${updated.uid}/${notificationId}`).set({ id: notificationId, actorUid: 'system', actorName: 'CineMind', type: 'feedback_status_changed', eventId: updated.id, title: `Góp ý của bạn: ${FEEDBACK_STATUS_LABELS[input.status].toLocaleLowerCase('vi')}`, body: input.publicReply || updated.message.slice(0, 120), href: '/account?tab=notifications', severity: input.status === 'resolved' ? 'success' : 'info', createdAt: Date.now(), read: false })
   await recordAuditEvent({ action: 'feedback_updated', status: 'succeeded', actorUid: actor.uid, targetUid: updated.uid, reason, before: { revision: input.expectedRevision }, after: { id, status: updated.status, priority: updated.priority } })
   return updated
 }
