@@ -47,10 +47,10 @@ const ACTIONS: Record<string, Omit<AuditPresentation, 'severity'> & { severity?:
   discount_code_updated: { title: 'Đã cập nhật mã giảm giá', href: '/admin/discounts', category: 'discount' },
   plan_version_created: { title: 'Đã phát hành phiên bản giá', href: '/admin/plans', category: 'plan' },
   plan_version_cancelled: { title: 'Đã hủy phiên bản giá', href: '/admin/plans', category: 'plan', severity: 'warning' },
-  affiliate_link_created: { title: 'Đã tạo liên kết affiliate', href: '/admin/affiliate', category: 'affiliate' },
-  affiliate_link_updated: { title: 'Đã cập nhật liên kết affiliate', href: '/admin/affiliate', category: 'affiliate' },
-  affiliate_enabled: { title: 'Đã bật affiliate', href: '/admin/affiliate', category: 'affiliate' },
-  affiliate_disabled: { title: 'Đã tắt affiliate', href: '/admin/affiliate', category: 'affiliate', severity: 'warning' },
+  affiliate_link_created: { title: 'Đã tạo liên kết affiliate', href: '/admin/audit', category: 'affiliate' },
+  affiliate_link_updated: { title: 'Đã cập nhật liên kết affiliate', href: '/admin/audit', category: 'affiliate' },
+  affiliate_enabled: { title: 'Đã bật affiliate', href: '/admin/audit', category: 'affiliate' },
+  affiliate_disabled: { title: 'Đã tắt affiliate', href: '/admin/audit', category: 'affiliate', severity: 'warning' },
   transactional_email_failed: { title: 'Email giao dịch gửi thất bại', href: '/admin/audit?category=email&status=failed', category: 'email', severity: 'error' },
 }
 

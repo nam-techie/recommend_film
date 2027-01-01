@@ -1,22 +1,4 @@
-import type { OnlinePresence } from '@/lib/online-presence'
-import type { AnalyticsCollectionState, AnalyticsReliability } from '@/lib/analytics'
-
-export interface AdminUserInsights {
-  uid: string
-  presence: OnlinePresence
-  online: boolean
-  lastSeen: number | null
-  qualifiedViews: number
-  watchHours: number
-  completionRate: number
-  topGenres: Array<{ genre: string; score: number }>
-  preferredTimeBand: string | null
-  personalizationEnabled: boolean | null
-  eligibleForPersonalization: boolean | null
-  range: '7d' | '30d' | '90d'
-  collectionState: AnalyticsCollectionState
-  collectionStartedAt: number | null
-}
+import type { AnalyticsReliability } from '@/lib/analytics'
 
 export interface AdminSensitiveTimelineItem {
   sessionId: string

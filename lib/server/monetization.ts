@@ -26,7 +26,6 @@ import {
 import { getFirebaseAdminApp } from '@/lib/server/firebase-admin'
 import { MonetizationError } from '@/lib/server/monetization-error'
 import { getPaidPlanPrice } from '@/lib/server/plan-catalog'
-import { assignAffiliateForWatch } from '@/lib/server/affiliate'
 import { createPendingAudit, finishAudit, validateAuditReason } from '@/lib/server/audit'
 import { issuePlaybackGrant } from '@/lib/server/analytics'
 import { queueUserOperationalDelivery } from '@/lib/server/operational-delivery'
@@ -320,15 +319,11 @@ export async function claimWatchAccess(uid: string, movieSlugValue: string, epis
     const usage = result.snapshot.val() as DailyWatchUsageRecord
     usagePayload = { date, moviesUsed: usage.movies.length, moviesLimit: capabilities.moviesPerDay, episodesUsed: usage.episodesByMovie[movieKey]?.length || 0, episodesLimit: capabilities.episodesPerMoviePerDay, resetsAt }
   }
-  const viewSession = context === 'solo'
-    ? await assignAffiliateForWatch(uid, entitlement.plan, movieSlug, episodeKey, requestId)
-    : { id: requestId, affiliate: null }
   const playbackGrant = await issuePlaybackGrant(uid, { movieSlug, episodeKey, source: context, roomId, grantId: requestId })
   return {
     allowed: true,
     plan: entitlement.plan,
     usage: usagePayload,
-    viewSession,
     playbackGrant,
   }
 }

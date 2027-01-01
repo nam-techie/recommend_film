@@ -14,7 +14,6 @@ import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FormField } from '@/components/admin/AdminPrimitives'
-import type { AdminSensitiveTimelineItem, AdminUserInsights, LegacyWatchHistoryItem } from '@/lib/admin-user-insights'
 import { cn } from '@/lib/utils'
 import { useAdminStepUp } from '@/components/admin/AdminStepUpDialog'
 import { EntitlementGrantAdminPanel } from '@/components/admin/EntitlementGrantAdminPanel'
@@ -40,10 +39,6 @@ export function UsersAdminPage() {
   const [busy, setBusy] = useState(false)
   const [loadedAt, setLoadedAt] = useState<number | null>(null)
   const [detailTab, setDetailTab] = useState<'overview' | 'activity' | 'preferences' | 'plan' | 'audit'>('overview')
-  const [insightsError, setInsightsError] = useState<string | null>(null)
-  const [insights, setInsights] = useState<AdminUserInsights | null>(null)
-  const [timeline, setTimeline] = useState<AdminSensitiveTimelineItem[] | null>(null)
-  const [legacyHistory, setLegacyHistory] = useState<LegacyWatchHistoryItem[] | null>(null)
   const { approve, dialog: stepUpDialog } = useAdminStepUp()
 
   const load = useCallback(async (pageCursor: string | null = cursor) => {
@@ -62,50 +57,27 @@ export function UsersAdminPage() {
     event.preventDefault()
     if (!query.trim()) { setCursor(null); setCursorStack([]); await load(null); return }
     setLoading(true); setError(null)
-    try { const payload = await request<{ user: AdminUserSummary }>(`/api/admin/users/lookup?query=${encodeURIComponent(query.trim())}`); setUsersList([payload.user]); setNextCursor(null) }
+    try { const payload = await request<{ users: AdminUserSummary[] }>(`/api/admin/users/lookup?query=${encodeURIComponent(query.trim())}`); setUsersList(payload.users); setNextCursor(null) }
     catch (nextError) { setError(nextError instanceof Error ? nextError.message : 'Không tìm thấy người dùng.') }
     finally { setLoading(false) }
   }
 
   const openDetail = async (item: AdminUserSummary) => {
     const version = ++detailRequest.current
-    setSelected(item); setInsights(null); setTimeline(null); setLegacyHistory(null); setError(null); setDetailTab('overview')
+    setSelected(item); setError(null); setDetailTab('activity')
     try { const payload = await request<{ user: AdminUserSummary }>(`/api/admin/users/${encodeURIComponent(item.uid)}`); if (version !== detailRequest.current) return; setSelected(current => current?.uid === item.uid ? payload.user : current) }
     catch (nextError) { if (version === detailRequest.current) setError(nextError instanceof Error ? nextError.message : 'Không thể tải chi tiết.') }
   }
 
   const updateSelected = (next: AdminUserSummary) => { setSelected(next); setUsersList((items) => items.map((item) => item.uid === next.uid ? next : item)) }
 
-  const selectedUid = selected?.uid
+  // A person picked on the live page opens here, on what they have been doing.
   useEffect(() => {
-    if (!selectedUid || detailTab !== 'activity') return
-    let cancelled = false
-    setInsights(null); setInsightsError(null)
-    void request<AdminUserInsights>(`/api/admin/users/${encodeURIComponent(selectedUid)}/insights?range=30d`).then(next => { if (!cancelled) setInsights(next) }).catch(next => { if (!cancelled) setInsightsError(next instanceof Error ? next.message : 'Không thể tải insights.') })
-    return () => { cancelled = true }
-  }, [detailTab, request, selectedUid])
-
-  const loadSensitiveTimeline = async () => {
-    if (!selected || reason.trim().length < 3) return
-    const body = { reason, days: 90 }
-    const approval = await approve({ action: 'analytics_sensitive_read', targetId: selected.uid, payload: body, title: 'Mở timeline xem phim nhạy cảm', summary: `${selected.email || selected.uid} · 90 ngày · ${reason}` })
-    if (!approval) return
-    setBusy(true); setError(null)
-    try { const payload = await request<{ items: AdminSensitiveTimelineItem[] }>(`/api/admin/users/${encodeURIComponent(selected.uid)}/timeline`, { method: 'POST', headers: { 'X-Admin-Approval': approval.token }, body: approval.payloadJson }); setTimeline(payload.items) }
-    catch (next) { setError(next instanceof Error ? next.message : 'Không thể tải timeline.') }
-    finally { setBusy(false) }
-  }
-
-  const loadLegacyHistory = async () => {
-    if (!selected || reason.trim().length < 3) return
-    const body = { reason, days: 90 }
-    const approval = await approve({ action: 'analytics_sensitive_read', targetId: selected.uid, payload: body, title: 'Mở lịch sử resume cũ', summary: `${selected.email || selected.uid} · 90 ngày · ${reason}` })
-    if (!approval) return
-    setBusy(true); setError(null)
-    try { const payload = await request<{ items: LegacyWatchHistoryItem[] }>(`/api/admin/users/${encodeURIComponent(selected.uid)}/legacy-watch-history`, { method: 'POST', headers: { 'X-Admin-Approval': approval.token }, body: approval.payloadJson }); setLegacyHistory(payload.items) }
-    catch (next) { setError(next instanceof Error ? next.message : 'Không thể tải lịch sử tiếp tục xem cũ.') }
-    finally { setBusy(false) }
-  }
+    const uid = new URLSearchParams(window.location.search).get('uid')
+    if (!user || !uid) return
+    window.history.replaceState(null, '', '/admin/users')
+    void request<{ user: AdminUserSummary }>(`/api/admin/users/${encodeURIComponent(uid)}`).then(({ user: found }) => { setSelected(found); setDetailTab('activity') }, (next) => setError(next instanceof Error ? next.message : 'Không tìm thấy người dùng.'))
+  }, [request, user])
 
   const setDisabled = async () => {
     if (!selected || reason.trim().length < 3) return
@@ -140,23 +112,23 @@ export function UsersAdminPage() {
 
   return <AdminShell viewer={{ uid: user.uid, email: user.email }} refreshedAt={loadedAt || Date.now()} refreshing={loading} onRefresh={() => void load()} onLogout={handleLogout}>
     <main className="px-4 py-7 sm:px-6 xl:px-8"><div className="mx-auto max-w-shell">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><p className="text-eyebrow text-accent-soft">Identity & entitlement</p><h1 className="mt-3 text-title-1">Người dùng</h1><p className="mt-2 text-sm text-fg-secondary">Danh sách từ Firebase Authentication, ghép với hồ sơ và gói CinePass hiện tại.</p></div><Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />Làm mới</Button></div>
-      <p role="status" className="mt-3 text-xs text-fg-muted">Online tự cập nhật mỗi phút; ngừng heartbeat quá 90 giây sẽ chuyển offline. “Chưa bị khóa” chỉ là quyền đăng nhập. {live.error ? 'Hiện không thể cập nhật trạng thái trực tuyến.' : live.data ? `Cập nhật ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : ''}</p>
-      <form onSubmit={(event) => void lookup(event)} className="mt-6 flex max-w-2xl gap-2"><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm chính xác theo Firebase UID hoặc email" className="h-11" /><Button type="submit" variant="outline" className="h-11"><Search className="h-4 w-4" />Tìm</Button></form>
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><h1 className="text-title-1">Người dùng</h1><p className="mt-2 text-sm text-fg-secondary">Bấm vào một người để xem hoạt động, gói và khóa tài khoản.</p></div><Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />Làm mới</Button></div>
+      <p role="status" className="mt-3 text-xs text-fg-muted">Trạng thái online tự cập nhật mỗi phút. {live.error ? 'Hiện không thể cập nhật trạng thái trực tuyến.' : live.data ? `Cập nhật ${new Date(live.data.generatedAt).toLocaleTimeString('vi-VN')}.` : ''}</p>
+      <form onSubmit={(event) => void lookup(event)} className="mt-6 flex max-w-2xl gap-2"><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc email" className="h-11" /><Button type="submit" variant="outline" className="h-11"><Search className="h-4 w-4" />Tìm</Button></form>
       {(error || notice) && <p role={error ? 'alert' : 'status'} className={cn('mt-4 rounded-xl border p-3 text-sm', error ? 'border-bad/25 bg-bad/10 text-bad' : 'border-ok/25 bg-ok/10 text-ok')}>{error || notice}</p>}
       <section className="mt-5 overflow-hidden rounded-xl border border-white/[0.08] bg-surface-1 shadow-card">
-        <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="border-b border-white/[0.08] text-xs uppercase tracking-wide text-fg-muted"><tr><th className="px-5 py-4">Tài khoản</th><th className="px-5 py-4">Provider</th><th className="px-5 py-4">Gói</th><th className="px-5 py-4">Hết hạn</th><th className="px-5 py-4">Quyền đăng nhập</th><th className="px-5 py-4">Trực tuyến</th><th className="px-5 py-4" /></tr></thead><tbody className="divide-y divide-white/[0.06]">{shownUsers.map((item) => <tr key={item.uid} className="hover:bg-white/[0.025]"><td className="px-5 py-4"><p className="font-semibold">{item.displayName || 'Thành viên'}</p><p className="mt-1 max-w-56 truncate text-xs text-fg-muted">{item.email || item.uid}</p></td><td className="px-5 py-4 text-fg-secondary">{item.providers.join(', ') || 'anonymous'}</td><td className="px-5 py-4 font-semibold text-accent-soft">{planName(item.entitlement.plan)}</td><td className="px-5 py-4 text-fg-secondary">{date(item.entitlement.expiresAt)}</td><td className="px-5 py-4"><span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', item.disabled ? 'bg-bad/10 text-bad' : 'bg-ok/10 text-ok')}>{item.disabled ? 'Đã khóa' : 'Chưa bị khóa'}</span></td><td className="px-5 py-4"><p className="whitespace-nowrap font-medium">{live.error ? 'Chưa cập nhật' : !live.data ? 'Đang tải…' : live.data.users[item.uid]?.online ? live.data.users[item.uid]?.interacting ? 'Online · đang tương tác' : 'Online · không tương tác' : live.data.users[item.uid]?.lastSeen ? 'Offline' : 'Chưa ghi nhận'}</p><p className="mt-1 whitespace-nowrap text-xs text-fg-muted">{live.data?.users[item.uid]?.online ? `Từ ${date(live.data.users[item.uid].onlineSince)}` : live.data?.users[item.uid]?.lastSeen ? `Lần cuối ${date(live.data.users[item.uid].lastSeen)}` : 'Chỉ tính phiên heartbeat mới'}</p></td><td className="px-5 py-4 text-right"><Button size="sm" variant="outline" onClick={() => void openDetail(item)}><UserCog className="h-4 w-4" />Quản lý</Button></td></tr>)}</tbody></table></div>
+        <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="border-b border-white/[0.08] text-xs uppercase tracking-wide text-fg-muted"><tr><th className="px-5 py-4">Tài khoản</th><th className="px-5 py-4">Đăng nhập bằng</th><th className="px-5 py-4">Gói</th><th className="px-5 py-4">Hết hạn</th><th className="px-5 py-4">Trạng thái</th><th className="px-5 py-4">Trực tuyến</th><th className="px-5 py-4" /></tr></thead><tbody className="divide-y divide-white/[0.06]">{shownUsers.map((item) => <tr key={item.uid} className="hover:bg-white/[0.025]"><td className="px-5 py-4"><p className="font-semibold">{item.displayName || 'Thành viên'}</p><p className="mt-1 max-w-56 truncate text-xs text-fg-muted">{item.email || item.uid}</p></td><td className="px-5 py-4 text-fg-secondary">{item.providers.join(', ') || 'anonymous'}</td><td className="px-5 py-4 font-semibold text-accent-soft">{planName(item.entitlement.plan)}</td><td className="px-5 py-4 text-fg-secondary">{date(item.entitlement.expiresAt)}</td><td className="px-5 py-4"><span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', item.disabled ? 'bg-bad/10 text-bad' : 'bg-ok/10 text-ok')}>{item.disabled ? 'Đã khóa' : 'Hoạt động'}</span></td><td className="px-5 py-4"><p className="whitespace-nowrap font-medium">{live.error ? 'Chưa cập nhật' : !live.data ? 'Đang tải…' : live.data.users[item.uid]?.online ? live.data.users[item.uid]?.interacting ? 'Online · đang tương tác' : 'Online · không tương tác' : live.data.users[item.uid]?.lastSeen ? 'Offline' : 'Chưa ghi nhận'}</p><p className="mt-1 whitespace-nowrap text-xs text-fg-muted">{live.data?.users[item.uid]?.online ? `Từ ${date(live.data.users[item.uid].onlineSince)}` : live.data?.users[item.uid]?.lastSeen ? `Lần cuối ${date(live.data.users[item.uid].lastSeen)}` : 'Chỉ tính phiên heartbeat mới'}</p></td><td className="px-5 py-4 text-right"><Button size="sm" variant="outline" onClick={() => void openDetail(item)}><UserCog className="h-4 w-4" />Quản lý</Button></td></tr>)}</tbody></table></div>
         {!shownUsers.length && !loading && <div className="flex min-h-48 flex-col items-center justify-center text-center"><Users className="h-9 w-9 text-fg-muted" /><p className="mt-3 text-sm font-semibold">Không có tài khoản</p></div>}
         <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] p-4"><Button size="sm" variant="outline" disabled={!cursorStack.length || loading} onClick={() => { const stack = [...cursorStack]; const previous = stack.pop() ?? null; setCursorStack(stack); setCursor(previous) }}><ChevronLeft className="h-4 w-4" />Trước</Button><Button size="sm" variant="outline" disabled={!nextCursor || loading || Boolean(query.trim())} onClick={() => { setCursorStack((items) => [...items, cursor]); setCursor(nextCursor) }}>Sau<ChevronRight className="h-4 w-4" /></Button></div>
       </section>
     </div></main>
     {stepUpDialog}
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) { detailRequest.current += 1; setSelected(null) } }}>{selected && <DialogContent className="left-auto right-0 top-0 h-[100dvh] w-full max-w-3xl translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none border-y-0 border-r-0 border-l border-white/10 bg-surface-1 p-0 sm:rounded-none"><div className="p-6"><DialogHeader><p className="text-eyebrow text-accent-soft">Chi tiết người dùng</p><DialogTitle className="mt-2 text-2xl">{selected.displayName || selected.email || 'Thành viên'}</DialogTitle><DialogDescription className="break-all font-mono text-xs text-fg-muted">{selected.uid}</DialogDescription></DialogHeader>
-      <div role="tablist" aria-label="Chi tiết tài khoản" className="mt-6 flex gap-1 overflow-x-auto border-b border-white/[0.08]">{([['overview','Tổng quan'],['activity','Hoạt động'],['preferences','Sở thích'],['plan','Gói'],['audit','Audit']] as const).map(([id, label]) => <button type="button" role="tab" aria-selected={detailTab === id} key={id} onClick={() => setDetailTab(id)} className={cn('min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold', detailTab === id ? 'border-accent text-accent-soft' : 'border-transparent text-fg-muted hover:text-fg')}>{label}</button>)}</div>
-      {detailTab === 'overview' && <><div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">{[['Email', selected.email || '—'], ['Gói', planName(selected.entitlement.plan)], ['Tạo lúc', date(selected.createdAt)], ['Xác thực đăng nhập cuối', date(selected.lastSignInAt)]].map(([label, value]) => <div key={label} className="rounded-lg bg-white/[0.035] p-4"><p className="text-xs text-fg-muted">{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></div>)}</div>
+      <div role="tablist" aria-label="Chi tiết tài khoản" className="mt-6 flex gap-1 overflow-x-auto border-b border-white/[0.08]">{([['activity','Hoạt động'],['overview','Tài khoản'],['plan','Gói'],['preferences','Sở thích'],['audit','Nhật ký']] as const).map(([id, label]) => <button type="button" role="tab" aria-selected={detailTab === id} key={id} onClick={() => setDetailTab(id)} className={cn('min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold', detailTab === id ? 'border-accent text-accent-soft' : 'border-transparent text-fg-muted hover:text-fg')}>{label}</button>)}</div>
+      {detailTab === 'overview' && <><div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">{[['Email', selected.email || '—'], ['Gói', planName(selected.entitlement.plan)], ['Tạo lúc', date(selected.createdAt)], ['Đăng nhập lần cuối', date(selected.lastSignInAt)]].map(([label, value]) => <div key={label} className="rounded-lg bg-white/[0.035] p-4"><p className="text-xs text-fg-muted">{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></div>)}</div>
       <div className="mt-6 space-y-2"><Label htmlFor="admin-user-reason">Lý do thao tác</Label><Input id="admin-user-reason" value={reason} onChange={(event) => setReason(event.target.value.slice(0, 240))} className="h-11" /></div>
       <div className="mt-5 flex flex-wrap gap-2"><Button variant={selected.disabled ? 'outline' : 'destructive'} disabled={busy || selected.protectedAdmin} onClick={() => void setDisabled()}>{selected.disabled ? <ShieldCheck className="h-4 w-4" /> : <Ban className="h-4 w-4" />}{selected.disabled ? 'Mở khóa' : 'Khóa tài khoản'}</Button><Button variant="outline" disabled={busy} onClick={() => void revokeSessions()}><KeyRound className="h-4 w-4" />Thu hồi phiên</Button></div></>}
-      {detailTab === 'activity' && <UserAnalyticsActivity presence={selected ? live.data?.users[selected.uid] || null : null} presenceUnavailable={live.error} insightsError={insightsError} insights={insights} timeline={timeline} legacyHistory={legacyHistory} busy={busy} canOpen={reason.trim().length >= 3} onOpenTimeline={() => void loadSensitiveTimeline()} onOpenLegacy={() => void loadLegacyHistory()} />}
+      {detailTab === 'activity' && <UserAnalyticsActivity uid={selected.uid} presence={live.data?.users[selected.uid] || null} presenceUnavailable={live.error} request={request} />}
       {detailTab === 'preferences' && <UserPreferencesPanel key={selected.uid} uid={selected.uid} request={request} />}
       {detailTab === 'plan' && <EntitlementGrantAdminPanel uid={selected.uid} request={request} onProjection={(entitlement) => updateSelected({ ...selected, entitlement })} />}
       {detailTab === 'audit' && <UserAuditPanel key={selected.uid} uid={selected.uid} request={request} />}

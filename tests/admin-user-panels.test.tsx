@@ -9,7 +9,7 @@ vi.mock('@/hooks/useAdminLivePresence', () => ({ useAdminLivePresence: () => ({ 
 vi.mock('@/components/admin/AdminShell', () => ({ AdminShell: ({ children }: { children: ReactNode }) => <div>{children}</div>, AdminLogin: () => null, AccessDenied: () => null }))
 vi.mock('@/components/admin/AdminStepUpDialog', () => ({ useAdminStepUp: () => ({ approve: vi.fn(), dialog: null }) }))
 vi.mock('@/components/admin/EntitlementGrantAdminPanel', () => ({ EntitlementGrantAdminPanel: () => null }))
-vi.mock('@/components/admin/AdminPrimitives', () => ({ FormField: () => null }))
+vi.mock('@/components/admin/AdminPrimitives', () => ({ FormField: () => null, AdminState: ({ title }: { title: string }) => <p>{title}</p> }))
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({ children, open }: { children: ReactNode; open: boolean }) => open ? <div>{children}</div> : null,
   DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -18,7 +18,6 @@ vi.mock('@/components/ui/dialog', () => ({
   DialogDescription: ({ children }: { children: ReactNode }) => <p>{children}</p>,
 }))
 import { UsersAdminPage } from '@/components/admin/UsersAdminPage'
-import { UserAnalyticsActivity } from '@/components/admin/UserAnalyticsActivity'
 
 const account = { uid: 'u', email: 'user@example.com', displayName: 'Test user', providers: ['password'], disabled: false, protectedAdmin: false, emailVerified: true, createdAt: 1, lastSignInAt: 1, entitlement: { plan: 'normal', expiresAt: null } }
 
@@ -29,16 +28,17 @@ describe('admin user detail lazy panels', () => {
       if (path === '/api/admin/users/u') return { user: account }
       if (path.startsWith('/api/admin/users?')) return { users: [account], nextCursor: null }
       if (path.includes('/audit?')) return { items: [], nextCursor: null }
+      if (path.endsWith('/activity')) return { films: [{ movieSlug: 'a', movieTitle: 'Phim A', episodeId: '0', episodeName: 'Tập 3', percentage: 40, updatedAt: 1 }], sessions: [] }
       if (path.endsWith('/preferences')) return aggregateAdminPreferences('u', { enabled: false, favoriteGenres: ['Sci-Fi'], library: null, sessions: null, cached: null, events: null, legacy: null })
       throw new Error(`Unexpected request: ${path}`)
     })
   })
-  it('loads basic details first and requests audit only after selecting its tab', async () => {
+  it('opens on what the person did and requests audit only after selecting its tab', async () => {
     render(<UsersAdminPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Quản lý' }))
     await waitFor(() => expect(state.request).toHaveBeenCalledWith('/api/admin/users/u'))
     expect(state.request.mock.calls.some(([path]) => path.includes('/audit'))).toBe(false)
-    fireEvent.click(screen.getByRole('tab', { name: 'Audit' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Nhật ký' }))
     await screen.findByText('Chưa có audit.')
     expect(state.request).toHaveBeenCalledWith('/api/admin/users/u/audit?limit=20')
   })
@@ -52,9 +52,10 @@ describe('admin user detail lazy panels', () => {
     expect(state.request.mock.calls.some(([path]) => path.includes('/insights'))).toBe(false)
     expect(screen.queryByText(/chưa đủ 3 phim/)).not.toBeInTheDocument()
   })
-  it('keeps sensitive timeline access available when KPI loading fails', () => {
-    render(<UserAnalyticsActivity presence={null} presenceUnavailable={false} insightsError="KPI unavailable" insights={null} timeline={null} legacyHistory={null} busy={false} canOpen onOpenTimeline={vi.fn()} onOpenLegacy={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Mở timeline 90 ngày' })).toBeEnabled()
-    expect(screen.getByText('KPI unavailable')).toBeInTheDocument()
+  it('shows the films somebody watched without asking for a code', async () => {
+    render(<UsersAdminPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Quản lý' }))
+    expect(await screen.findByText('Phim A · Tập 3')).toBeInTheDocument()
+    expect(state.request.mock.calls.every(([, init]) => !init)).toBe(true)
   })
 })

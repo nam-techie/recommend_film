@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import type { User } from 'firebase/auth'
-import { Bell, Bookmark, History, LogOut, MessageSquarePlus, Settings, UserRound } from 'lucide-react'
+import { Bell, Bookmark, History, LayoutDashboard, LogOut, MessageSquarePlus, Radio, Settings, UserRound } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { AccountAvatar } from '@/components/account/AccountAvatar'
 import { FriendChat } from '@/components/account/FriendChat'
 import { GithubStarButton } from '@/components/GithubStarButton'
@@ -11,6 +12,8 @@ import { MembershipBadge } from '@/components/monetization/MembershipBadge'
 import { Button } from '@/components/ui/button'
 import { useAccount } from '@/hooks/useAccount'
 import { useEntitlement } from '@/hooks/useEntitlement'
+
+const OwnerLive = dynamic(() => import('@/components/account/OwnerLive'), { ssr: false })
 
 export default function AccountControls({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const [open, setOpen] = useState(false)
@@ -29,6 +32,7 @@ export default function AccountControls({ user, logout }: { user: User; logout: 
   const name = account.profile?.displayName || user.displayName || user.email || 'Tài khoản'
   return (
     <div className="flex items-center gap-1.5">
+    {account.isOwner && <OwnerLive />}
     <FriendChat uid={user.uid} account={account} />
     <div ref={menuRef} className="relative">
       <Button variant="outline" size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="h-10 gap-2 rounded-full border-white/10 bg-white/[0.035] px-2 text-fg hover:bg-white/[0.07] sm:px-3">
@@ -48,6 +52,7 @@ export default function AccountControls({ user, logout }: { user: User; logout: 
               { href: '/account', label: 'Tài khoản', icon: Settings },
               { href: '/history', label: 'Lịch sử xem', icon: History },
               { href: '/account?tab=movies', label: 'Danh sách phim', icon: Bookmark },
+              ...(account.isOwner ? [{ href: '/admin/live', label: 'Ai đang xem', icon: Radio }, { href: '/admin', label: 'Quản trị', icon: LayoutDashboard }] : []),
             ].map((item) => <Link key={`${item.href}:${item.label}`} href={item.href} role="menuitem" className="flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm text-fg-secondary hover:bg-white/[0.06] hover:text-fg"><item.icon className="h-4 w-4" />{item.label}</Link>)}
           </div>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); window.dispatchEvent(new Event('cinemind:open-feedback')) }} className="flex min-h-10 w-full items-center gap-3 rounded-xl border-t border-white/10 px-3 pt-2 text-sm text-fg-secondary hover:text-fg"><MessageSquarePlus className="h-4 w-4" />Góp ý</button>

@@ -18,14 +18,12 @@ export function getPersonalizationBenefit(plan: AccountPlan): string {
 // current iteration has not run verification; keep it out of sales highlights.
 export function getPlanHighlights(plan: AccountPlan): string[] {
   const c = getPlanCapabilities(plan)
-  const cadence = c.affiliate.everyEligibleSessions
   return [
     c.moviesPerDay === null ? 'Xem phim không giới hạn' : `${c.moviesPerDay} phim/ngày · ${c.episodesPerMoviePerDay} tập/phim/ngày`,
     c.canCreateRoom ? `Mở phòng xem chung ${c.roomMaxMembers} người, ${c.roomAccessModes.length > 1 ? 'công khai, bằng link hoặc có mật khẩu' : 'vào bằng link'}` : 'Vào phòng xem chung, nhắn tin và thả biểu cảm',
     c.cinema.vipCharacter ? 'Nhân vật VIP và ghế VIP trong rạp 3D' : 'Vào rạp 3D với nhân vật cơ bản',
     ...(c.cinema.themes.length > 1 ? [`${c.cinema.themes.length} bộ màu cho cả trang và rạp 3D`] : []),
     ...(c.canUseVoice ? ['Bật mic nói chuyện khi ngồi ghế VIP'] : []),
-    cadence === null ? 'Không có quảng cáo từ CineMind' : cadence === 1 ? 'Có quảng cáo trước phim' : `Ít quảng cáo hơn: ${cadence} lần xem mới có một lần`,
     ...(c.appearance.showcases.length ? [c.appearance.liquidGlass ? 'Banner và hàng phim chuyển động, kính lỏng, thẻ thành viên vàng' : 'Hàng phim chuyển động, kiểu chữ riêng, thẻ thành viên'] : []),
     c.personalization.movieDna === 'preview' ? 'Gu phim: xem trước 2 thể loại' : c.personalization.movieDna === 'advanced' ? 'Gu phim: thể loại, giờ xem và thay đổi gần đây' : 'Gu phim: thể loại, giờ xem và mức xem hết',
     getPersonalizationBenefit(plan),
@@ -86,7 +84,6 @@ export const CAPABILITY_OVERVIEW: CapabilityOverviewRow[] = [
   partial('Host moderation', runtime(c => c.hosting.moderation), 'Plus kick; Ultra ban/mute/revoke mic/audit; Redis CAS', 'Local policy/UI tests PASS; Redis/LiveKit/live integration UAT not run'),
   partial('Guest Pass', runtime(c => String(c.hosting.guestPasses)), 'Room-scoped VIP seat/character; expiry/revoke; no microphone or account upgrade', 'Local policy/UI tests PASS; Redis/LiveKit/live integration UAT not run'),
   partial('Simultaneous devices', all('Chưa bật'), 'Internal RTDB lease service; fresh entitlement; no product quota configured', 'Foundation only; browser identity, web/socket enforcement và session UI chưa nối; verification deferred by user'),
-  existing('Ads', runtime(c => c.affiliate.everyEligibleSessions === null ? 'Không tài trợ CineMind' : `Mỗi ${c.affiliate.everyEligibleSessions} phiên hợp lệ`), 'Server affiliate assignment + explicit CTA', 'Không kiểm soát quảng cáo của nguồn video bên ngoài'),
   existing('Membership badge', runtime(c => c.identity.badge), 'Public API chỉ công khai plan từ entitlement'),
   partial('Upgrade identity inside Cinema', runtime(c => c.cinema.vipCharacter ? 'VIP character + badge' : c.identity.badge), 'Trusted room member; không suy plan từ seat', 'Plus identity riêng / premium entry chưa hoàn thiện'),
 ]

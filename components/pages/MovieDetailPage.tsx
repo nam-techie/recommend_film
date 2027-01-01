@@ -22,7 +22,6 @@ import { useNearViewport } from '@/hooks/useShowcase'
 import { buildWatchPartyEpisodes } from '@/hooks/useWatchParty'
 import { useSingleScreen } from '@/hooks/useSingleScreen'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
-import type { AffiliateCreative } from '@/lib/affiliate'
 import type { PlaybackGrantDescriptor } from '@/lib/analytics'
 import { episodeLabel, getImageUrl, movieScore, tidyTitle, type CastMember, type Movie, type MovieDetail } from '@/lib/api'
 import imageLoader from '@/lib/image-loader'
@@ -36,11 +35,9 @@ const SyncedHlsPlayer = dynamic(
   { ssr: false, loading: () => <div className="aspect-video w-full bg-black" /> },
 )
 // Opened by few visitors, so they are fetched when they are needed.
-const AffiliateInterstitial = dynamic(() => import('@/components/ui/AffiliateInterstitial').then((module) => module.AffiliateInterstitial), { ssr: false })
 const CreateWatchPartyDialog = dynamic(() => import('@/components/ui/CreateWatchPartyDialog').then((module) => module.CreateWatchPartyDialog), { ssr: false })
 const MovieSocialPanel = dynamic(() => import('@/components/account/MovieSocialPanel').then((module) => module.MovieSocialPanel), { ssr: false })
 
-type WatchAccessResult = { allowed: boolean; affiliate: AffiliateCreative | null }
 interface PlayRequest { server: number; episode: number; at?: number }
 
 const TYPES = { single: 'Phim lẻ', series: 'Phim bộ', hoathinh: 'Hoạt hình' }
@@ -81,14 +78,13 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
   const { user, loading: authLoading } = useAuth()
   const [watchAccessState, setWatchAccessState] = useState<'idle' | 'checking' | 'allowed' | 'denied' | 'error'>('idle')
   const [watchAccessError, setWatchAccessError] = useState<string | null>(null)
-  const [affiliateGate, setAffiliateGate] = useState<AffiliateCreative | null>(null)
   const [watchUsage, setWatchUsage] = useState<DailyUsage | null>(null)
   const [resolvedPlan, setResolvedPlan] = useState<AccountPlan | null>(null)
   const [analyticsGrant, setAnalyticsGrant] = useState<PlaybackGrantDescriptor | null>(null)
   const [embedActive, setEmbedActive] = useState(false)
   const openedLinkRef = useRef('')
   const latestOpenRequestRef = useRef<string | null>(null)
-  const activeViewSessionRef = useRef<{ episodeKey: string; requestId: string; gateCompleted: boolean } | null>(null)
+  const activeViewSessionRef = useRef<{ episodeKey: string; requestId: string } | null>(null)
   const { ready: progressReady, episodeRecords, saveProgress, latestProgress } = useWatchProgress()
   const { elsewhere, claim } = useSingleScreen(showPlayer)
   const [reviewsRef, reviewsNear] = useNearViewport()
@@ -132,7 +128,7 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
 
   const immersive = playerFullscreen || pseudoFullscreen
   const isSeries = servers.some((server) => server.server_data.length > 1)
-  const stageOpen = watchAccessState !== 'idle' || showPlayer || Boolean(affiliateGate)
+  const stageOpen = watchAccessState !== 'idle' || showPlayer
 
   // Before anything plays, stand on the episode the viewer stopped at.
   useEffect(() => {
@@ -143,16 +139,16 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
   const analyticsMetadata = useMemo(() => ({
     movieSlug: movie.slug,
     movieTitle: movie.name,
-    episodeKey: currentEpisode?.episodeKey || currentEpisode?.id || `${selectedServer}:${selectedEpisode}`,
+    // The same key the watch permission was given for, or the server refuses to record the session.
+    episodeKey: currentEpisode?.slug || currentEpisode?.id || `${selectedServer}:${selectedEpisode}`,
     episodeName: currentEpisode?.name,
     genres: movie.category?.map((item) => item.name) || [],
     mode: embedActive ? 'estimated_embed' as const : 'verified' as const,
   }), [currentEpisode, movie.category, movie.name, movie.slug, selectedEpisode, selectedServer, embedActive])
   const { signal: trackPlayback, finalize: finalizePlayback } = usePlaybackAnalytics(analyticsMetadata, analyticsGrant)
 
-  const requestWatchAccess = async (target: WatchPartyEpisode, requestId: string): Promise<WatchAccessResult> => {
-    const refused = { allowed: false, affiliate: null }
-    if (!user) return refused
+  const requestWatchAccess = async (target: WatchPartyEpisode, requestId: string): Promise<boolean> => {
+    if (!user) return false
     latestOpenRequestRef.current = requestId
     setWatchAccessState('checking'); setWatchAccessError(null); setWatchUsage(null)
     let failureState: 'denied' | 'error' = 'error'
@@ -169,17 +165,17 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
         if (latestOpenRequestRef.current === requestId && payload.usage) setWatchUsage(payload.usage)
         throw new Error(payload.error || 'Chưa mở được tập phim này.')
       }
-      if (latestOpenRequestRef.current !== requestId) return refused
+      if (latestOpenRequestRef.current !== requestId) return false
       setWatchAccessState('allowed')
       setResolvedPlan(payload.plan || null)
       setWatchUsage(payload.usage || null)
       setAnalyticsGrant(payload.playbackGrant || null)
-      return { allowed: true, affiliate: payload.viewSession?.affiliate || null }
+      return true
     } catch (error) {
-      if (latestOpenRequestRef.current !== requestId) return refused
+      if (latestOpenRequestRef.current !== requestId) return false
       setWatchAccessState(failureState)
       setWatchAccessError(error instanceof TypeError ? 'Mạng đang chập chờn.' : error instanceof Error ? error.message : 'Chưa mở được phim.')
-      return refused
+      return false
     }
   }
 
@@ -191,13 +187,10 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
     const requestId = session?.requestId || crypto.randomUUID()
     setSelectedServer(server); setSelectedEpisode(episode)
     setStartAt(from ?? resumeAt(seen.get(episodeSlugOf(target.id))))
-    setShowPlayer(false); setAffiliateGate(null)
-    const result = await requestWatchAccess(target, requestId)
-    if (!result.allowed) return
-    const affiliate = session?.gateCompleted ? null : result.affiliate
-    activeViewSessionRef.current = { episodeKey, requestId, gateCompleted: !affiliate }
-    setAffiliateGate(affiliate)
-    setShowPlayer(!affiliate)
+    setShowPlayer(false)
+    if (!await requestWatchAccess(target, requestId)) return
+    activeViewSessionRef.current = { episodeKey, requestId }
+    setShowPlayer(true)
   }
 
   const play = useCallback((server: number, episode: number, from?: number) => setWanted({ server, episode, at: from }), [])
@@ -401,8 +394,6 @@ export function MovieDetailPage({ initialDetail, related = [], stills = [], cast
                   onFallbackEmbedActiveChange={setEmbedActive}
                   onProgress={remember}
                 />
-              ) : affiliateGate ? (
-                <AffiliateInterstitial creative={affiliateGate} onContinue={() => { if (activeViewSessionRef.current) activeViewSessionRef.current.gateCompleted = true; setAffiliateGate(null); setShowPlayer(true) }} />
               ) : watchAccessState === 'denied' ? (
                 <StageMessage icon={<LockKeyhole className="h-8 w-8" aria-hidden />} title="Hôm nay bạn đã xem hết lượt" actions={<><Button asChild variant="play" className="h-11 rounded-full px-6"><Link href="/pricing">Xem gói nâng cấp</Link></Button><Button asChild variant="glass" className="h-11 rounded-full px-6"><Link href="/redeem">Nhập mã vé</Link></Button></>}>
                   <p>{watchAccessError}</p>

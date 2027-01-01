@@ -108,10 +108,12 @@ export function useAccount() {
   const [loading, setLoading] = useState(Boolean(user))
   const [error, setError] = useState<string | null>(null)
   const [retryVersion, setRetryVersion] = useState(0)
+  const [isOwner, setIsOwner] = useState(false)
 
   useEffect(() => {
     if (!user || !database) { setProfile(null); setWatchlist({}); setNotifications([]); setFriends({}); setFriendRequests({}); setSentFriendRequests({}); setError(database ? null : 'Dịch vụ tài khoản chưa được cấu hình.'); setLoading(false); return }
     let active = true
+    setIsOwner(false)
     const unsubscribers: Array<() => void> = []
     const fallbackProfile = profileFromAuthUser(user)
     setLoading(true)
@@ -128,7 +130,8 @@ export function useAccount() {
     void (async () => {
       const token = await user.getIdToken()
       const response = await fetch('/api/me/profile/bootstrap', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-      const payload = await response.json() as { profile?: PublicProfile; error?: string }
+      const payload = await response.json() as { profile?: PublicProfile; owner?: boolean; error?: string }
+      if (active) setIsOwner(payload.owner === true)
       if (!response.ok || !payload.profile) throw new Error(payload.error || 'Không thể khởi tạo hồ sơ.')
       return payload.profile
     })().then((ensuredProfile) => {
@@ -213,5 +216,5 @@ export function useAccount() {
   const unreadCount = useMemo(() => notifications.filter((item) => !item.read).length, [notifications])
   const retry = useCallback(() => setRetryVersion((value) => value + 1), [])
 
-  return { profile, settings, watchlist, notifications, friends, friendRequests, sentFriendRequests, friendPresence, sessions, unreadCount, loading, error, degraded: Boolean(error), retry, updateSettings, setMovieStatus, updateMovieLibrary, markNotificationsRead, requestFriend, cancelFriend, answerFriend, unfriend, blockUser, inviteFriend }
+  return { isOwner, profile, settings, watchlist, notifications, friends, friendRequests, sentFriendRequests, friendPresence, sessions, unreadCount, loading, error, degraded: Boolean(error), retry, updateSettings, setMovieStatus, updateMovieLibrary, markNotificationsRead, requestFriend, cancelFriend, answerFriend, unfriend, blockUser, inviteFriend }
 }
