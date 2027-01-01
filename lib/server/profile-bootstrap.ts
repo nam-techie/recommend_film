@@ -30,7 +30,7 @@ export async function ensureServerProfile(identity: DecodedIdToken) {
     displayName: user.displayName || user.email?.split('@')[0] || 'Thành viên',
     ...(user.photoURL ? { avatar: user.photoURL } : {}),
     bio: '', favoriteGenres: [], createdAt: Number.isFinite(createdAt) ? createdAt : now, updatedAt: now,
-    isPublic: true, showRecentMovies: false, showWatchlist: true, showActivity: true, allowWatchPartyInvites: true, allowTasteDiscovery: false,
+    isPublic: true, showRecentMovies: false, showWatchlist: true, showActivity: true, allowWatchPartyInvites: true, allowTasteDiscovery: false, allowMessageRequests: true,
   }
   await db.ref().update({
     [`publicProfiles/${identity.uid}`]: profile,
@@ -54,6 +54,7 @@ export async function updateServerSettings(uid: string, raw: unknown) {
     [`publicProfiles/${uid}/showActivity`]: privacy.showActivity,
     [`publicProfiles/${uid}/allowWatchPartyInvites`]: privacy.allowWatchPartyInvites,
     [`publicProfiles/${uid}/allowTasteDiscovery`]: privacy.allowTasteDiscovery,
+    [`publicProfiles/${uid}/allowMessageRequests`]: privacy.allowMessageRequests,
     [`publicProfiles/${uid}/updatedAt`]: settings.updatedAt,
   }
   if (!privacy.showWatchlist) updates[`publicWatchlists/${uid}`] = null

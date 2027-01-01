@@ -53,3 +53,4 @@ Kiểm tra sau deploy:
 
 - Tin nhắn nằm ở `directMessages`, danh sách hội thoại ở `directInbox`. Phải deploy `firebase-database.rules.json` trước, nếu không chat báo không mở được.
 - Lời mời xem phim (`POST /api/friends/invite-movie`) và lời mời vào phòng gửi thông báo, email và một thẻ trong chat. Cần deploy lại `socket-server`.
+- Người chưa là bạn bè gửi được 3 tin (`STRANGER_MESSAGES`) qua `/api/me/messages`; máy chủ đếm ở `directRequests`. Trả lời hoặc chấp nhận thì `directPeers/*/open` mở cho cả hai. Mỗi tài khoản nhắn tối đa 20 người lạ mỗi ngày.

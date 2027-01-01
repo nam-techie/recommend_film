@@ -14,11 +14,11 @@ export async function DELETE(request: Request) {
   try {
     const identity = await requireUser(request)
     const database = getDatabase(getFirebaseAdminApp())
-    const [sessions, markers, profile, following, followers, friends, reviews, likes, replies, friendRequests, sentRequests, blocks, notifications, inbox] = await Promise.all([
+    const [sessions, markers, profile, following, followers, friends, reviews, likes, replies, friendRequests, sentRequests, blocks, notifications, inbox, messageRequests] = await Promise.all([
       database.ref('analytics/playbackSessions').orderByChild('uid').equalTo(identity.uid).get(),
       database.ref('analytics/aggregates/uniqueViewers').get(),
       database.ref(`publicProfiles/${identity.uid}`).get(), database.ref(`following/${identity.uid}`).get(), database.ref(`followers/${identity.uid}`).get(), database.ref(`friendships/${identity.uid}`).get(), database.ref('reviews').get(),
-      database.ref('reviewLikes').get(), database.ref('reviewReplies').get(), database.ref('friendRequests').get(), database.ref('sentFriendRequests').get(), database.ref('blocks').get(), database.ref('notifications').get(), database.ref(`directInbox/${identity.uid}`).get(),
+      database.ref('reviewLikes').get(), database.ref('reviewReplies').get(), database.ref('friendRequests').get(), database.ref('sentFriendRequests').get(), database.ref('blocks').get(), database.ref('notifications').get(), database.ref(`directInbox/${identity.uid}`).get(), database.ref(`directRequests/${identity.uid}`).get(),
     ])
     const updates: Record<string, null> = {
       [`accountSessions/${identity.uid}`]: null,
@@ -47,7 +47,8 @@ export async function DELETE(request: Request) {
     Object.keys(followers.val() || {}).forEach((followerUid) => { updates[`following/${followerUid}/${identity.uid}`] = null })
     Object.keys(friends.val() || {}).forEach((friendUid) => { updates[`friendships/${friendUid}/${identity.uid}`] = null })
     updates[`directInbox/${identity.uid}`] = null
-    Object.keys(inbox.val() || {}).forEach((friendUid) => { updates[`directInbox/${friendUid}/${identity.uid}`] = null; updates[`directMessages/${conversationPath(identity.uid, friendUid)}`] = null })
+    for (const list of ['directPeers', 'directRequests', 'directRequestRate']) updates[`${list}/${identity.uid}`] = null
+    Object.keys({ ...inbox.val(), ...messageRequests.val() }).forEach((friendUid) => { for (const list of ['directInbox', 'directPeers', 'directRequests']) updates[`${list}/${friendUid}/${identity.uid}`] = null; updates[`directMessages/${conversationPath(identity.uid, friendUid)}`] = null })
     Object.entries((reviews.val() || {}) as Record<string, Record<string, unknown>>).forEach(([movieSlug, rows]) => { if (rows[identity.uid]) { updates[`reviews/${movieSlug}/${identity.uid}`] = null; updates[`reviewLikes/${movieSlug}/${identity.uid}`] = null; updates[`reviewReplies/${movieSlug}/${identity.uid}`] = null } })
     Object.entries((likes.val() || {}) as Record<string, Record<string, Record<string, boolean>>>).forEach(([movieSlug, authors]) => Object.entries(authors || {}).forEach(([authorUid, likers]) => { if (likers?.[identity.uid]) updates[`reviewLikes/${movieSlug}/${authorUid}/${identity.uid}`] = null }))
     Object.entries((replies.val() || {}) as Record<string, Record<string, Record<string, { authorUid?: string }>>>).forEach(([movieSlug, authors]) => Object.entries(authors || {}).forEach(([authorUid, items]) => Object.entries(items || {}).forEach(([replyId, reply]) => { if (reply?.authorUid === identity.uid) updates[`reviewReplies/${movieSlug}/${authorUid}/${replyId}`] = null })))
