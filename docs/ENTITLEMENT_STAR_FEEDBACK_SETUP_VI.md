@@ -33,13 +33,11 @@ Campaign mặc định tắt. Trình tự bật an toàn:
 
 ## 3. Feedback Inbox
 
-Firebase Admin cần bucket private:
+Ảnh nằm trong Realtime Database ở `support/files` (chỉ server đọc và ghi), không cần bucket hay gói trả phí. Ảnh được nén còn tối đa 1280px và chỉ xem được qua API có quyền phù hợp.
 
-- `FIREBASE_STORAGE_BUCKET=<project-id>.appspot.com` hoặc bucket tương ứng.
-- Deploy cả `firebase-database.rules.json` và `firebase-storage.rules`.
-- Client bị deny toàn bộ Storage; ảnh chỉ đọc qua API có Firebase bearer token và permission phù hợp.
+Admin mở `/admin/feedback`, xem ảnh rồi bấm **Chấp nhận**, **Từ chối** hoặc **Đã làm xong**. Người gửi nhận thông báo kèm lời nhắn.
 
-Scheduler gọi `/api/cron/feedback-maintenance` mỗi ngày để xóa ảnh 90 ngày sau khi đóng và metadata sau 13 tháng. Nếu Storage chưa cấu hình, feedback text vẫn được nhận nhưng không có ảnh.
+Scheduler gọi `/api/cron/feedback-maintenance` mỗi ngày để xóa ảnh 90 ngày sau khi đóng và metadata sau 13 tháng. Nếu lưu ảnh lỗi, nội dung vẫn được nhận và người gửi được báo là thiếu ảnh.
 
 ## 4. Smoke test bắt buộc
 
