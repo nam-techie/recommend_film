@@ -5,9 +5,7 @@ import { Loader2, MessageSquarePlus, RefreshCw } from 'lucide-react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { openFeedbackDialog } from '@/components/feedback/FeedbackLauncher'
 import { Button } from '@/components/ui/button'
-import type { UserFeedback } from '@/lib/feedback'
-
-const statusLabel: Record<UserFeedback['status'], string> = { new: 'Mới', triaged: 'Đã phân loại', planned: 'Đã lên kế hoạch', resolved: 'Đã xử lý', dismissed: 'Đã đóng' }
+import { FEEDBACK_STATUS_LABELS as statusLabel, type UserFeedback } from '@/lib/feedback'
 
 export function FeedbackHistoryPanel() {
   const { user } = useAuth()

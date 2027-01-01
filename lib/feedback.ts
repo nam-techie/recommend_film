@@ -1,6 +1,8 @@
 export const FEEDBACK_CATEGORIES = ['movie', 'improvement', 'ui_ux', 'content', 'correction', 'bug', 'other'] as const
 export type FeedbackCategory = typeof FEEDBACK_CATEGORIES[number]
 export type FeedbackStatus = 'new' | 'triaged' | 'planned' | 'resolved' | 'dismissed'
+export const FEEDBACK_STATUS_LABELS: Record<FeedbackStatus, string> = { new: 'Chờ duyệt', triaged: 'Đang xem xét', planned: 'Đã chấp nhận', resolved: 'Đã làm xong', dismissed: 'Từ chối' }
+export const FEEDBACK_CATEGORY_LABELS: Record<FeedbackCategory, string> = { bug: 'Báo lỗi', improvement: 'Cải thiện tính năng', ui_ux: 'Giao diện', movie: 'Phim', content: 'Nội dung', correction: 'Sửa thông tin sai', other: 'Khác' }
 export type FeedbackPriority = 'low' | 'normal' | 'high' | 'urgent'
 
 export interface UserFeedback {

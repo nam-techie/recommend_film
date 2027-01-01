@@ -68,7 +68,7 @@ export function FriendChat({ uid, account }: { uid: string; account: ReturnType<
     </button>
     {/* In the page body: the header's blur would otherwise trap a fixed panel inside it. */}
     {open && createPortal(
-      <section ref={panelRef} tabIndex={-1} role="dialog" aria-label="Tin nhắn bạn bè" onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Escape') close() }} className="fixed inset-0 z-[80] flex flex-col bg-surface-1 text-fg shadow-2xl outline-none sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(34rem,calc(100dvh-6rem))] sm:w-[23rem] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-white/10">
+      <section ref={panelRef} data-feedback-redact tabIndex={-1} role="dialog" aria-label="Tin nhắn bạn bè" onKeyDown={(event) => { event.stopPropagation(); if (event.key === 'Escape') close() }} className="fixed inset-0 z-[80] flex flex-col bg-surface-1 text-fg shadow-2xl outline-none sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(34rem,calc(100dvh-6rem))] sm:w-[23rem] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-white/10">
         <div className="flex h-16 shrink-0 items-center gap-2 border-b border-white/10 px-3">
           {(peer || showRequests) && <Button size="icon" variant="ghost" aria-label="Quay lại" onClick={() => peer ? setSelected(null) : setShowRequests(false)}><ArrowLeft className="h-5 w-5" /></Button>}
           {peer ? <>
