@@ -6,6 +6,7 @@ import { Armchair, Check, ChevronDown, Crown, Sparkles, Ticket, Zap } from 'luci
 import Link from '@/components/AppLink'
 import { ThemeSwatches } from '@/components/appearance/ThemeSwatches'
 import { MonetizationLink } from '@/components/monetization/MonetizationLink'
+import PixelCard from '@/components/effects/PixelCard'
 import { Button } from '@/components/ui/button'
 import { useAppearance } from '@/hooks/useAppearance'
 import { useMonetizationSignal } from '@/hooks/useMonetizationSignal'
@@ -20,6 +21,8 @@ const formatCurrency = (value: number) => value === 0 ? 'Miễn phí' : `${new I
 const planIcons = { normal: Sparkles, premium: Zap, ultra: Crown }
 const planIds: AccountPlan[] = ['normal', 'premium', 'ultra']
 const SHOWN = 5
+// Canvas cannot read CSS variables: silver, the accent family, and gold for Ultra.
+const pixels: Record<AccountPlan, string[]> = { normal: ['#3b4358', '#56607a', '#8b96b3'], premium: ['#5b2d86', '#8b3fc4', '#d948ef'], ultra: ['#6b4a12', '#b07a1c', '#fbbf24'] }
 
 export function PricingPage() {
   const signal = useMonetizationSignal()
@@ -77,7 +80,8 @@ export function PricingPage() {
             const unavailable = planId !== 'normal' && !plan.saleEnabled
             const benefits = getPlanHighlights(planId)
             return (
-              <article key={planId} className={cn('flex flex-col rounded-xl border bg-surface-1 p-6', ultra ? 'border-rating/50' : 'border-border')}>
+              <PixelCard key={planId} colors={pixels[planId]} glowColor={pixels[planId][2]} gap={7} opacity={0.55} radius={24} noFocus className={cn('block h-auto w-full select-text border', ultra ? 'border-rating/50' : 'border-border')}>
+              <article className="flex h-full w-full flex-col p-6">
                 <div className="flex items-center gap-3"><Icon className={cn('h-6 w-6', ultra ? 'text-rating' : 'text-accent-soft')} aria-hidden /><h3 className="font-display text-xl font-bold text-fg">{plan.name}</h3></div>
                 <p className="mt-2 text-sm text-fg-secondary">{PLAN_POSITIONING[planId]}</p>
                 <p className="mt-5"><span className="font-display text-3xl font-bold text-fg">{formatCurrency(price)}</span>{price > 0 && <span className="ml-1 text-sm text-fg-muted">/{cycle === 'annual' ? 'năm' : 'tháng'}</span>}</p>
@@ -89,6 +93,7 @@ export function PricingPage() {
                   : unavailable ? <Button disabled className="mt-5 h-12">{loading ? 'Đang tải giá…' : 'Tạm dừng bán'}</Button>
                   : <Button asChild variant={ultra ? 'default' : 'outline'} className="mt-5 h-12 font-semibold"><MonetizationLink context="pricing" href={`/checkout?plan=${planId}&cycle=${cycle}`}>Chọn {plan.name}</MonetizationLink></Button>}
               </article>
+              </PixelCard>
             )
           })}
         </div>

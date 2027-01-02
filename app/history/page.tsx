@@ -2,6 +2,7 @@
 
 import Link from '@/components/AppLink'
 import { Trash2 } from 'lucide-react'
+import { RecentDeck } from '@/components/sections/RecentDeck'
 import { Button } from '@/components/ui/button'
 import { MovieImage } from '@/components/ui/MovieImage'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -48,6 +49,7 @@ export default function HistoryPage() {
         </div>
       ) : (
         <div className="space-y-10">
+          <RecentDeck records={episodeRecords} />
           {[...days].map(([day, items]) => (
             <section key={day}>
               <h2 className="text-title-2 mb-4 text-fg first-letter:uppercase">{day}</h2>

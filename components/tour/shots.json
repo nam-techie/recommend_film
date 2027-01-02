@@ -1,0 +1,482 @@
+{
+  "pick": {
+    "desktop": {
+      "src": "/tour/pick-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        497,
+        376,
+        151,
+        48
+      ]
+    },
+    "mobile": {
+      "src": "/tour/pick-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        185,
+        336,
+        151,
+        48
+      ]
+    }
+  },
+  "join": {
+    "desktop": {
+      "src": "/tour/join-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        644,
+        241,
+        259,
+        96
+      ]
+    },
+    "mobile": {
+      "src": "/tour/join-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        199,
+        237,
+        154,
+        96
+      ]
+    }
+  },
+  "seat": {
+    "desktop": {
+      "src": "/tour/seat-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        1068,
+        424,
+        42,
+        28
+      ]
+    },
+    "mobile": {
+      "src": "/tour/seat-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        148,
+        340,
+        42,
+        40
+      ]
+    }
+  },
+  "kara-pick": {
+    "desktop": {
+      "src": "/tour/kara-pick-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        885,
+        183,
+        269,
+        44
+      ]
+    },
+    "mobile": {
+      "src": "/tour/kara-pick-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        16,
+        338,
+        266,
+        44
+      ]
+    }
+  },
+  "kara-sing": {
+    "desktop": {
+      "src": "/tour/kara-sing-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        40,
+        564,
+        109,
+        40
+      ]
+    },
+    "mobile": {
+      "src": "/tour/kara-sing-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        32,
+        380,
+        109,
+        44
+      ]
+    }
+  },
+  "kara-duet": {
+    "desktop": {
+      "src": "/tour/kara-duet-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        1021,
+        414,
+        83,
+        44
+      ]
+    },
+    "mobile": {
+      "src": "/tour/kara-duet-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        153,
+        380,
+        83,
+        44
+      ]
+    }
+  },
+  "mood-write": {
+    "desktop": {
+      "src": "/tour/mood-write-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        32,
+        410,
+        1216,
+        118
+      ]
+    },
+    "mobile": {
+      "src": "/tour/mood-write-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        16,
+        336,
+        358,
+        118
+      ]
+    }
+  },
+  "mood-found": {
+    "desktop": {
+      "src": "/tour/mood-found-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        32,
+        488,
+        395,
+        224
+      ]
+    },
+    "mobile": {
+      "src": "/tour/mood-found-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        16,
+        249,
+        358,
+        223
+      ]
+    }
+  },
+  "night-make": {
+    "desktop": {
+      "src": "/tour/night-make-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        917,
+        264,
+        310,
+        44
+      ]
+    },
+    "mobile": {
+      "src": "/tour/night-make-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        37,
+        439,
+        316,
+        44
+      ]
+    }
+  },
+  "night-vote": {
+    "desktop": {
+      "src": "/tour/night-vote-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        32,
+        378,
+        101,
+        44
+      ]
+    },
+    "mobile": {
+      "src": "/tour/night-vote-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        16,
+        338,
+        101,
+        44
+      ]
+    }
+  },
+  "night-done": {
+    "desktop": {
+      "src": "/tour/night-done-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        32,
+        388,
+        1216,
+        24
+      ]
+    },
+    "mobile": {
+      "src": "/tour/night-done-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        16,
+        336,
+        358,
+        48
+      ]
+    }
+  },
+  "remote-pair": {
+    "desktop": {
+      "src": "/tour/remote-pair-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        57,
+        492,
+        526,
+        48
+      ]
+    },
+    "mobile": {
+      "src": "/tour/remote-pair-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        37,
+        509,
+        316,
+        48
+      ]
+    }
+  },
+  "remote-on": {
+    "desktop": {
+      "src": "/tour/remote-on-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        236,
+        360,
+        167,
+        80
+      ]
+    },
+    "mobile": {
+      "src": "/tour/remote-on-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        146,
+        320,
+        97,
+        80
+      ]
+    }
+  },
+  "stats-days": {
+    "desktop": {
+      "src": "/tour/stats-days-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        53,
+        228,
+        263,
+        24
+      ]
+    },
+    "mobile": {
+      "src": "/tour/stats-days-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        33,
+        313,
+        263,
+        24
+      ]
+    }
+  },
+  "stats-genre": {
+    "desktop": {
+      "src": "/tour/stats-genre-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        57,
+        507,
+        546,
+        24
+      ]
+    },
+    "mobile": {
+      "src": "/tour/stats-genre-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        37,
+        348,
+        316,
+        24
+      ]
+    }
+  },
+  "colour-open": {
+    "desktop": {
+      "src": "/tour/colour-open-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        1154,
+        14,
+        44,
+        44
+      ]
+    },
+    "mobile": {
+      "src": "/tour/colour-open-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        280,
+        10,
+        44,
+        44
+      ]
+    }
+  },
+  "colour-pick": {
+    "desktop": {
+      "src": "/tour/colour-pick-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        409,
+        295,
+        149,
+        114
+      ]
+    },
+    "mobile": {
+      "src": "/tour/colour-pick-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        199,
+        303,
+        150,
+        114
+      ]
+    }
+  },
+  "colour-done": {
+    "desktop": {
+      "src": "/tour/colour-done-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        1015,
+        380,
+        120,
+        40
+      ]
+    },
+    "mobile": {
+      "src": "/tour/colour-done-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        21,
+        340,
+        120,
+        40
+      ]
+    }
+  },
+  "mood-tap": {
+    "desktop": {
+      "src": "/tour/mood-tap-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        94,
+        248,
+        84,
+        84
+      ]
+    },
+    "mobile": {
+      "src": "/tour/mood-tap-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        81,
+        237,
+        84,
+        84
+      ]
+    }
+  },
+  "card-share": {
+    "desktop": {
+      "src": "/tour/card-share-desktop.webp",
+      "width": 1280,
+      "height": 800,
+      "box": [
+        1085,
+        725,
+        150,
+        42
+      ]
+    },
+    "mobile": {
+      "src": "/tour/card-share-mobile.webp",
+      "width": 390,
+      "height": 720,
+      "box": [
+        200,
+        665,
+        175,
+        43
+      ]
+    }
+  }
+}
