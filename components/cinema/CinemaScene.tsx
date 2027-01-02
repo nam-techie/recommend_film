@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { cinemaLayout, CinemaPerson } from '@/lib/cinema-layout'
 import { buildCinemaArchitecture } from './cinema-architecture'
-import { createCinemaCamera } from './cinema-camera'
+import { createCinemaCamera, flyCinemaCamera } from './cinema-camera'
 import { projectCinemaVideo } from './cinema-projection'
 import type { CinemaView } from './cinema-camera'
 import type { CinemaCharacterPreview } from '@/lib/cinema-character'
@@ -18,6 +18,8 @@ export interface CinemaSceneProps {
   capacity: number; seats: Record<string, string>; members: CinemaPerson[]; selected: string | null; currentMemberId: string
   screenFullscreen?: boolean; video?: HTMLVideoElement | null; poster?: string; title: string; view: CinemaView; resetKey: number
   characterPreview?: CinemaCharacterPreview
+  /** Hands over a function that puts the camera at 0..1 along the entrance flight; the page drives it. */
+  onFlight?: (fly: (progress: number) => void) => void
   onSelect: (seat: string) => void; onReady: () => void; onError: () => void
 }
 
@@ -30,6 +32,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
     const host = container.current
     if (!host) return
     let disposed = false, frame = 0
+    let flight = latest.current.onFlight ? 0 : null
     const textures = new Set<THREE.Texture>()
     const geometries = new Set<THREE.BufferGeometry>()
     const materials = new Set<THREE.Material>()
@@ -54,7 +57,10 @@ export default function CinemaScene(props: CinemaSceneProps) {
     const rows = 9, back = 8 * 1.65 + 3.4
     let architecture: ReturnType<typeof buildCinemaArchitecture> | undefined
     let audience: ReturnType<typeof createCinemaAudience> | undefined
-    const render = () => { if (!disposed && document.visibilityState !== 'hidden') { architecture?.update(camera); renderer.render(scene, camera) } }
+    const draw = () => { queued = 0; if (!disposed && document.visibilityState !== 'hidden') { architecture?.update(camera); renderer.render(scene, camera) } }
+    // In flight the camera and the audience both ask for a picture in the same frame: draw it once.
+    let queued = 0
+    const render = () => { if (flight === null) draw(); else if (!queued) queued = requestAnimationFrame(draw) }
     const mat = (color: string, roughness = 0.85, emissive?: string) => {
       const value = new THREE.MeshStandardMaterial({ color, roughness, ...(emissive ? { emissive, emissiveIntensity: 2 } : {}) })
       materials.add(value); return value
@@ -215,9 +221,11 @@ export default function CinemaScene(props: CinemaSceneProps) {
       if (hit) latest.current.onSelect(hit.object.userData.seatId)
     }
     const cameraControls = createCinemaCamera(camera, renderer.domElement, props.capacity, render, selectSeat)
+    const fly = (progress: number) => { flight = progress; flyCinemaCamera(camera, progress); render() }
     const setCamera = () => {
       audience?.hideAtSeat(latest.current.view === 'seat' ? latest.current.selected : null)
       cameraControls.setView(latest.current.view, latest.current.selected, Boolean(latest.current.screenFullscreen), latest.current.video?.videoWidth && latest.current.video?.videoHeight ? latest.current.video.videoWidth / latest.current.video.videoHeight : 16 / 9)
+      if (flight !== null) fly(flight)
     }
     let releaseVideo = () => {}
     const bindVideo = () => {
@@ -249,6 +257,7 @@ export default function CinemaScene(props: CinemaSceneProps) {
       if (!width || !height) return
       camera.aspect = width / height; camera.updateProjectionMatrix()
       renderer.setSize(width, height); cameraControls.resize()
+      if (flight !== null) fly(flight)
     }
 
     const observer = new ResizeObserver(resize); observer.observe(host)
@@ -257,10 +266,11 @@ export default function CinemaScene(props: CinemaSceneProps) {
 
     document.addEventListener('visibilitychange', render)
     resize(); setTheme(); setCamera(); refresh(); bindVideo(); frame = requestAnimationFrame(render)
+    latest.current.onFlight?.(fly)
     // The procedural seats render immediately while the optimized GLB streams in.
     latest.current.onReady()
     return () => {
-      disposed = true; controller.current = null; cancelAnimationFrame(frame); observer.disconnect(); cameraControls.dispose(); releaseVideo()
+      disposed = true; controller.current = null; cancelAnimationFrame(frame); cancelAnimationFrame(queued); observer.disconnect(); cameraControls.dispose(); releaseVideo()
       document.removeEventListener('visibilitychange', render)
       renderer.domElement.removeEventListener('webglcontextlost', onLoss)
       audience?.dispose(); architecture?.dispose(); instances.forEach(mesh => mesh.dispose()); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); renderer.dispose(); renderer.domElement.remove(); scene.clear()

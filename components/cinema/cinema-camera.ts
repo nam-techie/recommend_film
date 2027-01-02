@@ -4,6 +4,18 @@ import { cinemaLayout } from '@/lib/cinema-layout'
 
 export type CinemaView = 'overview' | 'screen' | 'seat' | 'character'
 
+const flightPath = new THREE.CatmullRomCurve3([[11, 11, 21], [5, 9, 19], [0, 5.6, 15.5], [0, 4.5, 10.5], [0, 4, 5.5]].map(([x, y, z]) => new THREE.Vector3(x, y, z)))
+const flightLook = new THREE.CatmullRomCurve3([[0, 2.4, 5], [0, 2.4, 4], [0, 2.8, 0], [0, 3.1, -7.15], [0, 2.9, -7.15]].map(([x, y, z]) => new THREE.Vector3(x, y, z)))
+
+/** From outside the room, over the back rows and down the aisle to the screen. */
+export function flyCinemaCamera(camera: THREE.PerspectiveCamera, progress: number) {
+  const t = THREE.MathUtils.clamp(progress, 0, 1)
+  camera.layers.set(0)
+  // Upright phones see a narrow slice, so the lens opens up for them.
+  camera.fov = camera.aspect < 1 ? 68 : 48
+  camera.position.copy(flightPath.getPoint(t)); camera.lookAt(flightLook.getPoint(t)); camera.updateProjectionMatrix()
+}
+
 export function createCinemaCamera(camera: THREE.PerspectiveCamera, canvas: HTMLCanvasElement, capacity: number, render: () => void, onSelect: (event: PointerEvent) => void) {
   const orbit = new OrbitControls(camera, canvas)
   orbit.enableDamping = false; orbit.enablePan = false

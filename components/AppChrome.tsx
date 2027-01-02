@@ -8,6 +8,7 @@ import type { Genre } from '@/lib/api'
 import { MobileTabBar } from '@/components/MobileTabBar'
 import { LanyardDock } from '@/components/lanyard/LanyardDock'
 import { GlobalFloatingActions } from '@/components/GlobalFloatingActions'
+import { OnlineClock } from '@/components/OnlineClock'
 
 export function AppChrome({ children, genres }: { children: ReactNode; genres: Genre[] }) {
   const pathname = usePathname()
@@ -17,7 +18,9 @@ export function AppChrome({ children, genres }: { children: ReactNode; genres: G
   // Karaoke rooms keep the header: it is the only way back to the site when a room has ended.
   const isKaraokeRoom = /^\/karaoke\/[^/]+/.test(pathname)
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
-  if (isRoom || isAdmin) return <main className="min-h-screen">{children}</main>
+  // The introduction is a show of its own, with its own way out.
+  const isTour = pathname === '/gioi-thieu'
+  if (isRoom || isAdmin || isTour) return <main className="min-h-screen">{children}</main>
   if (isKaraokeRoom) return <><Suspense fallback={null}><Navbar genres={genres} /></Suspense><main>{children}</main></>
   return (
     <>
@@ -31,6 +34,7 @@ export function AppChrome({ children, genres }: { children: ReactNode; genres: G
       <main id="main" className="min-w-0 w-full flex-1 overflow-visible pb-10">{children}</main>
       <div className="pb-14 md:pb-0"><Footer /></div>
       <GlobalFloatingActions />
+      {!immersive && <OnlineClock />}
       {!immersive && <MobileTabBar />}
       {!immersive && <LanyardDock />}
     </>

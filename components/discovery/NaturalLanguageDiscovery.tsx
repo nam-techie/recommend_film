@@ -1,7 +1,9 @@
 'use client'
 
+import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import Link from '@/components/AppLink'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { User } from 'firebase/auth'
 import { Baby, Ghost, HeartCrack, HeartHandshake, Laugh, Loader2, Mountain, Rocket, Search, Siren } from 'lucide-react'
 import { AuthDialog } from '@/components/auth/AuthDialog'
@@ -14,18 +16,30 @@ import { useEntitlement } from '@/hooks/useEntitlement'
 import { getImageUrl } from '@/lib/api'
 import { DISCOVERY_GENRE_LABELS, DISCOVERY_SIGNALS, type DiscoveryResult } from '@/lib/discovery'
 
+const GlassIcons = dynamic(() => import('@/components/effects/GlassIcons'), { ssr: false })
+
 const examples = ['Phim lẻ khoảng 2 tiếng, hơi buồn, có cú lật bất ngờ, xem cùng bạn bè', 'Phim hài dưới 100 phút, không kinh dị', 'Viễn tưởng về du hành thời gian']
 const laneNames = { closest: 'Gần ý bạn nhất', different: 'Một hướng khác', hidden: 'Ít người biết mà hay' }
 const moods = [
-  { label: 'Cười cho đỡ mệt', genre: 'hai-huoc', icon: Laugh },
-  { label: 'Muốn khóc một trận', genre: 'tam-ly', icon: HeartCrack },
-  { label: 'Tim đập nhanh', genre: 'hanh-dong', icon: Siren },
-  { label: 'Sợ mà vẫn xem', genre: 'kinh-di', icon: Ghost },
-  { label: 'Đang yêu', genre: 'tinh-cam', icon: HeartHandshake },
-  { label: 'Muốn đi xa', genre: 'phieu-luu', icon: Mountain },
-  { label: 'Bay ra vũ trụ', genre: 'vien-tuong', icon: Rocket },
-  { label: 'Xem với gia đình', genre: 'gia-dinh', icon: Baby },
+  { label: 'Cười cho đỡ mệt', genre: 'hai-huoc', icon: Laugh, color: 'orange' },
+  { label: 'Muốn khóc một trận', genre: 'tam-ly', icon: HeartCrack, color: 'blue' },
+  { label: 'Tim đập nhanh', genre: 'hanh-dong', icon: Siren, color: 'red' },
+  { label: 'Sợ mà vẫn xem', genre: 'kinh-di', icon: Ghost, color: 'graphite' },
+  { label: 'Đang yêu', genre: 'tinh-cam', icon: HeartHandshake, color: 'pink' },
+  { label: 'Muốn đi xa', genre: 'phieu-luu', icon: Mountain, color: 'green' },
+  { label: 'Bay ra vũ trụ', genre: 'vien-tuong', icon: Rocket, color: 'indigo' },
+  { label: 'Xem với gia đình', genre: 'gia-dinh', icon: Baby, color: 'teal' },
 ]
+
+function MoodButtons() {
+  const router = useRouter()
+  const items = moods.map(({ label, genre, icon: Icon, color }) => ({
+    label, color, href: `/genre/${genre}`, icon: <Icon aria-hidden />,
+    onClick: (event: MouseEvent) => { if (event.ctrlKey || event.metaKey || event.shiftKey) return; event.preventDefault(); router.push(`/genre/${genre}`) },
+  }))
+  // Room for the labels under each row, and for two or four columns before the icons arrive.
+  return <div className="min-h-[36rem] overflow-hidden pb-10 pt-6 sm:min-h-[21rem] xl:min-h-[11rem]"><GlassIcons items={items} columns={4} size={84} gap={60} labels="always" className="!max-w-[18rem] sm:!max-w-[36rem] xl:!max-w-none" /></div>
+}
 
 export function NaturalLanguageDiscovery() {
   const { user } = useAuth()
@@ -34,9 +48,7 @@ export function NaturalLanguageDiscovery() {
   return (
     <div className="page-shell py-8 lg:py-12">
       <PageHeader title="Hôm nay bạn muốn xem gì?" description="Bấm một tâm trạng, hoặc tả bộ phim bằng một câu để CineMind tìm giúp." />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {moods.map(({ label, genre, icon: Icon }) => <li key={genre}><Link href={`/genre/${genre}`} className="flex h-full min-h-16 items-center gap-3 rounded-lg border border-border bg-surface-1 p-4 text-sm font-semibold text-fg transition-colors hover:border-accent/50 hover:bg-surface-2"><Icon className="h-5 w-5 shrink-0 text-accent-soft" aria-hidden />{label}</Link></li>)}
-      </ul>
+      <MoodButtons />
       <section aria-labelledby="describe-heading" className="mt-10">
         <h2 id="describe-heading" className="text-title-2 text-fg">Hoặc tả phim bạn muốn</h2>
         {user ? <DiscoveryForm key={user.uid + ':' + plan} user={user} paid={plan !== 'normal'} /> : (

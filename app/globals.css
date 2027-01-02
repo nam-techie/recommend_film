@@ -634,6 +634,9 @@
   .gift-ticket { max-width: 28rem; }
 }
 
+/* No clock on top of a film. */
+html[data-cinemind-watching='true'] .online-clock { display: none; }
+
 /* A film playing on a phone held sideways gets the whole screen: the site's bars would cover its buttons. */
 @media (max-height: 540px) and (orientation: landscape) and (pointer: coarse) {
   .player-stage { width: 100%; height: 100dvh; }
