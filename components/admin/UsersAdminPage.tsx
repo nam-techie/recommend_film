@@ -104,6 +104,13 @@ export function UsersAdminPage() {
   }
 
 
+  /** Same records as the list and the activity tab. Signing in is another thing: a browser stays signed in for months. */
+  const lastOnline = (person: AdminUserSummary) => {
+    if (live.error) return 'Chưa cập nhật'
+    if (!live.data) return 'Đang tải…'
+    const presence = live.data.users[person.uid]
+    return presence?.online ? 'Đang online' : presence?.lastSeen ? date(presence.lastSeen) : 'Không có trong 30 ngày qua'
+  }
   const shownUsers = useMemo(() => usersList, [usersList])
   const handleLogout = () => { void logout().catch(() => undefined) }
   if (authLoading) return <div className="flex min-h-screen items-center justify-center bg-bg"><Loader2 className="h-7 w-7 animate-spin text-accent" /></div>
@@ -125,7 +132,7 @@ export function UsersAdminPage() {
     {stepUpDialog}
     <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) { detailRequest.current += 1; setSelected(null) } }}>{selected && <DialogContent className="left-auto right-0 top-0 h-[100dvh] w-full max-w-3xl translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none border-y-0 border-r-0 border-l border-white/10 bg-surface-1 p-0 sm:rounded-none"><div className="p-6"><DialogHeader><p className="text-eyebrow text-accent-soft">Chi tiết người dùng</p><DialogTitle className="mt-2 text-2xl">{selected.displayName || selected.email || 'Thành viên'}</DialogTitle><DialogDescription className="break-all font-mono text-xs text-fg-muted">{selected.uid}</DialogDescription></DialogHeader>
       <div role="tablist" aria-label="Chi tiết tài khoản" className="mt-6 flex gap-1 overflow-x-auto border-b border-white/[0.08]">{([['activity','Hoạt động'],['overview','Tài khoản'],['plan','Gói'],['preferences','Sở thích'],['audit','Nhật ký']] as const).map(([id, label]) => <button type="button" role="tab" aria-selected={detailTab === id} key={id} onClick={() => setDetailTab(id)} className={cn('min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold', detailTab === id ? 'border-accent text-accent-soft' : 'border-transparent text-fg-muted hover:text-fg')}>{label}</button>)}</div>
-      {detailTab === 'overview' && <><div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">{[['Email', selected.email || '—'], ['Gói', planName(selected.entitlement.plan)], ['Tạo lúc', date(selected.createdAt)], ['Đăng nhập lần cuối', date(selected.lastSignInAt)]].map(([label, value]) => <div key={label} className="rounded-lg bg-white/[0.035] p-4"><p className="text-xs text-fg-muted">{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></div>)}</div>
+      {detailTab === 'overview' && <><div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">{[['Email', selected.email || '—'], ['Gói', planName(selected.entitlement.plan)], ['Tạo lúc', date(selected.createdAt)], ['Online lần cuối', lastOnline(selected)], ['Bấm đăng nhập gần nhất', date(selected.lastSignInAt)], ['Đăng nhập bằng', selected.providers.join(', ') || 'anonymous']].map(([label, value]) => <div key={label} className="rounded-lg bg-white/[0.035] p-4"><p className="text-xs text-fg-muted">{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></div>)}</div>
       <div className="mt-6 space-y-2"><Label htmlFor="admin-user-reason">Lý do thao tác</Label><Input id="admin-user-reason" value={reason} onChange={(event) => setReason(event.target.value.slice(0, 240))} className="h-11" /></div>
       <div className="mt-5 flex flex-wrap gap-2"><Button variant={selected.disabled ? 'outline' : 'destructive'} disabled={busy || selected.protectedAdmin} onClick={() => void setDisabled()}>{selected.disabled ? <ShieldCheck className="h-4 w-4" /> : <Ban className="h-4 w-4" />}{selected.disabled ? 'Mở khóa' : 'Khóa tài khoản'}</Button><Button variant="outline" disabled={busy} onClick={() => void revokeSessions()}><KeyRound className="h-4 w-4" />Thu hồi phiên</Button></div></>}
       {detailTab === 'activity' && <UserAnalyticsActivity uid={selected.uid} presence={live.data?.users[selected.uid] || null} presenceUnavailable={live.error} request={request} />}
