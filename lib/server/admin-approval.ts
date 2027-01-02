@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { DecodedIdToken } from 'firebase-admin/auth'
 import { getDatabase } from 'firebase-admin/database'
 import { canonicalJson, isAdminApprovalAction, type AdminApprovalAction, type AdminApprovalRequest } from '@/lib/admin-approval'
-import { getFirebaseAdminApp, AdminAccessError } from '@/lib/server/firebase-admin'
+import { getFirebaseAdminApp, AdminAccessError, usedSecondFactor } from '@/lib/server/firebase-admin'
 
 const APPROVAL_LIFETIME_MS = 60_000
 const MAX_MFA_AGE_SECONDS = 120
@@ -39,14 +39,9 @@ export function parseAdminMutationJson<T>(payloadJson: string): T {
   }
 }
 
-function secondFactor(identity: DecodedIdToken) {
-  const firebase = identity.firebase as (DecodedIdToken['firebase'] & { sign_in_second_factor?: string }) | undefined
-  return firebase?.sign_in_second_factor
-}
-
 export function assertFreshAdminMfa(identity: DecodedIdToken, nowSeconds = Math.floor(Date.now() / 1000)) {
   if (identity.email_verified !== true) throw new AdminAccessError(403, 'Email quản trị phải được xác minh trước khi dùng xác thực hai bước.')
-  if (!secondFactor(identity)) throw new AdminAccessError(403, 'Thao tác này yêu cầu đăng nhập bằng mã Google Authenticator.')
+  if (!usedSecondFactor(identity)) throw new AdminAccessError(403, 'Thao tác này yêu cầu đăng nhập bằng mã Google Authenticator.')
   if (!identity.auth_time || nowSeconds - identity.auth_time > MAX_MFA_AGE_SECONDS) {
     throw new AdminAccessError(401, 'Phiên xác thực hai bước đã quá cũ. Hãy nhập lại mật khẩu và mã 6 số.')
   }

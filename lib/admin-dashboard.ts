@@ -1,5 +1,3 @@
-export type DashboardDataSource = 'live' | 'empty' | 'derived' | 'unavailable'
-
 export interface MembershipBreakdown {
   normal: number
   premium: number
@@ -7,41 +5,25 @@ export interface MembershipBreakdown {
   total: number
 }
 
+/** Something waiting for the admin, with the page that settles it. */
+export interface AttentionItem { key: 'feedback' | 'orders' | 'cases' | 'claims' | 'emails'; label: string; count: number; href: string }
+export interface DashboardDay { key: string; label: string; views: number; hours: number; revenue: number; newUsers: number }
+
 export interface AdminDashboardSnapshot {
   generatedAt: number
-  viewer: { uid: string; email: string | null }
-  metrics: {
-    revenueToday: number
-    revenueMonth: number
-    totalUsers: number
-    totalViews: number
-    uniqueViewers: number
-    watchHours: number
-    completionRate: number
-    concurrentViewers: number
-    onlineNow: number
-    peakOnline: number
-    activeRooms: number
-    activeDiscounts: number
-  }
-  sources: {
-    revenue: DashboardDataSource
-    users: DashboardDataSource
-    views: DashboardDataSource
-    rooms: DashboardDataSource
-    discounts: DashboardDataSource
-    payments: DashboardDataSource
-  }
+  attention: AttentionItem[]
+  /** Fourteen days, oldest first: this week and the one before it. */
+  days: DashboardDay[]
+  viewsSince: number | null
+  films: Array<{ slug: string; title: string; views: number; seconds: number; viewers: number }>
   memberships: MembershipBreakdown
-  revenueSeries: Array<{ label: string; value: number }>
-  analyticsSince: number | null
-  popularMovies: Array<{ slug: string; title: string; genre: string; qualifiedViews: number; watchHours: number; completionRate: number }>
-  payments: { successful: number; failed: number; pending: number }
-  discounts: { active: number; redemptions: number; conversionRate: number }
-  rooms: { active: number; participants: number }
-  health: Array<{ name: string; status: 'operational' | 'degraded' | 'planned'; detail: string }>
-  notices: string[]
+  revenueMonth: number
+  rooms: { active: number; participants: number } | null
+  discountsActive: number
+  problems: string[]
 }
+
+export const sumDays = (days: DashboardDay[], key: 'views' | 'hours' | 'revenue' | 'newUsers') => Math.round(days.reduce((total, day) => total + day[key], 0) * 10) / 10
 
 export function buildMembershipBreakdown(profileUids: string[], entitlementPlans: Record<string, string> = {}): MembershipBreakdown {
   return profileUids.reduce<MembershipBreakdown>((result, uid) => {

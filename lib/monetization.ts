@@ -78,10 +78,6 @@ export interface WatchAccessResponse {
   allowed: true
   plan: AccountPlan
   usage: DailyUsage | null
-  viewSession: {
-    id: string
-    affiliate: import('@/lib/affiliate').AffiliateCreative | null
-  }
   playbackGrant: import('@/lib/analytics').PlaybackGrantDescriptor
 }
 

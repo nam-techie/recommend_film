@@ -5,7 +5,7 @@ import type { MovieDetail } from '@/lib/api'
 const mocks = vi.hoisted(() => ({
   viewer: { uid: 'viewer', getIdToken: vi.fn(async () => 'test-token') },
   user: null as null | object, query: '', records: [] as object[], player: vi.fn(),
-  signal: vi.fn(), finalize: vi.fn(async () => undefined), save: vi.fn(),
+  recorded: '', signal: vi.fn(), finalize: vi.fn(async () => undefined), save: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(mocks.query) }))
 vi.mock('@/hooks/useAppearance', () => ({ useAppearance: () => ({ titleStyle: 'default' }) }))
@@ -14,7 +14,7 @@ vi.mock('next/dynamic', () => ({ default: (load: () => unknown) => String(load).
 vi.mock('@/components/auth/AuthProvider', () => ({ useAuth: () => ({ user: mocks.user, loading: false }) }))
 vi.mock('@/components/auth/AuthDialog', () => ({ AuthDialog: ({ reason }: { reason?: string }) => <p>{reason}</p> }))
 vi.mock('@/hooks/useWatchProgress', () => ({ useWatchProgress: () => ({ ready: true, episodeRecords: mocks.records, saveProgress: mocks.save }) }))
-vi.mock('@/hooks/usePlaybackAnalytics', () => ({ usePlaybackAnalytics: () => ({ signal: mocks.signal, finalize: mocks.finalize }) }))
+vi.mock('@/hooks/usePlaybackAnalytics', () => ({ usePlaybackAnalytics: (metadata: { episodeKey: string }) => (mocks.recorded = metadata.episodeKey, { signal: mocks.signal, finalize: mocks.finalize }) }))
 vi.mock('@/components/account/MovieLibraryActions', () => ({ MovieLibraryActions: () => null }))
 vi.mock('@/components/ui/MovieImage', () => ({ MovieImage: () => null }))
 
@@ -25,7 +25,7 @@ const detail = (episodes = 1) => ({
   movie: { slug: 'van-gioi-doc-ton', name: 'Vạn Giới Độc Tôn', origin_name: 'Ten Thousand Worlds', content: 'Phim thử nghiệm', year: 2021, poster_url: '', thumb_url: '', category: [], country: [], actor: [], director: [], type: 'series', time: 'Đang cập nhật', episode_total: 24, quality: 'HD', lang: 'Vietsub', episode_current: 'Tập 1' },
   episodes: [{ server_name: 'Vietsub', server_data: Array.from({ length: episodes }, (_, index) => episode(index + 1)) }, ...(episodes > 1 ? [{ server_name: 'Thuyết Minh', server_data: [episode(2), episode(1)] }] : [])],
 } as unknown as MovieDetail)
-const allowed = () => new Response(JSON.stringify({ allowed: true, plan: 'ultra', usage: null, viewSession: { id: 'view-1', affiliate: null }, playbackGrant: { grantId: 'grant-1', expiresAt: Date.now() + 60_000 } }))
+const allowed = () => new Response(JSON.stringify({ allowed: true, plan: 'ultra', usage: null, playbackGrant: { grantId: 'grant-1', expiresAt: Date.now() + 60_000 } }))
 const record = (slug: string, more: object = {}) => ({ movieSlug: 'van-gioi-doc-ton', episodeId: `0-${Number(slug.split('-')[1]) - 1}-${slug}`, episodeName: slug, currentTime: 700, duration: 1400, percentage: 50, completed: false, updatedAt: 1, ...more })
 const opened = () => JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]!.body as string).episodeKey
 const lastPlayer = () => mocks.player.mock.calls.at(-1)![0] as { initialTime: number; episode: { name: string }; onRequestServerChange?: () => void; onProgress: (time: number, duration: number, reason: string) => void }
@@ -37,6 +37,14 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('movie watch-access feedback', () => {
+  it('records the film session under the key its permission was given for', async () => {
+    vi.mocked(fetch).mockImplementation(async () => allowed())
+    render(<MovieDetailPage initialDetail={detail(3)} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Tập 2/ }))
+    await screen.findByTestId('movie-player')
+    expect(mocks.recorded).toBe(opened())
+  })
+
   it('does not jump to another episode when a version lacks the one being watched', async () => {
     vi.mocked(fetch).mockImplementation(async () => allowed())
     render(<MovieDetailPage initialDetail={detail(3)} />)

@@ -40,7 +40,7 @@ export const PLAN_CAPABILITIES = freeze({
     cinema: { access: 'standard', vipCharacter: false, vipSeats: false, themes: ['default'] },
     identity: { badge: 'normal', shareCardThemes: ['signature'] },
     reactions: BASIC_REACTIONS,
-    remote: { level: 'none', commands: [] }, affiliate: { everyEligibleSessions: 1 },
+    remote: { level: 'none', commands: [] },
   },
   premium: {
     personalization: { level: 'personalized', profilePreferences: true, librarySignals: true, recentBehavior: false, diversify: false, movieDna: 'full', smartLists: true, naturalLanguageDiscovery: 'personalized' },
@@ -53,7 +53,7 @@ export const PLAN_CAPABILITIES = freeze({
     cinema: { access: 'standard_plus', vipCharacter: false, vipSeats: false, themes: ['default', 'classic', 'midnight'] },
     identity: { badge: 'premium', shareCardThemes: ['signature', 'noir'] },
     reactions: PLUS_REACTIONS,
-    remote: { level: 'basic', commands: BASIC_REMOTE }, affiliate: { everyEligibleSessions: 3 },
+    remote: { level: 'basic', commands: BASIC_REMOTE },
   },
   ultra: {
     personalization: { level: 'advanced', profilePreferences: true, librarySignals: true, recentBehavior: true, diversify: true, movieDna: 'advanced', smartLists: true, naturalLanguageDiscovery: 'advanced' },
@@ -66,7 +66,7 @@ export const PLAN_CAPABILITIES = freeze({
     cinema: { access: 'premium', vipCharacter: true, vipSeats: true, themes: ['default', 'classic', 'midnight', 'neon', 'galaxy', 'retro'] },
     identity: { badge: 'ultra', shareCardThemes: ['signature', 'noir', 'premiere'] },
     reactions: ULTRA_REACTIONS,
-    remote: { level: 'full', commands: FULL_REMOTE }, affiliate: { everyEligibleSessions: null },
+    remote: { level: 'full', commands: FULL_REMOTE },
   },
 })
 /** @param {unknown} plan @returns {AccountPlan} */

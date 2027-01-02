@@ -44,7 +44,7 @@ export function usePlaybackAnalytics(metadata: Omit<PlaybackSessionStart, 'durat
             continue
           }
           sessionIdRef.current = payload.sessionId
-          sequenceRef.current = 0; lastSentAtRef.current = 0
+          sequenceRef.current = 0
           setState('collecting'); setLastErrorCode(null)
           return payload.sessionId
         } catch {
@@ -58,12 +58,13 @@ export function usePlaybackAnalytics(metadata: Omit<PlaybackSessionStart, 'durat
   }, [authenticatedFetch, grant, metadata, user])
 
   const signal = useCallback(async (value: PlaybackSignal) => {
-    const sessionId = sessionIdRef.current || (value.action === 'playing' ? await start(value.duration) : null)
-    if (!sessionId) return
     const now = Date.now()
     const immediate = value.action === 'playing' || value.action === 'pause'
     if (!immediate && now - lastSentAtRef.current < 15_000) return
     lastSentAtRef.current = now
+    // Party screens only report progress, so a heartbeat of a playing film starts the session too.
+    const sessionId = sessionIdRef.current || (value.action === 'playing' || (value.action === 'heartbeat' && value.isPlaying) ? await start(value.duration) : null)
+    if (!sessionId) return
     const heartbeat: PlaybackHeartbeat = { sequence: ++sequenceRef.current, position: value.position, duration: value.duration, isPlaying: value.isPlaying, visible: document.visibilityState === 'visible', pictureInPicture: Boolean(document.pictureInPictureElement) }
     try {
       const response = await authenticatedFetch(`/api/analytics/playback-sessions/${encodeURIComponent(sessionId)}/heartbeat`, { method: 'POST', body: JSON.stringify(heartbeat) })

@@ -461,9 +461,10 @@ export async function handleVnPayIpn(input: {
   })
 }
 
+// shortcut: reads every order, add a createdAt index to the database rules once there are thousands.
 export async function listAdminPaymentOrders(limit = 100) {
-  const snapshot = await database().ref('monetization/paymentOrders').orderByChild('createdAt').limitToLast(Math.min(Math.max(limit, 1), 250)).get()
-  return Object.values((snapshot.val() || {}) as Record<string, PaymentOrder>).sort((a, b) => b.createdAt - a.createdAt)
+  const snapshot = await database().ref('monetization/paymentOrders').get()
+  return Object.values((snapshot.val() || {}) as Record<string, PaymentOrder>).sort((a, b) => b.createdAt - a.createdAt).slice(0, Math.min(Math.max(limit, 1), 250))
 }
 
 export function hashPaymentEventRawBody(rawBody: string) {

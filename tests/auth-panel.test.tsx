@@ -19,6 +19,24 @@ vi.mock('@/components/auth/AuthProvider', () => ({
   }),
 }))
 
+const resolver = vi.hoisted(() => ({ hints: [{ factorId: 'totp', uid: 'h1' }], resolveSignIn: vi.fn(async () => undefined) }))
+vi.mock('@/lib/firebase', () => ({ auth: {} }))
+vi.mock('firebase/auth', () => ({ getMultiFactorResolver: () => resolver, TotpMultiFactorGenerator: { FACTOR_ID: 'totp', assertionForSignIn: (uid: string, code: string) => `${uid}:${code}` } }))
+
+it('asks an account with Google Authenticator for its code before letting it in', async () => {
+  auth.signInWithEmail.mockRejectedValue(Object.assign(new Error('x'), { code: 'auth/multi-factor-auth-required' }))
+  const onAuthenticated = vi.fn()
+  render(<AuthPanel onAuthenticated={onAuthenticated} />)
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'chu@example.com' } })
+  fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'matkhau123' } })
+  fireEvent.submit(screen.getByLabelText('Email').closest('form')!)
+  fireEvent.change(await screen.findByLabelText('Mã xác thực'), { target: { value: '123456' } })
+  expect(onAuthenticated).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Xác minh' }))
+  await waitFor(() => expect(onAuthenticated).toHaveBeenCalled())
+  expect(resolver.resolveSignIn).toHaveBeenCalledWith('h1:123456')
+})
+
 describe('AuthPanel partial-success flows', () => {
   beforeEach(() => {
     Object.values(auth).forEach((mock) => mock.mockReset())

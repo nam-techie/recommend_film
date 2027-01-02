@@ -1,6 +1,6 @@
 # Thiết lập Admin và dịch vụ bên thứ ba
 
-Tài liệu này chia rõ phần **cần ngay để mở dashboard** và phần **chỉ dùng ở giai đoạn thanh toán/Affiliate sau này**. Không đưa khóa bí mật hoặc mật khẩu thật vào Git.
+Tài liệu này chia rõ phần **cần ngay để mở dashboard** và phần **chỉ dùng ở giai đoạn thanh toán sau này**. Không đưa khóa bí mật hoặc mật khẩu thật vào Git.
 
 ## 1. Cần ngay: mở Admin Dashboard local
 
@@ -106,7 +106,7 @@ Không đặt đoạn cấu hình này vào endpoint công khai và không chạ
 5. Quét QR CineMind, nhập mã 6 số đầu tiên và nhấn **Hoàn tất thiết lập**.
 6. Đăng xuất rồi đăng nhập lại để kiểm tra màn nhập mã thứ hai.
 
-Sau khi bật, các thao tác khóa user, thu hồi phiên, đổi entitlement, phát hành/hủy giá và thay đổi Affiliate dùng luồng step-up:
+Sau khi bật, các thao tác khóa user, thu hồi phiên, đổi entitlement, phát hành/hủy giá dùng luồng step-up:
 
 - Admin đăng nhập lại trên một Firebase Auth phụ chỉ lưu trong bộ nhớ.
 - Firebase yêu cầu mã TOTP và phát ID token có claim second factor.
@@ -133,17 +133,6 @@ Ma trận quyền hiện tại:
 - **CinePass Ultra:** toàn bộ quyền Plus; phòng công khai/link/mật khẩu tối đa 36 người (32 ghế thường + 4 VIP); chỉ Ultra được chọn VIP và bật mic tại ghế VIP khi host cho phép.
 
 Sau khi sửa quyền socket server, cần khởi động lại cả Next.js và `socket-server`. Nếu UI đã đổi nhưng tài khoản CinePass vẫn tạo được phòng thì socket server đang chạy bản cũ.
-
-## 4. Shopee Affiliate — triển khai sau khi duyệt dashboard
-
-1. Đăng ký và xác nhận website/app là Affiliate Media trong chương trình Shopee Affiliate.
-2. Chỉ nhập URL Affiliate được tạo từ tài khoản của chủ website.
-3. Mỗi link cần tên chiến dịch, trọng số, ngày bắt đầu, ngày hết hạn và trạng thái.
-4. Link hết hạn được chuyển sang lưu trữ, không xóa để giữ thống kê.
-5. Chỉ mở Shopee sau khi người dùng nhấn nút rõ ràng như “Xem ưu đãi trên Shopee”. Không tự chuyển trang, tự mở tab, giả nút phát phim hoặc tạo click không chủ ý.
-6. Hiển thị ghi chú “Liên kết tiếp thị — CineMind có thể nhận hoa hồng”.
-
-Đối chiếu điều khoản hiện hành trước khi bật production tại [Shopee Affiliate Program](https://shopee.vn/affiliate/chuong-trinh-ppp/).
 
 ## 5. QR ngân hàng + SePay — ưu tiên cho MVP thanh toán
 
@@ -230,7 +219,6 @@ Xem [MoMo Subscription](https://developers.momo.vn/v3/docs/payment/api/wallet/su
 - [ ] Số tiền và mã đơn được kiểm tra ở server trước khi nâng gói.
 - [ ] Không nâng gói từ Return URL hoặc trạng thái do client gửi lên.
 - [ ] Có log audit cho thay đổi gói, discount và thanh toán.
-- [ ] Link Affiliate chỉ mở sau click chủ động và có nhãn tiếp thị liên kết.
 - [ ] Tách sandbox/production keys và chạy giao dịch nhỏ để nghiệm thu.
 
 ## 9. Audit, chuông admin và email giao dịch

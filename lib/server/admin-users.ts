@@ -59,17 +59,20 @@ export async function listAdminUsers(limitValue = 50, cursor?: string) {
   return { users: await joinUsers(result.users), nextCursor: result.pageToken || null }
 }
 
-export async function lookupAdminUser(queryValue: string) {
-  const query = queryValue.trim()
-  if (!query || query.length > 320) throw new MonetizationError('INVALID_QUERY', 'Hãy nhập UID hoặc email hợp lệ.')
-  let user: UserRecord
-  try {
-    user = query.includes('@') ? await authService().getUserByEmail(query) : await authService().getUser(query)
-  } catch (error) {
-    if (String((error as { code?: unknown })?.code || '').includes('user-not-found')) throw new MonetizationError('USER_NOT_FOUND', 'Không tìm thấy tài khoản.', 404)
-    throw error
-  }
-  return (await joinUsers([user]))[0]
+/** Any part of a name, username or email. */
+export async function searchAdminUsers(queryValue: string) {
+  const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+  const query = plain(queryValue.trim().replace(/^@/, ''))
+  if (!query || query.length > 320) throw new MonetizationError('INVALID_QUERY', 'Hãy nhập tên hoặc email.')
+  const found: UserRecord[] = []
+  const profiles = ((await database().ref('publicProfiles').get()).val() || {}) as Record<string, PublicProfileAdmin>
+  let page: string | undefined
+  do {
+    const result = await authService().listUsers(1000, page)
+    found.push(...result.users.filter((user) => [user.uid, user.email, user.displayName, profiles[user.uid]?.displayName, profiles[user.uid]?.username].some((value) => value && plain(value).includes(query))))
+    page = result.pageToken
+  } while (page && found.length < 50)
+  return joinUsers(found.slice(0, 50))
 }
 
 export async function getAdminUserDetail(uid: string) {

@@ -126,9 +126,9 @@ export async function heartbeatPlaybackSession(uid: string, sessionIdValue: stri
     const result = await ref.transaction((current: PlaybackSessionRecord | null) => {
       if (!current) return current // cold cache: let the server rerun with real data
       if (current.uid !== uid) { failure = new MonetizationError('PLAYBACK_SESSION_NOT_FOUND', 'Playback session không tồn tại.', 404); return }
-      if (current.finalized) return current
       if (now - current.startedAt > MAX_SESSION_MS) { failure = new MonetizationError('PLAYBACK_SESSION_EXPIRED', 'Playback session đã hết hạn.', 410); return }
-      const next = applyPlaybackHeartbeat(current, heartbeat, now, HEARTBEAT_CAP_SECONDS)
+      // Closed while paused, and playing again: the viewer's own closing never sends another heartbeat.
+      const next = applyPlaybackHeartbeat(current.finalized ? { ...current, finalized: false, endedAt: null } : current, heartbeat, now, HEARTBEAT_CAP_SECONDS)
       accepted = next.accepted
       return next.record
     }, undefined, false)
@@ -239,6 +239,15 @@ export async function rebuildDirtyAnalyticsDays(limit = 10) {
   return rebuilt
 }
 
+/** Nothing calls the scheduled jobs yet, so whoever opens the statistics brings them up to date, at most every five minutes. */
+export async function catchUpAnalytics() {
+  const now = Date.now()
+  const turn = await database().ref('analytics/health/lastCatchUpAt').transaction((last: number | null) => last && now - last < 5 * 60_000 ? undefined : now, undefined, false)
+  if (!turn.committed) return
+  await finalizeStalePlaybackSessions()
+  await rebuildDirtyAnalyticsDays(31)
+}
+
 export async function maintainAnalyticsRetention() {
   const now = Date.now()
   const [presence, oldSessions, oldGrants, recommendationEvents] = await Promise.all([
@@ -273,6 +282,7 @@ function rangeKeys(range: '7d' | '30d' | '90d') {
 }
 
 export async function getAnalyticsOverview(range: '7d' | '30d' | '90d' = '30d'): Promise<AnalyticsOverview> {
+  await catchUpAnalytics().catch((error) => console.error('analytics_catch_up_failed', { message: error instanceof Error ? error.message : 'unknown' }))
   const { days, keys } = rangeKeys(range)
   const sessionCutoff = Date.now() - STALE_SESSION_MS
   const [globalRows, movieRows, genreRows, sessions, presence, presenceBuckets, health] = await Promise.all([

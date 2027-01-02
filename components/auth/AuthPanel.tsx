@@ -3,12 +3,18 @@
 import { KeyboardEvent, useMemo, useState } from 'react'
 import Link from '@/components/AppLink'
 import { AlertCircle, ArrowLeft, Check, Eye, EyeOff, Loader2, LockKeyhole, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import type { MultiFactorResolver } from 'firebase/auth'
 import { useAuth } from '@/components/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { FcGoogle } from 'react-icons/fc'
+
+// Few accounts use a code, so its Firebase part is fetched only then.
+const TotpStep = dynamic(() => import('@/components/auth/TotpStep').then((module) => module.TotpStep), { ssr: false })
+const needsCode = (error: unknown) => typeof error === 'object' && error !== null && 'code' in error && error.code === 'auth/multi-factor-auth-required'
 
 type AuthMode = 'login' | 'register' | 'forgot'
 
@@ -28,6 +34,7 @@ export function AuthPanel({ initialMode = 'login', compact = false, reason, onAu
   const Heading = compact ? 'h2' : 'h1'
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [totp, setTotp] = useState<MultiFactorResolver | null>(null)
 
   const passwordChecks = useMemo(() => [
     { label: 'Ít nhất 8 ký tự', ok: password.length >= 8 },
@@ -39,7 +46,11 @@ export function AuthPanel({ initialMode = 'login', compact = false, reason, onAu
   const run = async (action: () => Promise<unknown>, actionType: 'google' | 'form' = 'form', authenticated = true) => {
     setBusyAction(actionType); setError(null); setNotice(null)
     try { await action(); if (authenticated) onAuthenticated?.() }
-    catch (nextError) { setError(nextError instanceof Error ? nextError.message : 'Không thể xác thực tài khoản.') }
+    catch (nextError) {
+      const pending = needsCode(nextError) ? (await import('@/components/auth/TotpStep')).totpResolver(nextError) : null
+      if (pending) setTotp(pending)
+      else setError(nextError instanceof Error ? nextError.message : 'Không thể xác thực tài khoản.')
+    }
     finally { setBusyAction(null) }
   }
 
@@ -60,6 +71,8 @@ export function AuthPanel({ initialMode = 'login', compact = false, reason, onAu
 
   const switchMode = (next: AuthMode) => { setMode(next); setError(null); setNotice(null); setPassword(''); setConfirmation('') }
   const onPasswordKey = (event: KeyboardEvent<HTMLInputElement>) => setCapsLock(event.getModifierState('CapsLock'))
+
+  if (totp) return <div className={cn('w-full text-fg', !compact && 'rounded-3xl border border-white/10 bg-surface-1 p-5 shadow-2xl sm:p-8')}><Heading className="mb-5 text-center text-title-1">Nhập mã xác thực</Heading><TotpStep resolver={totp} onDone={onAuthenticated} onBack={() => { setTotp(null); setPassword('') }} /></div>
 
   return <div className={cn('w-full text-fg', !compact && 'rounded-3xl border border-white/10 bg-surface-1 p-5 shadow-2xl sm:p-8')}>
     <div className="mb-6 text-center">

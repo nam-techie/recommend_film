@@ -29,10 +29,28 @@ export function getFirebaseAdminApp(): App {
   })
 }
 
-export async function requireAdmin(request: Request): Promise<DecodedIdToken> {
+/** Signing in to the admin area always takes the authenticator code; looking around afterwards does not. */
+export function usedSecondFactor(identity: DecodedIdToken) {
+  return Boolean((identity.firebase as { sign_in_second_factor?: string } | undefined)?.sign_in_second_factor)
+}
+
+/** requireMfa is false only where an admin still has to set the authenticator up. */
+export async function requireAdmin(request: Request, requireMfa = true): Promise<DecodedIdToken> {
   const identity = await requireUser(request)
   const allowlist = parseAdminUidAllowlist(process.env.ADMIN_FIREBASE_UIDS)
   if (!isAllowedAdmin(identity, allowlist)) throw new AdminAccessError(403, 'Tài khoản này không có quyền quản trị.')
+  if (requireMfa && !usedSecondFactor(identity)) throw new AdminAccessError(403, 'Khu quản trị cần đăng nhập bằng mã Google Authenticator.')
+  return identity
+}
+
+/** The accounts named in ADMIN_FIREBASE_UIDS, not admins appointed later. */
+export function isOwner(uid: string) {
+  return parseAdminUidAllowlist(process.env.ADMIN_FIREBASE_UIDS).includes(uid)
+}
+
+export async function requireOwner(request: Request): Promise<DecodedIdToken> {
+  const identity = await requireUser(request)
+  if (!isOwner(identity.uid)) throw new AdminAccessError(403, 'Chỉ chủ trang xem được mục này.')
   return identity
 }
 

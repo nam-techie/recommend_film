@@ -25,7 +25,7 @@ export function UserAuditPanel({ uid, request }: { uid: string; request: Request
     return () => { cancelled = true }
   }, [uid, request, cursor, reload])
   return <section className="mt-6 space-y-4">
-    <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Audit người dùng</h3><Button variant="outline" disabled={loading} onClick={() => setReload(value => value + 1)}>Làm mới</Button></div>
+    <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Nhật ký của người này</h3><Button variant="outline" disabled={loading} onClick={() => setReload(value => value + 1)}>Làm mới</Button></div>
     <p className="text-xs text-fg-muted">Theo khóa bản ghi giảm dần (khóa tự sinh theo thứ tự tạo). Thời gian sự kiện được hiển thị riêng.</p>
     {loading && <p role="status" className="text-sm text-fg-muted">Đang tải audit…</p>}
     {error && <p role="alert" className="text-sm text-bad">{error}</p>}

@@ -28,6 +28,7 @@ import {
   loadWatchPartySession,
   useWatchParty,
 } from '@/hooks/useWatchParty'
+import { projectedPlaybackTime } from '@/lib/watch-sync'
 import { useSingleScreen } from '@/hooks/useSingleScreen'
 import { useWatchProgress } from '@/hooks/useWatchProgress'
 import { usePlaybackAnalytics } from '@/hooks/usePlaybackAnalytics'
@@ -187,6 +188,16 @@ export default function WatchPartyPage({ roomId }: { movieSlug?: string; roomId?
     }).catch(() => { if (active) setAnalyticsGrant(null) })
     return () => { active = false }
   }, [analyticsEpisodeKey, analyticsMovieSlug, analyticsRoomId, finalizePartyPlayback, party.isConnected, session?.member.memberId, user])
+  // The 3D cinema plays the film without the normal player, so it is reported from the room's own clock.
+  const inCinema = Boolean(party.room && activeEpisode) && (showCinema || !ownCinemaSeat) && !elsewhere
+  const cinemaPlayback = party.room?.playback
+  useEffect(() => {
+    if (!inCinema || !cinemaPlayback?.isPlaying) return
+    const report = () => void trackPartyPlayback({ action: 'heartbeat', position: projectedPlaybackTime(cinemaPlayback.currentTime, true, cinemaPlayback.serverUpdatedAt, party.clockOffset), duration: 0, isPlaying: true })
+    report()
+    const timer = window.setInterval(report, 15_000)
+    return () => window.clearInterval(timer)
+  }, [cinemaPlayback, inCinema, party.clockOffset, trackPartyPlayback])
   const episodeGroups = useMemo(() => Object.entries((party.room?.movie.episodes || []).reduce<Record<string, WatchPartyEpisode[]>>((groups, episode) => {
     groups[episode.serverName] = [...(groups[episode.serverName] || []), episode]
     return groups
